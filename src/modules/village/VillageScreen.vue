@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted } from 'vue'
-import { slots } from './catalog.ts'
-import { used } from './production.ts'
+import { storageView } from './resources.ts'
 import type { VillageProps, VillageEmits } from './screen.ts'
 import Workshop from './Workshop.vue'
 
 const props = defineProps<VillageProps>()
 const emit = defineEmits<VillageEmits>()
-const occupied = computed(() => used(props.state))
-const reserved = computed(() => occupied.value - slots(props.state, props.state.stock))
+const storage = computed(() => storageView(props.state))
 const notices = computed(() => props.events?.flatMap(({ type, job }) => {
   if (type === 'crafted') return ['На складе +1 · ' + props.state.materials[job.recipe.output]!.name]
   if (type === 'cancelled') return [job.recipe.name + ' · Сырьё возвращено']
@@ -44,18 +42,27 @@ onUnmounted(() => document.removeEventListener('visibilitychange', pauseHidden))
     <section class="depot" aria-label="Склад">
       <div class="capacity">
         <h2>Склад</h2>
-        <span>Резерв {{ reserved }}</span>
-        <b>{{ occupied }} / {{ state.capacity }} мест</b>
+        <span class="wide">Резерв {{ storage.reserved }}</span>
+        <b class="wide">{{ storage.total }} / {{ state.capacity }} мест</b>
+        <b class="phone">Всего мест {{ state.capacity }}</b>
       </div>
       <div class="scale" aria-hidden="true">
-        <i :style="{ width: (occupied - reserved) / state.capacity * 100 + '%' }"></i>
-        <i :style="{ width: reserved / state.capacity * 100 + '%' }"></i>
+        <i :style="{ width: storage.stored / state.capacity * 100 + '%' }"></i>
+        <i :style="{ width: storage.reserved / state.capacity * 100 + '%' }"></i>
       </div>
-      <dl>
-        <div v-for="(item, key) in state.materials" :key="key">
-          <dt>{{ item.name }}</dt><dd>{{ state.stock[key] ?? 0 }}</dd>
-        </div>
-      </dl>
+      <div class="phone places">
+        <span>Занято <b>{{ storage.stored }}</b></span>
+        <span>Резерв <b>{{ storage.reserved }}</b></span>
+        <span>Свободно <b>{{ storage.free }}</b></span>
+      </div>
+      <div class="stock">
+        <span class="phone">Доступно</span>
+        <dl>
+          <div v-for="(item, key) in state.materials" :key="key">
+            <dt>{{ item.name }}</dt><dd>{{ state.stock[key] ?? 0 }}</dd>
+          </div>
+        </dl>
+      </div>
     </section>
     <div class="line">
       <h2>Производство</h2>

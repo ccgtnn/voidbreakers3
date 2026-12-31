@@ -25,6 +25,10 @@ const app = createApp({
   }),
 })
 window.fixture = {
+  reset: patch => {
+    state.value = createVillage({ ...outpost(), ...patch })
+    events.value = []
+  },
   advance: ticks => dispatch({ type: 'advance', ticks }),
   state: () => state.value,
 }
