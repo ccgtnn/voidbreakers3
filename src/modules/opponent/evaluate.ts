@@ -46,6 +46,7 @@ export function evaluate(view: BattleView, catalog: Catalog) {
 
   function play(a: Play, card: CardDefinition) {
     const target = a.target
+    let summonValue: number | undefined
     let slots = card.kind === 'unit' ? 1 : 0
     function effect(e: Effect): number {
       if (e.kind === 'sequence') return e.effects.reduce((n, part) => n + effect(part), 0)
@@ -54,7 +55,9 @@ export function evaluate(view: BattleView, catalog: Catalog) {
         if (token?.kind !== 'unit') return 0
         const count = Math.min(spaces - slots, e.count)
         slots += count
-        return count * body(token)
+        const value = body(token)
+        if (card.kind === 'spell' && card.effect === e) summonValue = value
+        return count * value
       }
       if (e.kind === 'draw') {
         const room = view.rules.handLimit - view.hand.length + 1
@@ -97,7 +100,7 @@ export function evaluate(view: BattleView, catalog: Catalog) {
     // A spell should earn its card. Keep a small ping for a trade or lethal.
     if (card.kind === 'spell') {
       const score = effect(card.effect) - 1.6
-      return { score, slots }
+      return { score, slots, summonValue }
     }
     let score = body(card) - 1
     if (card.keywords?.includes('taunt')) score += danger ? 9 : 1

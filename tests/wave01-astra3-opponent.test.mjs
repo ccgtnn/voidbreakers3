@@ -361,3 +361,35 @@ test('removal credit: lethal on the hero still outranks removing a 4/1', () => {
   }
   assert.equal(s.winner, 0)
 })
+
+test('partial summon: play the 1/3 before boarding, regardless of hand order', () => {
+  const stats = s => view(s).fighters[0].board.slice(6).map(u => [u.attack, u.health])
+  for (const hand of [['VB2-006','VB2-067'], ['VB2-067','VB2-006']]) {
+    const s = end(end(end(end(crowded(2, hand)))))
+    assert.equal(view(s).fighters[0].mana, 4)
+    const spell = view(s).hand.find(h => h.cardId === 'VB2-006').uid
+    const early = move(s, legal(s).find(a => a.kind === 'play' && a.handUid === spell))
+    assert.deepEqual(stats(early), [[1,1], [1,1]])
+    assert.equal(legal(early).some(a => a.kind === 'play' && a.slot !== undefined), false)
+
+    const first = pick(s)
+    assert.deepEqual(first, pick(s))
+    assert.equal(first.handUid, view(s).hand.find(h => h.cardId === 'VB2-067').uid)
+    const next = move(s, first)
+    const last = pick(next)
+    assert.equal(last.handUid, spell)
+    assert.deepEqual(stats(move(next, last)), [[1,3], [1,1]])
+  }
+})
+
+test('partial summon: no phantom pirate in the last slot or without enough mana', () => {
+  const s = crowded(1, ['VB2-006','VB2-067'])
+  const one = end(end(end(end(s))))
+  const full = move(one, pick(one))
+  assert.equal(view(full).fighters[0].board[7].cardId, 'VB2-067')
+  assert.equal(pick(full).kind, 'end')
+  const threeMana = end(end(crowded(2, ['VB2-006','VB2-067'])))
+  const spell = pick(threeMana)
+  assert.equal(view(threeMana).hand.find(h => h.uid === spell.handUid).cardId, 'VB2-006')
+  assert.equal(view(move(threeMana, spell)).fighters[0].mana, 0)
+})

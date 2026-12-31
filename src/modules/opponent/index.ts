@@ -4,7 +4,7 @@ import type { Catalog } from '../../shared/contracts/cards.ts'
 import { durability, evaluate } from './evaluate.ts'
 
 type Attack = Extract<Command, { kind: 'attack' }>
-interface Choice { action: Command; score: number; cost: number; slots?: number }
+interface Choice { action: Command; score: number; cost: number; slots?: number; summonValue?: number }
 interface Burn extends Choice { woundedAmount?: number }
 
 function prefer(best: Choice | undefined, next: Choice) {
@@ -39,6 +39,29 @@ function plan(options: readonly Choice[], mana: number, spaces?: number) {
   return { total: totals[full]!, first: first[full] }
 }
 
+// A pure summon can fill the remaining spaces after other plays. Reserve
+// its full mana cost and count only the tokens that still fit. Never issue a
+// reduced summon command: only the engine decides how many tokens appear.
+function independentPlay(options: Choice[], mana: number, spaces: number) {
+  let { total, first } = plan(options, mana, spaces)
+  for (const spell of options) {
+    const count = spell.slots ?? 0
+    if (!spell.summonValue || count < 2 || spell.cost > mana) continue
+    const others = options.filter(item => item !== spell)
+    const demand = others.reduce((n, item) => n + (item.slots ?? 0), 0)
+    for (let keep = Math.max(1, spaces - demand); keep < count; keep++) {
+      const partial = spell.score - (count - keep) * spell.summonValue
+      if (partial <= 0) continue
+      const before = plan(others, mana - spell.cost, spaces - keep)
+      if (before.first && before.total + partial > total) {
+        total = before.total + partial
+        first = before.first
+      }
+    }
+  }
+  return first
+}
+
 // Each hand UID has one best placement per removable enemy, plus a possible
 // non-removal option. A slot bit identifies one checked UID in this projection.
 type Plays = Map<number, Map<number, Choice>>
@@ -59,7 +82,7 @@ function planPlays(plays: Plays, mana: number, spaces: number) {
     claimed |= target
     if (best) preferred.push(best)
   }
-  if (!conflict) return plan(preferred, mana, spaces).first
+  if (!conflict) return independentPlay(preferred, mana, spaces)
 
   // Only contested kills need a target budget. Keep alternatives so two
   // copies can still remove two units. Nonlethal hits reserve no target.
@@ -157,11 +180,11 @@ export function chooseOpponent(view: BattleView, actions: readonly Command[], ca
             def.keywords?.includes('taunt') && !def.abilities.some(b => b.on === 'death')) removal = a
       }
     }
-    const { score, slots } = rank.play(a, card)
-    if (score <= 0) continue
+    const rating = rank.play(a, card)
+    if (rating.score <= 0) continue
     if (!plays.has(a.handUid)) plays.set(a.handUid, new Map())
     const options = plays.get(a.handUid)!
-    options.set(mask, prefer(options.get(mask), { action: a, score, cost, slots }))
+    options.set(mask, prefer(options.get(mask), { action: a, cost, ...rating }))
   }
 
   // Only count attacks explicitly offered against the hero. No inference of
