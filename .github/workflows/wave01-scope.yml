@@ -1,7 +1,7 @@
 name: Wave 01 scope
 on:
   pull_request:
-    branches: [checkpoint/wave01]
+    branches: [checkpoint/wave01, checkpoint/wave01-village]
     types: [opened, synchronize, reopened, edited]
 permissions:
   contents: read
