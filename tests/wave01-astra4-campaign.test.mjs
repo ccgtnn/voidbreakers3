@@ -27,6 +27,19 @@ test('Zero Pier has distinct chapters, encounters and existing public artwork', 
   }
 })
 
+test('The three encounters have distinct ordered deck pairs and only the tug is a mirror', () => {
+  const progress = story.chapters.map(c => c.id)
+  const pairs = story.chapters.map(({ scenario }) => {
+    const { player, enemy } = resolveScenario(story, progress, scenario.id, starterDecks)
+    return [player.id, enemy.id]
+  })
+  assert.deepEqual(pairs, [
+    ['hounds', 'mammoths'],
+    ['mammoths', 'hounds'],
+    ['mammoths', 'mammoths'],
+  ])
+})
+
 test('Unknown, locked and unresolved scenarios cannot start, including on a broken chapter prefix', () => {
   for (const id of ['unknown', second.scenario.id, last.scenario.id]) {
     assert.equal(resolveScenario(story, empty, id, starterDecks), undefined)
@@ -68,7 +81,6 @@ test('All encounters run to victory through Battle v1 with real lists, then the 
     const { player, enemy, decks } = resolveScenario(story, progress, scenarioId, starterDecks.toReversed())
     assert.equal(player.id, chapter.scenario.player)
     assert.equal(enemy.id, chapter.scenario.enemy)
-    assert.notEqual(player.id, enemy.id)
     assert.deepEqual(decks, [player.cards, enemy.cards])
     assert.ok(enemy.cards.includes(chapter.portrait))
     let state = startBattle(catalog, { matchId, decks, seed: 42, catalogVersion: CARD_CATALOG_VERSION })
