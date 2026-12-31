@@ -91,8 +91,8 @@ async function geometry(p){
  assert.ok(g.slots,JSON.stringify(g))
  return g
 }
-async function setupPage(browser,base,{width,height,touch,seed,deck,reducedMotion=true,fromMenu=true}){
- const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,isMobile:touch,hasTouch:touch})
+async function setupPage(browser,base,{width,height,touch,seed,deck,reducedMotion=true,fromMenu=true,dpr=1}){
+ const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:dpr,isMobile:touch,hasTouch:touch})
  const p=await context.newPage()
  p.setDefaultTimeout(6000)
  const errors=[],requests=[]
@@ -240,6 +240,8 @@ async function crowdedHandAndTimers(browser,base){
   assert.ok(await scroller.evaluate(el=>el.scrollLeft>0))
   assert.ok(await p.locator('.card-detail strong').isVisible())
   await geometry(p)
+  assert.equal(await p.locator('.battle-fx').getAttribute('data-running'),'false')
+  assert.equal(await p.locator('.battle-fx').evaluate(el=>el.width*el.height),1)
   await screenshot(p,'battle-ten-cards-320')
   await click(p,p.getByRole('button',{name:'Журнал боя'}),true)
   await click(p,p.getByRole('button',{name:'Сдаться'}),true)
@@ -249,20 +251,59 @@ async function crowdedHandAndTimers(browser,base){
   assert.deepEqual(errors,[])
  }finally{await context.close()}
 
- const normal=await setupPage(browser,base,{width:390,height:844,touch:true,seed:42,deck:0,reducedMotion:false})
+ const normal=await setupPage(browser,base,{width:390,height:844,touch:true,seed:42,deck:0,reducedMotion:false,dpr:2})
  try{
   let s=stateFor(42,0)
   const play=actions(s).find(a=>a.kind==='play'&&a.slot===4)
   s=await execute(normal.p,s,play,true,'drag')
   await check(normal.p,s)
   assert.equal(await normal.p.locator('.event-float.summon').evaluate(el=>getComputedStyle(el).animationName),'combat-summon')
-  await screenshot(normal.p,'battle-summon-390')
+  const fx=normal.p.locator('.battle-fx')
+  const visibleFx=async name=>{
+   await normal.p.waitForFunction(()=>document.querySelector('.battle-fx')?.dataset.running==='true')
+   await normal.p.waitForTimeout(65)
+   const result=await fx.evaluate(el=>{
+    const data=el.getContext('2d').getImageData(0,0,el.width,el.height).data
+    let lit=0
+    for(let i=3;i<data.length;i+=4)if(data[i]>8)lit++
+    return {pixels:el.width*el.height,lit,pointer:getComputedStyle(el).pointerEvents}
+   })
+   assert.ok(result.lit>40,name+' canvas was blank: '+JSON.stringify(result))
+   assert.ok(result.pixels<=900000)
+   assert.equal(result.pointer,'none')
+   await screenshot(normal.p,name)
+  }
+  await visibleFx('battle-summon-390')
+  await normal.p.waitForFunction(()=>document.querySelector('.battle-fx')?.dataset.running==='false')
+  assert.equal(await fx.evaluate(el=>el.width*el.height),1,'idle buffer not released')
+  // Seed 42: opponent casts a damaging spell; our unit then attacks the hero
+  // and trades with the opponent's next summon. No injected battle state.
+  const spellRevision=s.revision+2
+  s=await execute(normal.p,s,actions(s).find(a=>a.kind==='end'),true)
+  await normal.p.waitForFunction(revision=>document.querySelector('.combat-shell').dataset.revision===String(revision),spellRevision)
+  await visibleFx('battle-spell-390')
+  await check(normal.p,s)
+  s=await execute(normal.p,s,actions(s).find(a=>a.kind==='attack'),true)
+  await visibleFx('battle-strike-390')
+  await check(normal.p,s)
+  s=await execute(normal.p,s,actions(s).find(a=>a.kind==='end'),true)
+  await check(normal.p,s)
+  s=await execute(normal.p,s,actions(s).find(a=>a.kind==='attack'&&a.target.kind==='unit'),true)
+  await normal.p.waitForTimeout(245)
+  await visibleFx('battle-death-390')
+  await check(normal.p,s)
+  await normal.p.emulateMedia({reducedMotion:'reduce'})
+  await normal.p.waitForFunction(()=>document.querySelector('.battle-fx')?.dataset.running==='false')
+  assert.equal(await fx.evaluate(el=>el.width*el.height),1,'OS motion preference did not clear buffer')
+  await normal.p.emulateMedia({reducedMotion:'no-preference'})
+  const oldCanvas=await fx.elementHandle()
   await click(normal.p,end(normal.p),true)
   assert.equal(await normal.p.evaluate(()=>window.__smokePendingBotTimers()),1)
   await click(normal.p,normal.p.getByRole('button',{name:'Покинуть бой'}),true)
   assert.equal(await normal.p.evaluate(()=>window.__smokePendingBotTimers()),0)
   await normal.p.waitForTimeout(450)
   assert.equal(await normal.p.locator(shell).count(),0)
+  assert.equal(await oldCanvas.evaluate(el=>el.width*el.height),1,'detached canvas retained its buffer')
   await click(normal.p,normal.p.locator('.deck-choice').nth(1),true)
   await check(normal.p,stateFor(42,1))
   await click(normal.p,end(normal.p),true)

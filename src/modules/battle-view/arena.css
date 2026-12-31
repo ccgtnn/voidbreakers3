@@ -57,8 +57,8 @@
 .event-float.summon{width:100%;height:100%;border:2px solid #ffe2a0;border-radius:35%;box-shadow:0 0 14px #ffd18c;animation:combat-summon .65s ease-out forwards}
 .event-float.death{color:#ffa581}
 .event-float.wardBreak{font-size:17px;color:#ffdf9a}
-@keyframes combat-float{0%{opacity:1;transform:translate(-50%,-15%) scale(.8)}30%{transform:translate(-50%,-55%) scale(1.2)}100%{opacity:0;transform:translate(-50%,-140%) scale(.95)}}
-@keyframes combat-summon{0%{opacity:1;transform:translate(-50%,-33%) scale(.8)}100%{opacity:0;transform:translate(-50%,-33%) scale(1.3)}}
+@keyframes combat-float{0%{opacity:0;transform:translate(-50%,-15%) scale(.8)}8%{opacity:1}30%{transform:translate(-50%,-55%) scale(1.2)}100%{opacity:0;transform:translate(-50%,-140%) scale(.95)}}
+@keyframes combat-summon{0%{opacity:0;transform:translate(-50%,-33%) scale(.8)}10%{opacity:1}100%{opacity:0;transform:translate(-50%,-33%) scale(1.3)}}
 .reduce-motion .event-float{display:none}
 @media(prefers-reduced-motion:reduce){.event-float{display:none}}
 @media(max-width:360px){.combat-toolbar h1{font-size:15px}
@@ -97,3 +97,35 @@
    Hand still scrolls horizontally and the board still supports direct dragging. */
 .combat-icon,.hero-portrait,.end-turn,.cast-button,.dismiss-button,.dialog-secondary,.dialog-close{touch-action:manipulation}
 .battle-screen button,.battle-screen a{-webkit-tap-highlight-color:transparent}
+
+/* Art-led metal trim and combat light; geometry and hit targets are unchanged. */
+.combat-toolbar{background:linear-gradient(105deg,#3b2b24,#181b22 42%,#302821);box-shadow:inset 0 1px #b7975c50}
+.combat-icon{background:linear-gradient(150deg,#554337,#22262b 65%);box-shadow:inset 0 0 0 2px #19191e,0 2px 3px #0008;color:#ffe5b0}
+.fighter-hud{background:linear-gradient(90deg,#151a21f2 0%,#171b21ca 40%,#171b21ba 56%,#231a1ef0 100%),var(--fighter-art) center 36%/cover no-repeat;box-shadow:inset 0 1px #c1a27645,0 3px 8px #0009}
+.player-hud{background:linear-gradient(90deg,#1c242bf2 0%,#20242dc2 44%,#1a2028bc 56%,#252119f4 100%),var(--fighter-art) center 33%/cover no-repeat}
+.player-active .player-hud{border-top-color:#edc379;box-shadow:inset 0 1px #dfba6944,0 -3px 9px #dca65b26}
+.hero-portrait{border:3px double #d1b47c;box-shadow:0 0 0 2px #1b1d23,0 3px 7px #000c}
+.foe-hud .hero-portrait{border-color:#bd927a}
+.end-turn:not(:disabled),.cast-button{background:linear-gradient(#f6dbac 0%,#bc8a47 48%,#9d672f 51%,#d6b273 100%);border-color:#e6c187;box-shadow:inset 0 0 0 2px #88612d8c,0 3px 5px #0009;text-shadow:0 1px #e6c78f}
+.empty-slot{position:relative;border-radius:34% 34% 23% 23%;background:radial-gradient(ellipse,#2b26223b 30%,#120e0e77 93%);box-shadow:inset 0 0 0 2px #382a224b,inset 0 2px 7px #0009,0 1px 1px #c8ae6c25}
+.empty-slot::after{content:'';position:absolute;inset:15%;border:1px solid #c9ab6a2d;border-radius:inherit;pointer-events:none}
+.own-row .empty-slot{border-color:#b5ae8763}.foe-row .empty-slot{border-color:#c29a7355}
+.board-divider{opacity:.95;text-shadow:0 0 8px #f3bf6d}.board-divider i{box-shadow:0 0 4px #f2af6c}
+.board-slot.placeable .empty-slot{background:radial-gradient(ellipse,#a9e28732,#151b19b3);border-color:#dbfdb9}
+.card-detail{box-shadow:inset 0 1px #a7885b37;background:linear-gradient(135deg,#292523,#1a1e25 50%,#14191f)}
+.combat-hand{background:radial-gradient(ellipse at 50% 0,#6b50334f,transparent 70%),#10161c}
+.battle-fx{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+.event-float{animation-delay:calc(var(--event-delay,0ms) + var(--event-index,0) * 50ms)}
+.event-float.armor{color:#b7ddff;text-shadow:0 1px 2px #000,0 0 8px #65a4f0}
+.event-float.damage{font-size:clamp(22px,6.5cqw,30px);color:#ffe1bf;text-shadow:0 2px 1px #651323,0 0 7px #fb5429,0 0 15px #ef3416}
+.board-slot.attacking .unit-portrait{animation:attack-echo .34s ease-out}
+@keyframes attack-echo{0%,100%{opacity:1}35%,58%{opacity:.4;filter:brightness(1.45)}}
+.result{border:3px double #caab76;background:radial-gradient(ellipse at 50% 9%,#75533965,transparent 46%),linear-gradient(145deg,#302a2c,#161c23 70%)}
+.result h2{color:#ffe5b3;text-shadow:0 2px 8px #0009}
+.reduced-fx .event-float,.reduced-fx .battle-fx{display:none}
+.reduced-fx .board-slot.attacking .unit-portrait{animation:none}
+@media(prefers-reduced-motion:reduce){.board-slot.attacking .unit-portrait{animation:none}.battle-fx{display:none}}
+/* Let the lethal contact read before the visual-only result fade; actions are already committed. */
+.battle-screen:has(.combat-shell:not(.reduced-fx)) .result-overlay{animation:result-arrival .32s .23s ease-out both}
+@keyframes result-arrival{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.battle-screen:has(.combat-shell:not(.reduced-fx)) .result-overlay{animation:none}}

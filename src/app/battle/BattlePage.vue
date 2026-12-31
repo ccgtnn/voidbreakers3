@@ -47,7 +47,7 @@ function command(cmd:Command){
 onUnmounted(clearTimer)
 </script>
 <template>
- <BattleArena v-if="view" :key="view.matchId" :view="view" :legal="actions" :catalog="starterCatalog" :art="cardArtUrl" :player-name="playerDeck.name" :enemy-name="enemyDeck.name" :player-art="selectedDeck===0?'vb2-004':'vb2-015'" :enemy-art="selectedDeck===0?'vb2-015':'vb2-004'" :busy="busy" :error="error" @command="command" @restart="start()" @leave="stop"/>
+ <BattleArena v-if="view" :key="view.matchId" :view="view" :legal="actions" :catalog="starterCatalog" :art="cardArtUrl" :player-name="playerDeck.name" :enemy-name="enemyDeck.name" :player-art="selectedDeck===0?'vb2-004':'vb2-015'" :enemy-art="selectedDeck===0?'vb2-015':'vb2-004'" :busy="busy" :error="error" :reduced-motion="props.reducedMotion" @command="command" @restart="start()" @leave="stop"/>
  <main v-else class="battle-select">
   <a class="pick-back" href="#/">← Главное меню</a>
   <h1>Сражение</h1><p class="pick-subtitle">Выбери колоду</p>

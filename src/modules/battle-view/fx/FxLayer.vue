@@ -1,0 +1,56 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { FxPlayer } from './player'
+import type { FxPlan } from './plan'
+import type { Point } from './light'
+const props=defineProps<{plan:FxPlan;reducedMotion:boolean}>()
+const canvas=ref<HTMLCanvasElement>()
+let player:FxPlayer|undefined,root:HTMLElement|undefined,resize:ResizeObserver|undefined,media:MediaQueryList|undefined
+let previous=new Map<number,HTMLImageElement>(),lastWidth=0,lastHeight=0
+const reduced=()=>props.reducedMotion||!!media?.matches
+function snapshot(){
+ const anchors=new Map<string,Point>(),images=new Map<number,HTMLImageElement>()
+ if(!root)return {anchors,images,width:0,height:0}
+ const box=root.getBoundingClientRect()
+ for(const el of root.querySelectorAll<HTMLElement>('[data-slot],[data-hero],[data-row]')){
+  const p=el.getBoundingClientRect()
+  const key=el.dataset.slot??(el.dataset.hero!==undefined?'hero:'+el.dataset.hero:el.dataset.row!)
+  anchors.set(key,{x:p.left-box.left+p.width/2,y:p.top-box.top+p.height/2,r:Math.min(p.width,p.height)*.43})
+  if(el.dataset.unitUid!==undefined){const img=el.querySelector<HTMLImageElement>('.unit-portrait img');if(img)images.set(Number(el.dataset.unitUid),img)}
+ }
+ return {anchors,images,width:box.width,height:box.height}
+}
+function refresh(){
+ const next=snapshot()
+ // Images of killed units disappear from Vue immediately; hold only their already loaded DOM image for the current visual cue.
+ const images=new Map([...previous,...next.images])
+ previous=next.images
+ lastWidth=next.width;lastHeight=next.height
+ if(reduced()||document.hidden){player?.clear();return}
+ player?.play(props.plan,next.anchors,images,next.width,next.height)
+}
+function preference(){if(reduced())player?.clear()}
+function visibility(){if(document.hidden)player?.clear()}
+watch(()=>props.plan,refresh,{flush:'post'})
+watch(()=>props.reducedMotion,preference)
+onMounted(()=>{
+ if(!canvas.value||!canvas.value.parentElement)return
+ root=canvas.value.parentElement
+ media=window.matchMedia('(prefers-reduced-motion: reduce)')
+ media.addEventListener('change',preference)
+ document.addEventListener('visibilitychange',visibility)
+ player=new FxPlayer(canvas.value)
+ const first=snapshot();previous=first.images;lastWidth=first.width;lastHeight=first.height
+ resize=new ResizeObserver(()=>{
+  const box=root?.getBoundingClientRect()
+  if(box&&(lastWidth!==box.width||lastHeight!==box.height)){player?.clear();lastWidth=box.width;lastHeight=box.height}
+ })
+ resize.observe(root)
+})
+onBeforeUnmount(()=>{
+ resize?.disconnect();media?.removeEventListener('change',preference);document.removeEventListener('visibilitychange',visibility);player?.dispose();previous.clear()
+})
+</script>
+<template>
+ <canvas ref="canvas" class="battle-fx" width="1" height="1" aria-hidden="true" data-running="false"></canvas>
+</template>

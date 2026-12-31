@@ -6,9 +6,11 @@ import type { ArtId, Catalog } from '../../shared/contracts/cards.ts'
 import CardFace from './CardFace.vue'
 import UnitToken from './UnitToken.vue'
 import { eventFeedback } from './eventFeedback'
+import FxLayer from './fx/FxLayer.vue'
+import { planFeedback } from './fx/plan'
 import { useBattleGesture } from './useBattleGesture'
 import './arena.css'
-const props=defineProps<{view:BattleView;legal:readonly Command[];catalog:Catalog;art:(id:ArtId)=>string|undefined;playerName:string;enemyName:string;playerArt:ArtId;enemyArt:ArtId;busy:boolean;error:string}>()
+const props=defineProps<{view:BattleView;legal:readonly Command[];catalog:Catalog;art:(id:ArtId)=>string|undefined;playerName:string;enemyName:string;playerArt:ArtId;enemyArt:ArtId;busy:boolean;error:string;reducedMotion:boolean}>()
 const emit=defineEmits<{command:[Command];restart:[];leave:[]}>()
 const forge=new URL('./art/forge.webp',import.meta.url).href
 type Play=Extract<Command,{kind:'play'}>
@@ -78,6 +80,8 @@ const hint=computed(()=>{
 })
 const winnerText=computed(()=>props.view.winner===0?'Победа':props.view.winner===1?'Поражение':'Ничья')
 const feedback=computed(()=>eventFeedback(props.view.events,props.catalog))
+const fxPlan=computed(()=>planFeedback(props.view.events))
+const markStyle=(id:string,index:number)=>({'--event-index':index,'--event-delay':(fxPlan.value.delays.get(id)??0)+'ms'})
 const marks=(side:Side,slot?:Slot)=>feedback.value.marks.get(slot===undefined?'hero:'+side:side+':'+slot)?.slice(-3)??[]
 const attacking=(side:Side,slot:Slot)=>feedback.value.attackers.has(props.view.fighters[side].board[slot]?.uid??-1)
 const {drag,down:beginDrag,move,up,cancel,captureClick,resetClick,finishTouch}=useBattleGesture(
@@ -109,37 +113,37 @@ function concede(){send(props.legal.find(a=>a.kind==='concede'))}
 </script>
 <template>
  <main class="battle-screen" :style="{'--arena-art':'url('+forge+')'}" @pointerdown.capture="resetClick" @click.capture="captureClick" @pointermove="move" @pointerup="up" @pointercancel="cancel" @lostpointercapture="cancel" @touchend="finishTouch">
-  <div class="combat-shell" :aria-busy="busy" :data-revision="view.revision">
+  <div class="combat-shell" :aria-busy="busy" :data-revision="view.revision" :class="{'player-active':active,'reduced-fx':reducedMotion}">
    <header class="combat-toolbar">
     <button class="combat-icon" aria-label="Покинуть бой" @click="emit('leave')">‹</button>
     <div><h1>Кузня разлома</h1><p>{{hint}}</p></div>
     <button class="combat-icon" aria-label="Журнал боя" @click="historyOpen=true">☰</button>
    </header>
-   <div class="fighter-hud foe-hud">
+   <div class="fighter-hud foe-hud" :style="{'--fighter-art':'url('+art(enemyArt)+')'}">
     <div class="fighter-info"><strong>{{enemyName}}</strong><span>Рука {{enemy.handCount}} · Колода {{enemy.deckCount}}</span></div>
     <button class="hero-portrait" :class="{targetable:targetable({kind:'hero',side:1})}" data-hero="1" aria-label="Герой противника" @click="chooseTarget({kind:'hero',side:1})">
      <img :src="art(enemyArt)" alt="" draggable="false"><b class="hero-health">{{Math.max(0,enemy.health)}}</b><b v-if="enemy.armor" class="hero-armor">{{enemy.armor}}</b>
-     <span v-for="(mark,i) in marks(1)" :key="mark.id" class="event-float" :class="mark.kind" :style="{'--event-index':i}">{{mark.label}}</span>
+     <span v-for="(mark,i) in marks(1)" :key="mark.id" class="event-float" :class="mark.kind" :style="markStyle(mark.id,i)">{{mark.label}}</span>
     </button>
     <div class="mana-hud"><span>Мана</span><b>{{enemy.mana}}/{{enemy.maxMana}}</b></div>
    </div>
    <div class="combat-board" data-field :style="{backgroundImage:'url('+forge+')'}">
     <template v-for="side in ([1,0] as const)" :key="side">
-     <div v-for="(row,r) in ROWS" :key="side+':'+r" class="board-row" :class="side===1?'foe-row':'own-row'">
-      <button v-for="slot in row" :key="slot" class="board-slot" :class="{occupied:!!view.fighters[side].board[slot],attacking:attacking(side,slot),ready:side===0&&ready(slot),placeable:side===0&&placeable(slot),targetable:targetable(unitTarget(side,slot)),chosen:side===0&&(attacker?.slot===slot||placement===slot)}" :data-slot="side+':'+slot" :aria-label="(side===0?'Ваш':'Вражеский')+' слот '+(slot+1)+(view.fighters[side].board[slot]?' · '+catalog[view.fighters[side].board[slot]!.cardId]?.name:'')" @pointerdown="side===0&&down($event,'unit',slot)" @click="chooseSlot(side,slot)">
+     <div v-for="(row,r) in ROWS" :key="side+':'+r" class="board-row" :data-row="side+':row:'+r" :class="side===1?'foe-row':'own-row'">
+      <button v-for="slot in row" :key="slot" class="board-slot" :class="{occupied:!!view.fighters[side].board[slot],attacking:attacking(side,slot),ready:side===0&&ready(slot),placeable:side===0&&placeable(slot),targetable:targetable(unitTarget(side,slot)),chosen:side===0&&(attacker?.slot===slot||placement===slot)}" :data-slot="side+':'+slot" :data-unit-uid="view.fighters[side].board[slot]?.uid" :aria-label="(side===0?'Ваш':'Вражеский')+' слот '+(slot+1)+(view.fighters[side].board[slot]?' · '+catalog[view.fighters[side].board[slot]!.cardId]?.name:'')" @pointerdown="side===0&&down($event,'unit',slot)" @click="chooseSlot(side,slot)">
        <UnitToken v-if="view.fighters[side].board[slot]" :key="view.fighters[side].board[slot]!.uid" :unit="view.fighters[side].board[slot]!" :card="catalog[view.fighters[side].board[slot]!.cardId]!" :url="art(catalog[view.fighters[side].board[slot]!.cardId]!.artId)"/>
        <span v-else class="empty-slot"></span>
-       <span v-for="(mark,i) in marks(side,slot)" :key="mark.id" class="event-float" :class="mark.kind" :style="{'--event-index':i}">{{mark.label}}</span>
+       <span v-for="(mark,i) in marks(side,slot)" :key="mark.id" class="event-float" :class="mark.kind" :style="markStyle(mark.id,i)">{{mark.label}}</span>
       </button>
      </div>
      <div v-if="side===1" class="board-divider" aria-hidden="true"><i></i><span>◇</span><i></i></div>
     </template>
    </div>
-   <div class="fighter-hud player-hud">
+   <div class="fighter-hud player-hud" :style="{'--fighter-art':'url('+art(playerArt)+')'}">
     <div class="fighter-info"><strong>{{playerName}}</strong><div class="player-mana"><b>{{player.mana}}/{{player.maxMana}}</b> <span>маны · колода {{player.deckCount}}</span></div></div>
     <button class="hero-portrait" :class="{targetable:targetable({kind:'hero',side:0})}" data-hero="0" aria-label="Ваш герой" @click="chooseTarget({kind:'hero',side:0})">
      <img :src="art(playerArt)" alt="" draggable="false"><b class="hero-health">{{Math.max(0,player.health)}}</b><b v-if="player.armor" class="hero-armor">{{player.armor}}</b>
-     <span v-for="(mark,i) in marks(0)" :key="mark.id" class="event-float" :class="mark.kind" :style="{'--event-index':i}">{{mark.label}}</span>
+     <span v-for="(mark,i) in marks(0)" :key="mark.id" class="event-float" :class="mark.kind" :style="markStyle(mark.id,i)">{{mark.label}}</span>
     </button>
     <button class="end-turn" :disabled="!active" @click="end">{{active?'Конец хода':'Ожидание'}}</button>
    </div>
@@ -152,9 +156,10 @@ function concede(){send(props.legal.find(a=>a.kind==='concede'))}
      <CardFace :card="catalog[h.cardId]!" :url="art(catalog[h.cardId]!.artId)"/>
     </button>
    </div>
+   <FxLayer :plan="fxPlan" :reduced-motion="reducedMotion"/>
   </div>
   <div v-if="drag?.moved&&drag.kind==='card'&&card" class="drag-ghost" :style="{left:drag.x+'px',top:drag.y+'px'}"><CardFace :card="card" :url="art(card.artId)"/></div>
   <div v-if="historyOpen" class="combat-overlay" @click.self="historyOpen=false"><section role="dialog" aria-modal="true" class="combat-dialog"><button class="dialog-close" aria-label="Закрыть журнал" @click="historyOpen=false">×</button><h2>Журнал боя</h2><ol><li v-for="(line,i) in history.slice().reverse()" :key="i">{{line}}</li></ol><button class="dialog-secondary" @click="historyOpen=false">Вернуться в бой</button><button class="dialog-secondary" :disabled="busy" @click="historyOpen=false;concede()">Сдаться</button></section></div>
-  <div v-if="view.winner!==null" class="combat-overlay"><section class="combat-dialog result" role="dialog" aria-modal="true"><img class="result-emblem" :src="art(playerArt)" alt=""><h2>{{winnerText}}</h2><p>{{Math.ceil(view.turn/2)}} раундов</p><button class="end-turn" @click="emit('restart')">Сыграть снова</button><button class="dialog-secondary" @click="emit('leave')">Выбор колоды</button><a class="dialog-secondary" href="#/">Главное меню</a></section></div>
+  <div v-if="view.winner!==null" class="combat-overlay result-overlay"><section class="combat-dialog result" role="dialog" aria-modal="true"><img class="result-emblem" :src="art(playerArt)" alt=""><h2>{{winnerText}}</h2><p>{{Math.ceil(view.turn/2)}} раундов</p><button class="end-turn" @click="emit('restart')">Сыграть снова</button><button class="dialog-secondary" @click="emit('leave')">Выбор колоды</button><a class="dialog-secondary" href="#/">Главное меню</a></section></div>
  </main>
 </template>
