@@ -29,6 +29,12 @@ function constraints({ format, owned }: DeckContext) {
   return issues
 }
 
+export function ownedCopies(owned: NonNullable<DeckContext['owned']>, id: CardId) {
+  if (!(id in owned) || !Object.hasOwn(owned, id)) return 0
+  const n = owned[id]
+  return n !== undefined && Number.isSafeInteger(n) && n >= 0 ? n : undefined
+}
+
 // Check one group, including malformed entries in a draft supplied by the caller.
 function groupIssues({ catalog, format, owned }: DeckContext, id: CardId, count: number, adding = false) {
   const card = Object.hasOwn(catalog, id) ? catalog[id] : undefined
@@ -38,8 +44,8 @@ function groupIssues({ catalog, format, owned }: DeckContext, id: CardId, count:
   if (positive(format.maxCopies) && count > format.maxCopies)
     issues.push(adding ? `Лимит копий исчерпан (${format.maxCopies}).` : `Лимит копий — ${format.maxCopies}, в колоде ${count}.`)
   if (owned) {
-    const n = Object.hasOwn(owned, id) ? owned[id] : 0
-    if (n === undefined || !Number.isSafeInteger(n) || n < 0)
+    const n = ownedCopies(owned, id)
+    if (n === undefined)
       issues.push('Некорректное количество полученных копий.')
     else if (count > n)
       issues.push(adding ? (n ? `Все полученные копии в колоде (${n}).` : 'Карта ещё не получена.') : `Получено копий — ${n}, требуется ${count}.`)

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import type { ArtId, CardId } from '../../shared/contracts/cards.ts'
 import { checkDeck, type DeckContext } from './composition.ts'
+import { filters, pickCards, type Availability } from './picker.ts'
 import { useDeckUndo } from './undo.ts'
 import CardPreview from './CardPreview.vue'
 import ManaCurve from './ManaCurve.vue'
@@ -27,14 +28,10 @@ const previewId = ref<CardId>()
 const preview = computed(() => previewId.value && Object.hasOwn(props.catalog, previewId.value)
   ? props.catalog[previewId.value] : undefined)
 const progress = computed(() => Math.min(100, props.deck.cards.length / props.format.size * 100))
-const normalize = (s: string) => s.toLowerCase().trim().replaceAll('ё','е')
-const pool = computed(() => {
-  const q = normalize(query.value)
-  return Object.values(props.catalog)
-    .filter(c => !(c.kind === 'unit' && c.token) && normalize([c.name,c.id,c.text].join(' ')).includes(q))
-    .sort((a,b) => a.cost - b.cost || a.name.localeCompare(b.name,'ru'))
-    .map(card => ({ card, count: result.value.counts.get(card.id) ?? 0, issue: result.value.additionIssue(card.id) }))
-})
+const availability = ref<Availability>('all')
+watch(() => props.owned, owned => { if (!owned) availability.value = 'all' })
+const pool = computed(() => pickCards(props, result.value, query.value, availability.value))
+const full = computed(() => props.format.size > 0 && props.deck.cards.length >= props.format.size)
 const groups = computed(() => [...result.value.counts].map(([id, count]) => {
   const card = Object.hasOwn(props.catalog, id) ? props.catalog[id] : undefined
   return { id, count, name: card?.name ?? id, url: card && props.art(card.artId), issue: result.value.additionIssue(id) }
@@ -79,8 +76,21 @@ function change(id: CardId, action: 'add' | 'remove') {
       <section :class="{ hidden: !picking }" aria-label="Подбор карт">
         <h2>Подбор карт</h2>
         <input v-model="query" type="search" aria-label="Найти карту" placeholder="Название, эффект, ID">
-        <p v-if="!pool.length">Карты не найдены</p>
-        <div v-for="{ card, count, issue } in pool" :key="card.id" class="candidate">
+        <div v-if="owned" class="filters" role="group" aria-label="Доступность карт">
+          <button v-for="(label, key) in filters" :key="key" :aria-pressed="availability === key"
+            @click="availability = key">{{ label }}</button>
+        </div>
+        <div v-if="!pool.length" class="empty" role="status">
+          <template v-if="owned && availability === 'addable' && full">
+            <p>Колода заполнена. Уберите карту, чтобы освободить место.</p>
+            <button @click="switchTab(false)">К составу</button>
+          </template>
+          <p v-else-if="query.trim()">По вашему запросу карты не найдены.</p>
+          <p v-else-if="availability === 'addable'">Сейчас нет карт, которые можно добавить.</p>
+          <p v-else-if="availability === 'owned'">Нет карт в наличии.</p>
+          <p v-else>Карты не найдены</p>
+        </div>
+        <div v-for="{ card, count, copies, issue } in pool" :key="card.id" class="candidate">
           <button class="inspect" :aria-label="'Посмотреть эффект «' + card.name + '»'" @click="previewId = card.id">
             <span class="portrait">
               <img v-if="art(card.artId)" :src="art(card.artId)" alt="" loading="lazy" decoding="async">
@@ -91,6 +101,7 @@ function change(id: CardId, action: 'add' | 'remove') {
               <span v-if="card.kind === 'unit'">Отряд · {{ card.attack }} / {{ card.health }}</span>
               <span v-else>Заклинание</span>
               <span v-if="card.text">{{ card.text }}</span>
+              <span v-if="owned" class="stock">В наличии {{ copies ?? '—' }} · В колоде {{ count }}</span>
               <span v-if="issue && owned" class="reason">{{ issue }}</span>
             </span>
           </button>
@@ -135,6 +146,11 @@ ul{list-style:none;margin:0;padding:0;color:#ffbf9a}
 @media(max-width:779px){.tabs{margin-inline:-6px;padding-inline:6px;gap:5px;flex-wrap:wrap}
   .tabs button[aria-pressed]{flex:1 0 auto;padding:0 6px}
   .tabs .undo{flex:none;display:grid;place-items:center;padding:0}}
+.filters{display:grid;grid-template-columns:auto auto 1fr;gap:5px;margin:3px 0 6px}
+.filters button,.empty button{font-size:13px;font-weight:600;padding:0 9px}
+.stock{color:#afe0ff;font-variant-numeric:tabular-nums}
+.empty{font-size:15px;line-height:1.5;text-align:center;color:#c6d0df;padding:10px 8px}
+.empty button{padding:0 24px}
 .copies{display:grid;justify-items:center;gap:3px;font-variant-numeric:tabular-nums;color:var(--muted)}
 .copies .included{color:var(--accent)}
 .columns,.columns :is(button,input){scroll-margin-top:60px}

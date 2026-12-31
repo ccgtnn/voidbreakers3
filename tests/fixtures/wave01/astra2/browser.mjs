@@ -4,6 +4,7 @@ import { createServer } from 'vite'
 import { chromium } from 'playwright-core'
 import { fileURLToPath } from 'node:url'
 import { checkPhones } from './phones.mjs'
+import { checkPicker } from './picker.mjs'
 import { checkUndo } from './undo.mjs'
 
 const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' })
@@ -13,11 +14,13 @@ try {
   const url = server.resolvedUrls.local[0] + 'tests/fixtures/wave01/astra2/'
   browser = await chromium.launch({ executablePath: process.env.CHROME_BIN ?? '/usr/bin/chromium',
     args: ['--no-sandbox','--disable-dev-shm-usage'] })
+  const pickerOnly = process.argv.includes('--picker')
+  if (pickerOnly) await checkPicker(browser, url, process.argv.includes('--capture'))
   const undoOnly = process.argv.includes('--undo')
   if (undoOnly) await checkUndo(browser, url, process.argv.includes('--capture'))
   const phoneOnly = process.argv.includes('--phone')
   if (phoneOnly) await checkPhones(browser, url, process.argv.includes('--capture'))
-  const screens = phoneOnly || undoOnly ? [] : [[320,740],[390,844],[1280,860]]
+  const screens = phoneOnly || undoOnly || pickerOnly ? [] : [[320,740],[390,844],[1280,860]]
   for (const [width,height] of screens) {
     const page = await browser.newPage({ viewport: { width, height }, isMobile: width < 780, hasTouch: width < 780 })
     page.setDefaultTimeout(5000)
