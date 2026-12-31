@@ -1,0 +1,83 @@
+.village {
+  width: min(100% - 26px, 1000px); margin: auto; padding: 8px 0 max(14px, env(safe-area-inset-bottom));
+  color: #fff2da; overflow-wrap: anywhere; --gold: #e7c387;
+}
+header, .line, .capacity, dl, dl div { display: flex; align-items: center; justify-content: space-between; }
+header { margin-bottom: 10px; }
+header strong, small { font-weight: 700; font-size: 11px; letter-spacing: .16em; color: var(--gold); }
+.village :deep(button) {
+  cursor: pointer; border-radius: 9px; min-height: 44px; min-width: 44px; padding: 0 12px;
+  border-width: 1px; border-style: solid; font-weight: 700; font-size: 13px; touch-action: manipulation;
+}
+.village :deep(button:focus-visible) { outline: 2px solid #ffe1a3; outline-offset: 2px; }
+header button {
+  display: flex; gap: 6px; align-items: center; color: #e0e4ec; background: transparent; border-color: transparent;
+}
+header button:first-child { padding-left: 0; }
+header button:last-child { border-color: #45495b; }
+header button span { color: var(--gold); font-size: 25px; line-height: 1; }
+.landscape {
+  position: relative; isolation: isolate; display: flex; align-items: end; overflow: hidden;
+  border: 1px solid #94774e; background: #282537; border-radius: 16px;
+  min-height: clamp(146px, 24svh, 230px); padding: 18px;
+}
+.landscape img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; z-index: -2; }
+.landscape::after {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(20deg,#101220 1%,#11162299 34%,transparent 60%);
+}
+small { text-transform: uppercase; font-size: 10px; text-shadow: 0 1px 3px #000; }
+h1, h2, p, dl, dd { margin: 0; }
+h1 { font: 48px/1 Georgia, serif; text-shadow: 0 2px 8px #080913; }
+h2 { font: 22px Georgia, serif; }
+.depot { padding: 14px 4px 16px; border-bottom: 1px solid #353c50; }
+.capacity, .line, dl { font-size: 13px; color: #c7d0e2; font-variant-numeric: tabular-nums; }
+h2, dd { color: #fff2da; }
+.capacity span { margin: 0 12px 0 auto; color: #8be2cb; }
+.scale { display: flex; background: #34394b; height: 6px; border-radius: 3px; overflow: hidden; margin: 9px 0 11px; }
+.scale i { background: linear-gradient(90deg,#b78953,#f7d492); }
+.scale i + i { background: repeating-linear-gradient(115deg,#509688 0 4px,#8be2cb 4px 7px); }
+dl { gap: 10px; flex-wrap: wrap; }
+dl div { gap: 6px; }
+dd { font-size: 18px; font-weight: 700; }
+.line { margin: 14px 4px 10px; }
+.sites { display: grid; gap: 10px; }
+p { margin-top: 10px; text-align: center; color: #97eacb; font-size: 14px; }
+@media (prefers-reduced-motion: no-preference) {
+  .village:not(.quiet) :deep(button:enabled) { transition: filter .15s, transform .15s; }
+  .village:not(.quiet) :deep(button:enabled:hover) { filter: brightness(1.12); }
+  .village:not(.quiet) :deep(button:enabled:active) { transform: scale(.96); }
+  .village:not(.quiet) p:not(:empty) { animation: arrival .28s ease-out; }
+}
+@keyframes arrival { from { opacity: 0; transform: translateY(5px); } }
+@media (max-width: 370px) {
+  .village { width: calc(100% - 20px); padding-top: 4px; }
+  .village :deep(button) { padding-inline: 8px; font-size: 12px; }
+  header strong { font-size: 10px; letter-spacing: .08em; }
+  header { margin-bottom: 6px; }
+  .landscape { min-height: 120px; padding: 11px; }
+  .landscape img { object-position: 50% 33%; }
+  h1 { font-size: 37px; }
+  h2 { font-size: 19px; }
+  .depot { padding: 9px 2px; }
+  .line { margin: 8px 2px; }
+  .scale { margin: 6px 0; }
+  .sites { gap: 7px; }
+}
+@media (min-width: 760px) {
+  .village { width: min(100% - 64px, 1000px); padding-top: 22px; }
+  header { margin-bottom: 18px; }
+  header strong { font-size: 13px; }
+  .landscape { min-height: clamp(230px, 32svh, 340px); padding: 34px; }
+  .landscape img { width: 77%; left: auto; object-position: 50% 34%; }
+  .landscape::after { background: linear-gradient(90deg,#141a29 24%,#141a2980 45%, transparent 70%); }
+  h1 { font-size: 76px; }
+  small { font-size: 13px; }
+  .depot { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 50px; padding: 22px 4px; }
+  .scale { grid-area: 2/1; margin: 0; }
+  dl { grid-area: 1/2/3; font-size: 16px; }
+  dd { font-size: 23px; }
+  .line { margin: 22px 4px 16px; }
+  h2 { font-size: 26px; }
+  .sites { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+}
