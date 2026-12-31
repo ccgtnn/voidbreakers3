@@ -1,4 +1,5 @@
 import { chromium } from 'playwright-core'
+import { runBattleSmoke } from './battle-smoke.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import http from 'node:http'
@@ -57,12 +58,26 @@ try{
   await desktop.waitForLoadState('networkidle')
   assert.ok(await desktop.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth))
   if(process.env.SMOKE_SCREENSHOTS)await desktop.screenshot({path:path.join(process.env.SMOKE_SCREENSHOTS,'vb3-1280.png'),fullPage:true})
+  await context.setOffline(true)
   const standalone=await context.newPage()
   standalone.on('pageerror',e=>errors.push(e.message))
   await standalone.goto(pathToFileURL(path.resolve('preview/Voidbreakers-III-v'+version+'.html')).href)
   await standalone.getByRole('heading',{name:'Сражение'}).waitFor()
   await standalone.getByRole('link',{name:/Кампании/}).click()
   await standalone.getByRole('heading',{name:'Кампании',exact:true}).waitFor()
+  await standalone.getByRole('link',{name:'Главное меню'}).click()
+  await standalone.locator('.hero').click()
+  await standalone.locator('.deck-choice').first().click()
+  await standalone.locator('.combat-shell').waitFor()
+  await standalone.locator('.player-hud .end-turn').click()
+  await standalone.locator('.player-hud .end-turn').waitFor()
+  await standalone.waitForFunction(()=>!document.querySelector('.player-hud .end-turn').disabled)
+  await standalone.getByRole('button',{name:'Журнал боя'}).click()
+  await standalone.getByRole('button',{name:'Сдаться'}).click()
+  await standalone.getByRole('heading',{name:'Поражение'}).waitFor()
+  await standalone.getByRole('link',{name:'Главное меню'}).click()
+  await standalone.locator('.hero').waitFor()
+  await runBattleSmoke(browser,base)
   assert.deepEqual(errors,[])
   console.log('Browser smoke OK: 8 destinations, settings persisted, 320/390/1280 widths, lazy menu art, standalone.')
 }finally{await browser?.close();server.close()}

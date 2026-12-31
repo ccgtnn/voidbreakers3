@@ -4,6 +4,7 @@ import type { Catalog, CardDefinition } from '../../shared/contracts/cards.ts'
 /** Small fair PvE opponent. Only player-visible data, public cards and engine-advertised actions. */
 export function chooseOpponent(view:BattleView,actions:readonly Command[],catalog:Catalog):Command|undefined {
  const own=view.viewer,enemy=own===0?1:0
+ if(view.winner!==null||view.active!==own)return undefined
  const value=(t:CharacterTarget)=>t.kind==='hero'?view.fighters[t.side]:view.fighters[t.side].board[t.slot]
  const cardFor=(c:Command):CardDefinition|undefined=>c.kind==='play'?catalog[view.hand.find(h=>h.uid===c.handUid)?.cardId??'']:undefined
  function score(a:Command):number{
@@ -38,5 +39,11 @@ export function chooseOpponent(view:BattleView,actions:readonly Command[],catalo
   }
   return -10000
  }
- return actions.reduce<Command|undefined>((best,a)=>!best||score(a)>score(best)?a:best,undefined)
+ let best:Command|undefined,bestScore=-Infinity
+ for(const action of actions){
+  if(action.side!==own||action.revision!==view.revision||action.kind==='concede')continue
+  const rating=score(action)
+  if(rating>bestScore&&rating>-10000){best=action;bestScore=rating}
+ }
+ return best
 }

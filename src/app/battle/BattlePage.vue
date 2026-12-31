@@ -31,6 +31,7 @@ function scheduleBot(){
  if(!state.value||state.value.active!==1||state.value.winner!==null){busy.value=false;return}
  busy.value=true;const run=serial
  timer=setTimeout(()=>{
+  timer=undefined
   if(run!==serial||!state.value)return
   const legal=getLegalActions(starterCatalog,state.value,1)
   const next=++botSteps>40?legal.find(x=>x.kind==='end'):chooseOpponent(project(state.value,1),legal,starterCatalog)

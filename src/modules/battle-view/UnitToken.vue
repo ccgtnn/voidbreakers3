@@ -6,7 +6,7 @@ defineProps<{unit:UnitView;card:CardDefinition;url?:string}>()
 <template>
  <div class="unit-portrait" :class="{guard:card.kind==='unit'&&card.keywords?.includes('taunt'),shield:unit.ward,frost:unit.frozenUntil!==0}" :title="card.name">
   <img v-if="url" :src="url" alt="" draggable="false">
-  <span v-if="card.kind==='unit'&&card.keywords?.includes('taunt')" class="unit-guard">Щит</span>
+  <span v-if="card.kind==='unit'&&card.keywords?.includes('taunt')" class="unit-guard" title="Провокация">Провок.</span>
   <b class="unit-atk">{{unit.attack}}</b><b class="unit-hp" :class="{wounded:unit.health<unit.maxHealth}">{{Math.max(0,unit.health)}}</b>
   <small v-if="unit.armor" class="unit-armor">{{unit.armor}}</small>
  </div>

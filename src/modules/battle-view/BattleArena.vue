@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ROWS } from '../../shared/contracts/battle.ts'
-import type { BattleView, Command, Side, Slot, Target, UnitTarget, CharacterTarget, BattleEvent } from '../../shared/contracts/battle.ts'
+import type { BattleView, Command, Side, Slot, Target, UnitTarget, CharacterTarget } from '../../shared/contracts/battle.ts'
 import type { ArtId, Catalog } from '../../shared/contracts/cards.ts'
 import CardFace from './CardFace.vue'
 import UnitToken from './UnitToken.vue'
+import { eventFeedback } from './eventFeedback'
+import { useBattleGesture } from './useBattleGesture'
 import './arena.css'
 const props=defineProps<{view:BattleView;legal:readonly Command[];catalog:Catalog;art:(id:ArtId)=>string|undefined;playerName:string;enemyName:string;playerArt:ArtId;enemyArt:ArtId;busy:boolean;error:string}>()
 const emit=defineEmits<{command:[Command];restart:[];leave:[]}>()
@@ -33,7 +35,7 @@ const targetable=(t:Target|undefined)=>targets.value.some(a=>same(a,t))
 function clear(){handUid.value=undefined;placement.value=undefined;attacker.value=undefined;inspected.value=undefined}
 function send(a:Command|undefined){if(!a||!active.value)return;clear();emit('command',a)}
 function selectHand(uid:number){
- if(!active.value)return
+ if(!active.value){clear();inspected.value=props.view.hand.find(h=>h.uid===uid)?.cardId;return}
  if(handUid.value!==uid){clear();handUid.value=uid}
 }
 function selectUnit(side:Side,slot:Slot){
@@ -41,7 +43,7 @@ function selectUnit(side:Side,slot:Slot){
  if(!t)return
  if(side===0&&active.value&&ready(slot)){
   clear();attacker.value=t;inspected.value=props.view.fighters[side].board[slot]?.cardId
- }else if(!handUid.value&&!attacker.value){inspected.value=props.view.fighters[side].board[slot]?.cardId}
+ }else if(handUid.value===undefined&&!attacker.value){inspected.value=props.view.fighters[side].board[slot]?.cardId}
 }
 function chooseTarget(t:CharacterTarget){
  if(!active.value)return
@@ -58,7 +60,7 @@ function chooseSlot(side:Side,slot:Slot){
   const p=plays.value.find(a=>a.slot===slot&&a.target===undefined);if(p)send(p)
   return
  }
- if(t)selectUnit(side,slot)
+ if(t&&handUid.value===undefined)selectUnit(side,slot)
 }
 const hasAction=(uid:number)=>props.legal.some(a=>a.kind==='play'&&a.handUid===uid)
 const hint=computed(()=>{
@@ -75,64 +77,39 @@ const hint=computed(()=>{
  return 'Выбери карту или готовый отряд'
 })
 const winnerText=computed(()=>props.view.winner===0?'Победа':props.view.winner===1?'Поражение':'Ничья')
-function describe(e:BattleEvent){
- if(e.kind==='play')return (e.side===0?'Вы':'Противник')+': '+(props.catalog[e.cardId]?.name??e.cardId)
- if(e.kind==='death')return 'Погиб: '+(props.catalog[e.cardId]?.name??e.cardId)
- if(e.kind==='turn')return (e.side===0?'Ваш ход':'Ход противника')+' · '+e.mana+' маны'
- if(e.kind==='fatigue')return 'Усталость · '+e.amount+' урона'
- if(e.kind==='finish')return winnerText.value
- return ''
+const feedback=computed(()=>eventFeedback(props.view.events,props.catalog))
+const marks=(side:Side,slot?:Slot)=>feedback.value.marks.get(slot===undefined?'hero:'+side:side+':'+slot)?.slice(-3)??[]
+const attacking=(side:Side,slot:Slot)=>feedback.value.attackers.has(props.view.fighters[side].board[slot]?.uid??-1)
+const {drag,down:beginDrag,move,up,cancel,captureClick,resetClick,finishTouch}=useBattleGesture(
+ origin=>origin.kind==='card'?selectHand(origin.value):selectUnit(0,origin.value as Slot),
+ (origin,x,y)=>{
+  const hit=document.elementFromPoint(x,y)?.closest<HTMLElement>('[data-slot], [data-hero], [data-field]')
+  if(!hit)return
+  if(origin.kind==='card'&&cast.value&&hit.closest('[data-field]')){send(cast.value);return}
+  if(hit.hasAttribute('data-slot')){
+   const [side,slot]=(hit.dataset.slot??'').split(':').map(Number)
+   if((side===0||side===1)&&slot!==undefined&&slot>=0&&slot<8)chooseSlot(side,slot as Slot)
+  }else if(hit.hasAttribute('data-hero')){
+   const side=Number(hit.dataset.hero);if(side===0||side===1)chooseTarget({kind:'hero',side})
+  }else if(origin.kind==='card'&&cast.value)send(cast.value)
+ }
+)
+function down(e:PointerEvent,kind:'card'|'unit',value:number){
+ if(!active.value)return
+ if(kind==='card'?!hasAction(value):handUid.value!==undefined||!ready(value as Slot))return
+ beginDrag(e,kind,value)
 }
 watch(()=>props.view.revision,()=>{
- clear()
- history.value=[...history.value,...props.view.events.map(describe).filter(Boolean)].slice(-60)
+ clear();cancel()
+ if(props.view.winner!==null)historyOpen.value=false
+ history.value=[...history.value,...feedback.value.log].slice(-60)
 },{immediate:true})
-// Only event-driven decoration, never writes combat state.
-function mark(side:Side,slot?:Slot){
- const match=(e:BattleEvent)=>'target' in e&&e.target?.side===side&&(slot===undefined?e.target.kind==='hero':e.target.kind==='unit'&&e.target.slot===slot)
- const es=props.view.events.filter(match)
- const e=es.reverse().find(e=>e.kind==='damage'||e.kind==='heal'||e.kind==='armor'||e.kind==='summon'||e.kind==='death'||e.kind==='wardBreak')
- if(!e)return undefined
- const label=e.kind==='damage'?'-'+(e.before.health+e.before.armor-e.after.health-e.after.armor):e.kind==='heal'?'+'+e.amount:e.kind==='armor'?'+'+e.amount:e.kind==='wardBreak'?'Щит':e.kind==='death'?'×':''
- return {id:e.id,kind:e.kind,label}
-}
-type Gesture={id:number;kind:'card'|'unit';uid?:number;slot?:Slot;startX:number;startY:number;x:number;y:number;moved:boolean}
-const drag=ref<Gesture>()
-let suppressUntil=0
-function down(e:PointerEvent,kind:'card'|'unit',value:number){
- if(!active.value||e.button!==0)return
- if(kind==='card')selectHand(value)
- else if(handUid.value===undefined&&ready(value as Slot))selectUnit(0,value as Slot)
- else return
- if(kind==='card'&&!hasAction(value))return
- drag.value={id:e.pointerId,kind,...(kind==='card'?{uid:value}:{slot:value as Slot}),startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,moved:false}
- ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
-}
-function move(e:PointerEvent){
- const d=drag.value;if(!d||d.id!==e.pointerId)return
- d.x=e.clientX;d.y=e.clientY
- if(Math.hypot(d.x-d.startX,d.y-d.startY)>5)d.moved=true
-}
-function up(e:PointerEvent){
- const d=drag.value;if(!d||d.id!==e.pointerId)return
- drag.value=undefined;if(!d.moved)return
- suppressUntil=performance.now()+220
- const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest<HTMLElement>('[data-slot], [data-hero], [data-field]')
- if(!hit)return
- if(hit.hasAttribute('data-slot')){
-  const [side,slot]=(hit.dataset.slot??'').split(':').map(Number);if((side===0||side===1)&&slot!==undefined&&slot>=0&&slot<8)chooseSlot(side,slot as Slot)
- }else if(hit.hasAttribute('data-hero')){const side=Number(hit.dataset.hero);if(side===0||side===1)chooseTarget({kind:'hero',side})}
- else if(d.kind==='card'&&cast.value)send(cast.value)
-}
-function cancel(){drag.value=undefined}
-function clickSlot(side:Side,slot:Slot){if(performance.now()>suppressUntil)chooseSlot(side,slot)}
-function clickHand(uid:number){if(performance.now()>suppressUntil)selectHand(uid)}
 function end(){send(props.legal.find(a=>a.kind==='end'))}
-function concede(){emit('command',{kind:'concede',side:0,revision:props.view.revision})}
+function concede(){send(props.legal.find(a=>a.kind==='concede'))}
 </script>
 <template>
- <main class="battle-screen" @pointermove="move" @pointerup="up" @pointercancel="cancel">
-  <div class="combat-shell" :aria-busy="busy">
+ <main class="battle-screen" :style="{'--arena-art':'url('+forge+')'}" @pointerdown.capture="resetClick" @click.capture="captureClick" @pointermove="move" @pointerup="up" @pointercancel="cancel" @lostpointercapture="cancel" @touchend="finishTouch">
+  <div class="combat-shell" :aria-busy="busy" :data-revision="view.revision">
    <header class="combat-toolbar">
     <button class="combat-icon" aria-label="Покинуть бой" @click="emit('leave')">‹</button>
     <div><h1>Кузня разлома</h1><p>{{hint}}</p></div>
@@ -142,17 +119,17 @@ function concede(){emit('command',{kind:'concede',side:0,revision:props.view.rev
     <div class="fighter-info"><strong>{{enemyName}}</strong><span>Рука {{enemy.handCount}} · Колода {{enemy.deckCount}}</span></div>
     <button class="hero-portrait" :class="{targetable:targetable({kind:'hero',side:1})}" data-hero="1" aria-label="Герой противника" @click="chooseTarget({kind:'hero',side:1})">
      <img :src="art(enemyArt)" alt="" draggable="false"><b class="hero-health">{{Math.max(0,enemy.health)}}</b><b v-if="enemy.armor" class="hero-armor">{{enemy.armor}}</b>
-     <span v-if="mark(1)" :key="mark(1)?.id" class="event-float" :class="mark(1)?.kind">{{mark(1)?.label}}</span>
+     <span v-for="(mark,i) in marks(1)" :key="mark.id" class="event-float" :class="mark.kind" :style="{'--event-index':i}">{{mark.label}}</span>
     </button>
     <div class="mana-hud"><span>Мана</span><b>{{enemy.mana}}/{{enemy.maxMana}}</b></div>
    </div>
    <div class="combat-board" data-field :style="{backgroundImage:'url('+forge+')'}">
     <template v-for="side in ([1,0] as const)" :key="side">
      <div v-for="(row,r) in ROWS" :key="side+':'+r" class="board-row" :class="side===1?'foe-row':'own-row'">
-      <button v-for="slot in row" :key="slot" class="board-slot" :class="{occupied:!!view.fighters[side].board[slot],ready:side===0&&ready(slot),placeable:side===0&&placeable(slot),targetable:targetable(unitTarget(side,slot)),chosen:side===0&&(attacker?.slot===slot||placement===slot)}" :data-slot="side+':'+slot" :aria-label="(side===0?'Ваш':'Вражеский')+' слот '+(slot+1)+(view.fighters[side].board[slot]?' · '+catalog[view.fighters[side].board[slot]!.cardId]?.name:'')" @pointerdown="side===0&&down($event,'unit',slot)" @click="clickSlot(side,slot)">
+      <button v-for="slot in row" :key="slot" class="board-slot" :class="{occupied:!!view.fighters[side].board[slot],attacking:attacking(side,slot),ready:side===0&&ready(slot),placeable:side===0&&placeable(slot),targetable:targetable(unitTarget(side,slot)),chosen:side===0&&(attacker?.slot===slot||placement===slot)}" :data-slot="side+':'+slot" :aria-label="(side===0?'Ваш':'Вражеский')+' слот '+(slot+1)+(view.fighters[side].board[slot]?' · '+catalog[view.fighters[side].board[slot]!.cardId]?.name:'')" @pointerdown="side===0&&down($event,'unit',slot)" @click="chooseSlot(side,slot)">
        <UnitToken v-if="view.fighters[side].board[slot]" :key="view.fighters[side].board[slot]!.uid" :unit="view.fighters[side].board[slot]!" :card="catalog[view.fighters[side].board[slot]!.cardId]!" :url="art(catalog[view.fighters[side].board[slot]!.cardId]!.artId)"/>
        <span v-else class="empty-slot"></span>
-       <span v-if="mark(side,slot)" :key="mark(side,slot)?.id" class="event-float" :class="mark(side,slot)?.kind">{{mark(side,slot)?.label}}</span>
+       <span v-for="(mark,i) in marks(side,slot)" :key="mark.id" class="event-float" :class="mark.kind" :style="{'--event-index':i}">{{mark.label}}</span>
       </button>
      </div>
      <div v-if="side===1" class="board-divider" aria-hidden="true"><i></i><span>◇</span><i></i></div>
@@ -162,22 +139,22 @@ function concede(){emit('command',{kind:'concede',side:0,revision:props.view.rev
     <div class="fighter-info"><strong>{{playerName}}</strong><div class="player-mana"><b>{{player.mana}}/{{player.maxMana}}</b> <span>маны · колода {{player.deckCount}}</span></div></div>
     <button class="hero-portrait" :class="{targetable:targetable({kind:'hero',side:0})}" data-hero="0" aria-label="Ваш герой" @click="chooseTarget({kind:'hero',side:0})">
      <img :src="art(playerArt)" alt="" draggable="false"><b class="hero-health">{{Math.max(0,player.health)}}</b><b v-if="player.armor" class="hero-armor">{{player.armor}}</b>
-     <span v-if="mark(0)" :key="mark(0)?.id" class="event-float" :class="mark(0)?.kind">{{mark(0)?.label}}</span>
+     <span v-for="(mark,i) in marks(0)" :key="mark.id" class="event-float" :class="mark.kind" :style="{'--event-index':i}">{{mark.label}}</span>
     </button>
     <button class="end-turn" :disabled="!active" @click="end">{{active?'Конец хода':'Ожидание'}}</button>
    </div>
    <div class="card-detail" aria-live="polite">
-    <template v-if="card"><div><strong>{{card.name}}</strong><span>{{card.text}}</span></div><button v-if="cast" class="cast-button" @click="send(cast)">Разыграть</button><button class="dismiss-button" aria-label="Отменить выбор" @click="clear">×</button></template>
-    <div v-else><strong>{{active?'Ваш ход':'Ход противника'}} · {{Math.ceil(view.turn/2)}}</strong><span>Перетащи карту на поле или нажми на неё.</span></div>
+    <template v-if="card"><div><strong>{{card.name}} <small>· {{card.cost}} маны<template v-if="card.kind==='unit'"> · {{card.attack}}/{{card.health}}</template></small></strong><span>{{card.text}}</span></div><button v-if="cast" class="cast-button" @click="send(cast)">Разыграть</button><button class="dismiss-button" aria-label="Отменить выбор" @click="clear">×</button></template>
+    <div v-else><strong>{{active?'Ваш ход':'Ход противника'}} · {{Math.ceil(view.turn/2)}}</strong><span>Нажми карту или перетащи её на поле.</span></div>
    </div>
-   <div class="combat-hand" aria-label="Ваша рука">
-    <button v-for="h in view.hand" :key="h.uid" class="hand-card" :class="{selected:h.uid===handUid,unaffordable:!hasAction(h.uid)}" :aria-label="catalog[h.cardId]?.name" @pointerdown="down($event,'card',h.uid)" @click="clickHand(h.uid)">
+   <div class="combat-hand" :class="{'crowded':view.hand.length>5}" aria-label="Ваша рука">
+    <button v-for="h in view.hand" :key="h.uid" class="hand-card" :class="{selected:h.uid===handUid,unaffordable:!hasAction(h.uid)}" :aria-label="catalog[h.cardId]?.name" @pointerdown="down($event,'card',h.uid)" @click="selectHand(h.uid)" :data-hand-uid="h.uid" :data-card-id="h.cardId">
      <CardFace :card="catalog[h.cardId]!" :url="art(catalog[h.cardId]!.artId)"/>
     </button>
    </div>
   </div>
   <div v-if="drag?.moved&&drag.kind==='card'&&card" class="drag-ghost" :style="{left:drag.x+'px',top:drag.y+'px'}"><CardFace :card="card" :url="art(card.artId)"/></div>
   <div v-if="historyOpen" class="combat-overlay" @click.self="historyOpen=false"><section role="dialog" aria-modal="true" class="combat-dialog"><button class="dialog-close" aria-label="Закрыть журнал" @click="historyOpen=false">×</button><h2>Журнал боя</h2><ol><li v-for="(line,i) in history.slice().reverse()" :key="i">{{line}}</li></ol><button class="dialog-secondary" @click="historyOpen=false">Вернуться в бой</button><button class="dialog-secondary" :disabled="busy" @click="historyOpen=false;concede()">Сдаться</button></section></div>
-  <div v-if="view.winner!==null" class="combat-overlay"><section class="combat-dialog result" role="dialog" aria-modal="true"><div class="result-medal">◇</div><h2>{{winnerText}}</h2><p>{{Math.ceil(view.turn/2)}} раундов</p><button class="end-turn" @click="emit('restart')">Сыграть снова</button><button class="dialog-secondary" @click="emit('leave')">Выбор колоды</button><a class="dialog-secondary" href="#/">Главное меню</a></section></div>
+  <div v-if="view.winner!==null" class="combat-overlay"><section class="combat-dialog result" role="dialog" aria-modal="true"><img class="result-emblem" :src="art(playerArt)" alt=""><h2>{{winnerText}}</h2><p>{{Math.ceil(view.turn/2)}} раундов</p><button class="end-turn" @click="emit('restart')">Сыграть снова</button><button class="dialog-secondary" @click="emit('leave')">Выбор колоды</button><a class="dialog-secondary" href="#/">Главное меню</a></section></div>
  </main>
 </template>
