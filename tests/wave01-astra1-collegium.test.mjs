@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createCatalog } from '../src/shared/contracts/catalog.ts'
-import { starterCatalog, cardArtUrl } from '../src/modules/cards/index.ts'
+import { starterCatalog, starterDecks, cardArtUrl } from '../src/modules/cards/index.ts'
 import { collegium, collegiumArt, collegiumArtUrl } from '../src/modules/cards/packs/collegium/index.ts'
 import { startBattle, dispatch, getLegalActions, project } from '../src/modules/battle/index.ts'
 import source from './fixtures/wave01/astra1/vb2.json' with { type: 'json' }
@@ -142,4 +142,39 @@ test('Ледяной фамильяр deploys without a freeze when no enemy uni
   const after = view(apply(s, play(s, familiar, undefined, 2)))
   assert.equal(after.fighters[0].board[2].cardId, familiar)
   assert.deepEqual(after.events.map(e => e.kind), ['play', 'summon'])
+})
+
+// A scripted match, not a balance comparison. Fixed draws exercise both seats.
+test('a mixed deck can play all three Collegium cards and finish from either seat', () => {
+  const hounds = starterDecks.find(d => d.id === 'hounds').cards
+  const opening = [cub, 'VB2-041', familiar, 'VB2-042']
+  const mixed = [...opening, ...opening, ...hounds.slice(8)]
+  for (const side of [0, 1]) {
+    const foe = 1 - side
+    let s = startBattle(catalog, {
+      matchId: 'mixed-' + side, catalogVersion: 'test-college', seed: 1, shuffle: false,
+      decks: side === 0 ? [mixed, hounds] : [hounds, mixed],
+    })
+    let played = 0
+    for (let turn = 0; turn < 8 && s.winner === null; turn++) {
+      if (s.active === foe) s = end(s)
+      const id = opening[turn]
+      if (id) {
+        const uid = view(s).hand.find(card => card.cardId === id)?.uid
+        const action = legal(s).find(a => a.kind === 'play' && a.handUid === uid &&
+          (catalog[id].kind === 'unit' || (a.target?.kind === 'hero' && a.target.side === foe)))
+        assert.ok(action, 'expected legal play: ' + id)
+        s = apply(s, action)
+        played++
+      }
+      for (let attack = 0; attack < 2 && s.winner === null; attack++) {
+        const hit = legal(s).find(a => a.kind === 'attack' && a.target.kind === 'hero' && a.target.side === foe)
+        if (!hit) break
+        s = apply(s, hit)
+      }
+      if (s.winner === null) s = end(s)
+    }
+    assert.equal(played, opening.length)
+    assert.equal(s.winner, side)
+  }
 })
