@@ -19,6 +19,7 @@ export const rarities = {
 
 export function factionName(id: string) {
   if (id === 'neutral') return 'Нейтральные'
+  if (id === 'college') return 'Коллегия стихий'
   if (id === 'legions') return 'Вольные легионы'
   return id
 }

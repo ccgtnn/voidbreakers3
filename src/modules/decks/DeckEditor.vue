@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import type { ArtId, CardId } from '../../shared/contracts/cards.ts'
 import { checkDeck, type DeckContext } from './composition.ts'
 import CardPreview from './CardPreview.vue'
@@ -13,6 +13,15 @@ const emit = defineEmits<{ 'update:cards': [cards: readonly CardId[]] }>()
 const result = computed(() => checkDeck(props, props.deck.cards))
 const query = ref('')
 const picking = ref(false)
+const columns = ref<HTMLElement>()
+function switchTab(next: boolean) {
+  if (picking.value === next) return
+  picking.value = next
+  nextTick(() => {
+    if (columns.value && columns.value.getBoundingClientRect().top < 0)
+      columns.value.scrollIntoView({ block: 'start' })
+  })
+}
 const previewId = ref<CardId>()
 const preview = computed(() => previewId.value && Object.hasOwn(props.catalog, previewId.value)
   ? props.catalog[previewId.value] : undefined)
@@ -23,7 +32,7 @@ const pool = computed(() => {
   return Object.values(props.catalog)
     .filter(c => !(c.kind === 'unit' && c.token) && normalize([c.name,c.id,c.text].join(' ')).includes(q))
     .sort((a,b) => a.cost - b.cost || a.name.localeCompare(b.name,'ru'))
-    .map(card => ({ card, issue: result.value.additionIssue(card.id) }))
+    .map(card => ({ card, count: result.value.counts.get(card.id) ?? 0, issue: result.value.additionIssue(card.id) }))
 })
 const groups = computed(() => [...result.value.counts].map(([id, count]) => {
   const card = Object.hasOwn(props.catalog, id) ? props.catalog[id] : undefined
@@ -40,10 +49,7 @@ function change(id: CardId, action: 'add' | 'remove') {
   <section class="editor" aria-label="Редактор колоды">
     <header>
       <small>Черновик колоды</small>
-      <div class="title">
-        <h1>{{ deck.name }}</h1>
-        <span class="total">{{ deck.cards.length }} / {{ format.size }}</span>
-      </div>
+      <h1 class="title">{{ deck.name }}</h1>
       <div class="track"><div :style="{ width: progress + '%' }"></div></div>
       <div class="summary">
         <span>Пробный формат · Лимит копий — {{ format.maxCopies }}</span>
@@ -56,15 +62,16 @@ function change(id: CardId, action: 'add' | 'remove') {
       </div>
     </header>
     <div class="tabs">
-      <button :aria-pressed="!picking" @click="picking = false">Состав</button>
-      <button :aria-pressed="picking" @click="picking = true">Подбор карт</button>
+      <button :aria-pressed="!picking" @click="switchTab(false)">Состав</button>
+      <button :aria-pressed="picking" @click="switchTab(true)">Подбор карт</button>
+      <span class="total" aria-live="polite">{{ deck.cards.length }} / {{ format.size }}</span>
     </div>
-    <div class="columns">
+    <div ref="columns" class="columns">
       <section :class="{ hidden: !picking }" aria-label="Подбор карт">
         <h2>Подбор карт</h2>
         <input v-model="query" type="search" aria-label="Найти карту" placeholder="Название, эффект, ID">
         <p v-if="!pool.length">Карты не найдены</p>
-        <div v-for="{ card, issue } in pool" :key="card.id" class="candidate">
+        <div v-for="{ card, count, issue } in pool" :key="card.id" class="candidate">
           <button class="inspect" :aria-label="'Посмотреть эффект «' + card.name + '»'" @click="previewId = card.id">
             <span class="portrait">
               <img v-if="art(card.artId)" :src="art(card.artId)" alt="" loading="lazy" decoding="async">
@@ -78,7 +85,11 @@ function change(id: CardId, action: 'add' | 'remove') {
               <span v-if="issue && owned" class="reason">{{ issue }}</span>
             </span>
           </button>
-          <button :disabled="!!issue" :aria-label="'Добавить «' + card.name + '»'" @click="change(card.id, 'add')">+</button>
+          <div class="copies">
+            <button :disabled="!!issue" :aria-label="'Добавить «' + card.name + '»'" @click="change(card.id, 'add')">+</button>
+            <b :class="{ included: count }" :aria-label="'В колоде: ' + count">{{ count }}</b>
+            <button :disabled="!owned || !count" :aria-label="'Убрать из подбора «' + card.name + '»'" @click="change(card.id, 'remove')">−</button>
+          </div>
         </div>
       </section>
       <section :class="{ hidden: picking }" aria-label="Состав">
@@ -102,16 +113,20 @@ function change(id: CardId, action: 'add' | 'remove') {
 <style scoped>
 .editor{width:min(100%,1100px);margin:auto;padding:22px clamp(12px,3vw,28px) 40px;overflow-wrap:anywhere}
 small{color:var(--accent);text-transform:uppercase;font-weight:700;font-size:11px;letter-spacing:.15em}
-.title,.tabs,.row,.candidate{display:flex;gap:8px;align-items:center}
-.title{justify-content:space-between;margin:5px 0 13px}
+.tabs,.row,.candidate{display:flex;gap:8px;align-items:center}
+.title{margin:5px 0 13px}
 h1,h2{font:500 clamp(32px,6vw,52px)/1.1 Georgia,serif;margin:0}
-.total{flex:none;color:var(--accent);font-weight:700;font-size:20px}
+.total{flex:none;color:var(--accent);font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
 .track{height:4px;border-radius:2px;background:#323d50;overflow:hidden}
 .track div{height:100%;background:linear-gradient(90deg,#a88043,#ffe2a0);transition:width .18s}
 .summary{font-size:13px;color:#c2cada;line-height:1.5;margin:10px 0 18px}
 .summary b{color:#86ddbd}
 ul{list-style:none;margin:0;padding:0;color:#ffbf9a}
-.tabs{margin-bottom:14px}
+.tabs{position:sticky;top:0;z-index:1;background:#10121b;padding:6px 0;margin-bottom:8px}
+@media(max-width:779px){.tabs{margin-inline:-6px;padding-inline:6px}}
+.copies{display:grid;justify-items:center;gap:3px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.copies .included{color:var(--accent)}
+.columns,.columns :is(button,input){scroll-margin-top:60px}
 button,input{min-height:44px;color:inherit;border:1px solid #455167;background:#182130;border-radius:10px}
 button{min-width:44px;cursor:pointer;font-size:21px;color:var(--accent);transition:background .15s,border-color .15s}
 .tabs button{flex:1;font-weight:600;font-size:14px}
@@ -141,7 +156,8 @@ input::placeholder{color:#a8b2c6}
 .details strong{font-size:15px;color:#fff}
 .reason{color:#ecc590}
 @media(min-width:780px){
-  .tabs{display:none}
+  .tabs{position:static;justify-content:flex-end;background:transparent}
+  .tabs button{display:none}
   h2,.hidden{display:block}
   h2{font-size:27px;margin:12px 0 18px}
   .columns{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:36px}

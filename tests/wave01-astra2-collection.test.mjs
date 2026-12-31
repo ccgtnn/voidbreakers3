@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { starterCatalog as catalog } from '../src/modules/cards/index.ts'
-import { filterCatalog, defaultFilters, receivedCopies } from '../src/modules/collection/album.ts'
+import { factionName, filterCatalog, defaultFilters, receivedCopies } from '../src/modules/collection/album.ts'
 
 const ids = (filters, owned) => filterCatalog(catalog, { ...defaultFilters, ...filters }, owned).map(c => c.id)
 const token = 'VB2-TOKEN-HOUND-PIRATE'
@@ -10,6 +10,11 @@ test('search matches title, effect and ID, including Russian е/ё', () => {
   assert.deepEqual(ids({ query: 'трех пиратов' }), ['VB2-006'])
   assert.deepEqual(ids({ query: 'vb2-004' }), ['VB2-004'])
   assert.deepEqual(ids({ query: 'абвгд' }), [])
+})
+
+test('the college label uses the faction key without translating unknown factions', () => {
+  assert.equal(factionName('college'), 'Коллегия стихий')
+  assert.equal(factionName('future'), 'future')
 })
 
 test('faction, mana, type and rarity intersect; tokens have their own filter', () => {
