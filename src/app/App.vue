@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import { lazyViewOptions } from '../shared/lazyView'
+const BattlePage = defineAsyncComponent({ ...lazyViewOptions, loader: () => import('./battle/BattlePage.vue') })
 const MainMenu = defineAsyncComponent({ ...lazyViewOptions, loader: () => import('./menu/MainMenu.vue') })
 import { parseRoute, routes, routeHref } from '../shared/routes'
 import { SettingsScreen, loadPreferences, savePreferences } from '../modules/settings'
@@ -19,7 +20,6 @@ onMounted(() => window.addEventListener('hashchange', syncRoute))
 onUnmounted(() => window.removeEventListener('hashchange', syncRoute))
 watch(route, (value) => { document.title = value === 'menu' ? 'Voidbreakers III' : routes[value] + ' — Voidbreakers III' }, { immediate: true })
 const descriptions = {
- battle: 'Боевой движок, два ряда и правила карт будут добавлены следующим этапом.',
  campaigns: 'Здесь появится библиотека сюжетных кампаний: разные истории, главы, противники и прогресс.',
  expedition: 'Здесь появится атмосферное 2D-приключение: исследование, сражения и добыча ресурсов для покупки бустеров.',
  collection: 'Здесь появится коллекция карт с фильтрами по фракциям.',
@@ -31,6 +31,7 @@ const descriptions = {
 <template>
   <div class="app-shell" :class="{ 'reduce-motion': preferences.reducedMotion }">
     <MainMenu v-if="route === 'menu'" />
+    <BattlePage v-else-if="route === 'battle'" :reduced-motion="preferences.reducedMotion" />
     <main v-else class="section-screen">
       <a :href="routeHref('menu')" class="back-link">← Главное меню</a>
       <h1>{{ routes[route] }}</h1>

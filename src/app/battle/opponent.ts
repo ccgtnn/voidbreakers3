@@ -1,0 +1,42 @@
+import type { BattleView, Command, CharacterTarget } from '../../shared/contracts/battle.ts'
+import type { Catalog, CardDefinition } from '../../shared/contracts/cards.ts'
+
+/** Small fair PvE opponent. Only player-visible data, public cards and engine-advertised actions. */
+export function chooseOpponent(view:BattleView,actions:readonly Command[],catalog:Catalog):Command|undefined {
+ const own=view.viewer,enemy=own===0?1:0
+ const value=(t:CharacterTarget)=>t.kind==='hero'?view.fighters[t.side]:view.fighters[t.side].board[t.slot]
+ const cardFor=(c:Command):CardDefinition|undefined=>c.kind==='play'?catalog[view.hand.find(h=>h.uid===c.handUid)?.cardId??'']:undefined
+ function score(a:Command):number{
+  if(a.side!==own||a.revision!==view.revision)return -10000
+  if(a.kind==='end')return 0
+  if(a.kind==='concede')return -1000
+  if(a.kind==='attack'){
+   const u=view.fighters[own].board[a.source.slot],v=value(a.target)
+   if(!u||!v)return -10000
+   if(a.target.kind==='hero')return u.attack>=v.health+v.armor?1000:38+u.attack
+   const foe=view.fighters[enemy].board[a.target.slot]
+   if(!foe)return -10000
+   return 32+(u.attack>=foe.health+foe.armor?18:0)+(u.health>foe.attack?8:0)
+  }
+  if(a.kind==='play'){
+   const d=cardFor(a);if(!d)return -10000
+   let s=18+d.cost
+   const e=d.kind==='spell'?d.effect:d.abilities.find(e=>e.on==='deploy')?.effect
+   if(a.target?.kind==='unit'||a.target?.kind==='hero'){
+    const t=a.target,v=value(t)
+    if(!v)return -10000
+    if(e?.kind==='heal')s+=t.side===own?Math.min(9,v.maxHealth-v.health)*2:-100
+    if(e?.kind==='damage'||e?.kind==='woundedDamage'){
+     if(t.side===own)return -100
+     const amount=e.kind==='woundedDamage'&&v.health<v.maxHealth?e.woundedAmount:e.amount
+     if(t.kind==='hero'&&amount>=v.health+v.armor)return 1000
+     s+=amount+(t.kind==='unit'&&amount>=v.health+v.armor?12:0)
+    }
+   }
+   if(e?.kind==='summon'&&!view.fighters[own].board.some(u=>u===null))return -20
+   return s
+  }
+  return -10000
+ }
+ return actions.reduce<Command|undefined>((best,a)=>!best||score(a)>score(best)?a:best,undefined)
+}
