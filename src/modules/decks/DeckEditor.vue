@@ -2,6 +2,7 @@
 import { computed, nextTick, ref } from 'vue'
 import type { ArtId, CardId } from '../../shared/contracts/cards.ts'
 import { checkDeck, type DeckContext } from './composition.ts'
+import { useDeckUndo } from './undo.ts'
 import CardPreview from './CardPreview.vue'
 import ManaCurve from './ManaCurve.vue'
 
@@ -39,9 +40,10 @@ const groups = computed(() => [...result.value.counts].map(([id, count]) => {
   return { id, count, name: card?.name ?? id, url: card && props.art(card.artId), issue: result.value.additionIssue(id) }
 }))
 
+const { commit, undo, canUndo } = useDeckUndo(props, cards => emit('update:cards', cards))
+
 function change(id: CardId, action: 'add' | 'remove') {
-  const next = result.value[action](id)
-  if (next !== props.deck.cards) emit('update:cards', next)
+  commit(result.value[action](id))
 }
 </script>
 
@@ -64,6 +66,13 @@ function change(id: CardId, action: 'add' | 'remove') {
     <div class="tabs">
       <button :aria-pressed="!picking" @click="switchTab(false)">Состав</button>
       <button :aria-pressed="picking" @click="switchTab(true)">Подбор карт</button>
+      <button v-if="owned" class="undo" :disabled="!canUndo" aria-label="Отменить последнюю правку"
+        title="Отменить последнюю правку" @click="undo">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 4 3 10l6 6M3 10h11a6 6 0 0 1 0 12h-2" />
+        </svg>
+      </button>
       <span class="total" aria-live="polite">{{ deck.cards.length }} / {{ format.size }}</span>
     </div>
     <div ref="columns" class="columns">
@@ -123,7 +132,9 @@ h1,h2{font:500 clamp(32px,6vw,52px)/1.1 Georgia,serif;margin:0}
 .summary b{color:#86ddbd}
 ul{list-style:none;margin:0;padding:0;color:#ffbf9a}
 .tabs{position:sticky;top:0;z-index:1;background:#10121b;padding:6px 0;margin-bottom:8px}
-@media(max-width:779px){.tabs{margin-inline:-6px;padding-inline:6px}}
+@media(max-width:779px){.tabs{margin-inline:-6px;padding-inline:6px;gap:5px;flex-wrap:wrap}
+  .tabs button[aria-pressed]{flex:1 0 auto;padding:0 6px}
+  .tabs .undo{flex:none;display:grid;place-items:center;padding:0}}
 .copies{display:grid;justify-items:center;gap:3px;font-variant-numeric:tabular-nums;color:var(--muted)}
 .copies .included{color:var(--accent)}
 .columns,.columns :is(button,input){scroll-margin-top:60px}
