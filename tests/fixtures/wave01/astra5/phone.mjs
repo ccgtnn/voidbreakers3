@@ -29,6 +29,26 @@ export async function checkPhone({ page, sites, advance, action, audit, width, r
   assert.equal(await dock.locator('.short b').innerText(), 'Слиток ×1')
   if (width === 320) await capture('320-shortage', 'no-preference')
 
+  // Repeat the physical tap, without following the button after the state change.
+  const tapTwice = async button => {
+    await button.scrollIntoViewIfNeeded()
+    const box = await button.boundingBox()
+    const tap = () => page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+    await tap()
+    await tap()
+    return box
+  }
+  await reset({ stock: { scrap: 4, ingot: 1 } })
+  for (const site of [kiln, dock]) {
+    const start = await tapTwice(site.getByRole('button', { name: 'Запустить' }))
+    if (site === kiln) await inspect(3, 2, 3, [2, 1, 0])
+    else await inspect(4, 2, 2, [4, 0, 0])
+    const cancel = await tapTwice(site.getByRole('button', { name: 'Отменить' }))
+    assert.ok(cancel.x + cancel.width < start.x, 'start and cancel targets must not overlap')
+    await inspect(5, 0, 3, [4, 1, 0])
+    assert.equal(await page.locator('progress').count(), 0)
+  }
+
   await reset({ capacity: 3, stock: { scrap: 2, ingot: 1 } })
   await inspect(3, 0, 0, [2, 1, 0])
   assert.ok(await dock.getByRole('button', { name: 'Нет места' }).isDisabled())

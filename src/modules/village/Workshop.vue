@@ -78,6 +78,9 @@ button { background: linear-gradient(120deg, #f2d599, #d3a665); color: #1a1816; 
 button:disabled { color: #b2bcd0; border-color: #394255; cursor: default; }
 .details, .held { display: none; }
 @media (width < 760px) {
+  /* A second tap must land on the timer, never on the opposite action. */
+  .active .controls { flex-direction: row-reverse; }
+  .controls button { max-width: calc(50% - 3px); }
   .formula { display: none; }
   .details { display: grid; gap: 3px; margin: 8px 0; font-size: 14px; line-height: 1.3;
     color: #d2dbea; font-variant-numeric: tabular-nums; }
