@@ -1,0 +1,208 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createCatalog } from '../src/shared/contracts/catalog.ts'
+import { startBattle, dispatch, getLegalActions, project, validate } from '../src/modules/battle/index.ts'
+import { starterCatalog } from '../src/modules/cards/index.ts'
+import { chooseOpponent as choose } from '../src/modules/opponent/index.ts'
+
+const base = id => ({ id, faction:'fixture', name:id, artId:id, rarity:'common', text:'', cost:0 })
+const unit = (id, attack, health, extra) => ({ ...base(id), kind:'unit', attack, health, abilities:[], ...extra })
+const spell = (id, effect, aim) => ({ ...base(id), kind:'spell', effect, aim })
+const catalog = createCatalog([...Object.values(starterCatalog),
+  unit('filler', 1, 1, { cost:10 }), unit('scout', 2, 2), unit('brute', 5, 2),
+  unit('wall', 5, 4, { keywords:['taunt'] }), unit('ward', 5, 1, { keywords:['ward'] }),
+  unit('runner', 2, 4, { cost:1 }), unit('large', 4, 4, { cost:2 }),
+  spell('rows', {kind:'damage', scope:'chosenRow', amount:2}, 'enemyRow'),
+  spell('plate', {kind:'armor', scope:'ownHero', amount:2}),
+])
+const deck = cards => [...cards, ...Array(14).fill('filler')]
+const start = (left, right = [], heroHealth = 24) => startBattle(catalog, {
+  matchId:'test', catalogVersion:'fixture', decks:[deck(left), deck(right)],
+  seed:17, shuffle:false, rules:{ heroHealth }
+})
+const legal = s => getLegalActions(catalog, s, s.active)
+const view = s => project(s, s.active)
+function move(s, action) {
+  assert.ok(action)
+  assert.equal(validate(catalog, s, action), null)
+  const result = dispatch(catalog, s, action)
+  assert.ok(result.ok, result.reason)
+  return result.state
+}
+function pick(s) {
+  const actions = legal(s), action = choose(view(s), actions, catalog)
+  assert.ok(actions.includes(action))
+  assert.notEqual(action.kind, 'concede')
+  return action
+}
+const end = s => move(s, legal(s).find(a => a.kind === 'end'))
+function put(s, id, slot) {
+  const uid = view(s).hand.find(c => c.cardId === id).uid
+  return move(s, legal(s).find(a => a.kind === 'play' && a.handUid === uid && a.slot === slot))
+}
+function position(left, right, hand = [], hp = 24) {
+  let s = start([...left, ...hand], right, hp)
+  for (const [slot, id] of left.entries()) s = put(s, id, slot)
+  s = end(s)
+  for (const [slot, id] of right.entries()) s = put(s, id, slot)
+  return end(s)
+}
+
+test('rejects stale revisions, sides, unit identities, missing cards, concede and inactive views', () => {
+  const s = position(['scout'], ['scout'], ['VB2-002'])
+  const actions = legal(s), v = view(s)
+  const hit = actions.find(a => a.kind === 'attack' && a.target.kind === 'unit')
+  const play = actions.find(a => a.kind === 'play' && a.target?.kind === 'unit')
+  const pass = actions.find(a => a.kind === 'end')
+  const invalid = [actions.find(a => a.kind === 'concede'), {...hit, revision:v.revision-1},
+    {...play, side:1}, {...hit, source:{...hit.source, side:1}}, {...hit, source:{...hit.source, uid:-1}},
+    {...hit, target:{...hit.target, uid:-1}}, {...play, handUid:-1}, {...play, target:{...play.target, uid:-1}}]
+  assert.equal(choose(v, [], catalog), undefined)
+  assert.equal(choose(v, invalid, catalog), undefined)
+  assert.equal(choose(v, [...invalid, pass], catalog), pass)
+  assert.equal(choose(project(s, 1), actions, catalog), undefined)
+  const finished = move(s, actions.find(a => a.kind === 'concede'))
+  assert.equal(choose(view(finished), [{...pass, revision:view(finished).revision}], catalog), undefined)
+})
+
+test('same projection despite different hidden cards, no mutations or off-contract reads', () => {
+  const s = start(['runner'], ['scout']), twin = start(['runner'], ['wall'])
+  const v = view(s), actions = legal(s)
+  assert.deepEqual(v, view(twin))
+  const snapshot = structuredClone([v, actions])
+  const guard = o => new Proxy(o, {get(target, key) {
+    assert.ok(Object.hasOwn(target, key), 'unexpected lookup ' + String(key))
+    return target[key]
+  }})
+  const guarded = guard({...v, fighters:v.fighters.map(guard)})
+  const choice = choose(guarded, actions, catalog)
+  assert.ok(actions.includes(choice))
+  assert.deepEqual(choice, pick(twin))
+  assert.deepEqual([v, actions], snapshot)
+})
+
+test('takes combined hero lethal over a profitable trade and finishes with wounded damage', () => {
+  let s = position(['scout', 'scout'], ['brute'], ['VB2-002'], 7)
+  for (const kind of ['attack', 'attack', 'play']) {
+    const action = pick(s)
+    assert.equal(action.kind, kind)
+    assert.deepEqual(action.target, {kind:'hero', side:1})
+    s = move(s, action)
+  }
+  assert.equal(s.winner, 0)
+})
+
+test('armor and repeated input do not manufacture lethal, prefers removing the real threat', () => {
+  let s = start(['scout','scout'], ['brute','plate'], 4)
+  s = end(put(put(s, 'scout', 0), 'scout', 1))
+  s = end(put(put(s, 'brute', 0), 'plate'))
+  const actions = legal(s)
+  const hit = actions.find(a => a.kind === 'attack' && a.target.kind === 'hero')
+  const choice = choose(view(s), [...actions, hit, hit], catalog)
+  assert.equal(choice.target.kind, 'unit')
+  assert.equal(view(s).fighters[1].armor, 2)
+  assert.equal(view(move(s, choice)).fighters[1].board[0], null)
+})
+
+test('combines small attacks on an exposed taunt and never invents a hero target', () => {
+  let s = position(['scout','scout'], ['wall'])
+  for (let n = 0; n < 2; n++) {
+    const choice = pick(s)
+    assert.equal(choice.target.kind, 'unit')
+    s = move(s, choice)
+  }
+  assert.equal(view(s).fighters[1].board[0], null)
+})
+
+test('chooses high attack over a warded target and spends removal on the wounded enemy', () => {
+  let s = position(['scout'], ['ward','brute'])
+  assert.equal(pick(s).target.slot, 1)
+  s = position([], ['wall'], ['VB2-071', 'VB2-002'])
+  const shot = pick(s)
+  assert.equal(shot.target.side, 1)
+  s = end(end(move(s, shot)))
+  assert.equal(view(s).fighters[1].board[0].health, 3)
+  const finish = pick(s)
+  assert.deepEqual(finish.target, {kind:'unit', side:1, slot:0, uid:view(s).fighters[1].board[0].uid})
+  assert.equal(view(move(s, finish)).fighters[1].board[0], null)
+})
+
+test('budgets by card UID instead of counting slots and splits strength across rows', () => {
+  let s = position([], [], ['large', 'runner', 'runner'])
+  for (const row of [0, 1]) {
+    const a = pick(s)
+    assert.equal(view(s).hand.find(h => h.uid === a.handUid).cardId, 'runner')
+    assert.equal(Math.floor(a.slot / 4), row)
+    s = move(s, a)
+  }
+  assert.equal(view(s).fighters[0].mana, 0)
+})
+
+test('compares row effects on the public board and holds a wasted summon', () => {
+  let s = start(['rows'], ['scout','brute'])
+  s = end(put(put(end(s), 'scout', 0), 'brute', 5))
+  assert.deepEqual(pick(s).target, {kind:'row', side:1, row:1})
+  s = startBattle(catalog, {matchId:'full', catalogVersion:'fixture', seed:2, shuffle:false,
+    decks:[deck([...Array(8).fill('scout'), 'VB2-006']), deck([])], rules:{openingHand:9}})
+  for (let i = 0; i < 8; i++) s = put(s, 'scout', i)
+  s = end(end(end(end(s))))
+  const options = legal(s).filter(a => a.kind === 'play' || a.kind === 'end')
+  assert.ok(options.some(a => a.kind === 'play'))
+  assert.equal(choose(view(s), options, catalog).kind, 'end')
+})
+
+test('bounded deterministic replay under identical inputs', () => {
+  function run() {
+    let s = start(['runner', 'scout', 'VB2-002'], ['wall', 'brute'])
+    const commands = []
+    while (s.winner === null && commands.length < 100) {
+      const a = pick(s)
+      commands.push(a)
+      s = move(s, a)
+    }
+    assert.notEqual(s.winner, null)
+    return { commands, winner:s.winner }
+  }
+  assert.deepEqual(run(), run())
+})
+
+test('scores a wide legal list in a single pass, with no branch per permutation', () => {
+  const opening = startBattle(catalog, {matchId:'wide', catalogVersion:'fixture', seed:3, shuffle:false,
+    decks:[deck(Array(10).fill('VB2-077')), deck(Array(8).fill('scout'))], rules:{openingHand:9}})
+  let s = end(opening)
+  for (let i = 0; i < 8; i++) s = put(s, 'scout', i)
+  s = end(end(end(s)))
+  const actions = legal(s)
+  assert.ok(actions.length >= 800)
+  let reads = 0
+  const counted = new Proxy(actions, {get(target, key, receiver) {
+    if (typeof key === 'string' && /^\d+$/.test(key)) reads++
+    return Reflect.get(target, key, receiver)
+  }})
+  const choice = choose(view(s), counted, catalog)
+  assert.ok(actions.includes(choice))
+  assert.equal(reads, actions.length)
+})
+
+test('favors protection over a larger body under visible lethal pressure', () => {
+  function cardAt(hp) {
+    const s = position([], ['brute'], ['large', 'VB2-069'], hp)
+    const a = pick(s)
+    return view(s).hand.find(c => c.uid === a.handUid).cardId
+  }
+  assert.equal(cardAt(5), 'VB2-069')
+  assert.equal(cardAt(24), 'large')
+})
+
+test('spells can finish through taunt, using each hand UID once and respecting mana', () => {
+  let s = start(['VB2-002', 'VB2-002', 'runner'], ['wall'], 4)
+  assert.equal(pick(s).slot, 0, 'only one mana available')
+  s = end(put(end(s), 'wall', 0))
+  const ping = pick(s)
+  assert.deepEqual(ping.target, {kind:'hero', side:1})
+  s = move(s, ping)
+  const followUp = pick(s)
+  assert.equal(followUp.target.kind, 'hero')
+  assert.notEqual(followUp.handUid, ping.handUid)
+  assert.equal(move(s, followUp).winner, 0)
+})
