@@ -13,6 +13,12 @@ const catalog = createCatalog([...Object.values(starterCatalog),
   unit('wall', 5, 4, { keywords:['taunt'] }), unit('ward', 5, 1, { keywords:['ward'] }),
   unit('runner', 2, 4, { cost:1 }), unit('large', 4, 4, { cost:2 }),
   unit('post', 0, 1),
+  unit('rush', 2, 2, { keywords:['rush'] }),
+  unit('guard', 0, 1, { keywords:['taunt'] }),
+  unit('shield', 0, 1, { keywords:['taunt','ward'] }),
+  unit('legacy', 0, 1, { keywords:['taunt'], abilities:[
+    {on:'death', effect:{kind:'armor', scope:'ownHero', amount:2}}
+  ] }),
   { ...spell('call', {kind:'summon', cardId:'runner', count:1}), cost:1 },
   spell('rows', {kind:'damage', scope:'chosenRow', amount:2}, 'enemyRow'),
   spell('plate', {kind:'armor', scope:'ownHero', amount:2}),
@@ -278,4 +284,32 @@ test('starter deploy and summon need five slots together, including the recruite
     }
     assert.equal(view(s).fighters[0].mana, 0)
   }
+})
+
+test('wounded guard: remove with the second Blood Trail then take the newly legal win', () => {
+  let s = start(['VB2-069','VB2-002','VB2-002'], ['VB2-069'], 2)
+  s = end(end(s))
+  s = end(put(s, 'VB2-069', 0))
+  s = end(put(s, 'VB2-069', 0))
+  s = move(s, legal(s).find(a => a.kind === 'play' && a.target?.kind === 'unit' && a.target.side === 1))
+  const removal = pick(s)
+  assert.equal(removal.kind, 'play')
+  assert.equal(removal.target.kind, 'unit')
+  assert.equal(removal.target.side, 1)
+  s = move(s, removal)
+  assert.equal(move(s, pick(s)).winner, 0)
+})
+
+test('guard shortcut skips ward, death effects, second taunt, hero armor and restricted attackers', () => {
+  const hand = ['VB2-002', 'large']
+  const chosen = s => view(s).hand.find(h => h.uid === pick(s).handUid)?.cardId
+  assert.equal(chosen(position(['scout'], ['guard'], hand, 2)), 'VB2-002')
+  for (const foes of [['shield'], ['legacy'], ['guard','guard']]) {
+    assert.equal(chosen(position(['scout'], foes, hand, 2)), 'large')
+  }
+  const s = end(put(start(['scout', ...hand], ['guard','plate'], 2), 'scout', 0))
+  assert.equal(chosen(end(put(put(s, 'guard', 0), 'plate'))), 'large')
+  const rush = put(position([], ['guard'], ['rush', ...hand], 2), 'rush', 0)
+  assert.equal(view(rush).fighters[0].board[0].heroRestricted, true)
+  assert.equal(chosen(rush), 'large')
 })

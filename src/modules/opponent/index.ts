@@ -48,6 +48,7 @@ export function chooseOpponent(view: BattleView, actions: readonly Command[], ca
   const plays = new Map<number, Choice>(), burn = new Map<number, Burn>()
   const face = new Map<number, Choice>()
   const attacks = new Map<number, Map<number, Attack>>()
+  let removal: Extract<Command, { kind: 'play' }> | undefined
   let end: Command | undefined, trade: Choice | undefined
   const current = (t: Target) => t.kind !== 'unit' || view.fighters[t.side].board[t.slot]?.uid === t.uid
 
@@ -81,6 +82,15 @@ export function chooseOpponent(view: BattleView, actions: readonly Command[], ca
         burn.set(a.handUid, { action: a, score: damage, cost, woundedAmount })
       }
     }
+    if (!removal && card.kind === 'spell' && a.target?.kind === 'unit' && a.target.side === enemy &&
+        (direct?.kind === 'damage' || direct?.kind === 'woundedDamage') && direct.scope === 'chosen') {
+      const victim = them.board[a.target.slot]!
+      const def = catalog[victim.cardId]
+      const amount = direct.kind === 'woundedDamage' && victim.health < victim.maxHealth
+        ? direct.woundedAmount : direct.amount
+      if (!victim.ward && amount >= durability(victim) && def?.kind === 'unit' &&
+          def.keywords?.includes('taunt') && !def.abilities.some(b => b.on === 'death')) removal = a
+    }
     const { score, slots } = rank.play(a, card)
     if (score > 0) plays.set(a.handUid, prefer(plays.get(a.handUid), { action: a, score, cost, slots }))
   }
@@ -109,6 +119,25 @@ export function chooseOpponent(view: BattleView, actions: readonly Command[], ca
         const rest = plan(boosted.filter((_, j) => j !== i), us.mana - opener.cost)
         if (opener.score + rest.total >= remaining) return attack?.action ?? opener.action
       }
+    }
+  }
+
+  // Prefer removing one blocker only when the ready attackers alone suffice.
+  // Return the supplied spell. The next decision still requires fresh legal attacks.
+  if (removal?.target?.kind === 'unit' && attacks.size === 1 && !face.size) {
+    const slot = removal.target.slot
+    const hits = attacks.get(slot)
+    if (hits && them.board.every((u, i) => {
+      if (!u || i === slot) return true
+      const def = catalog[u.cardId]
+      return def?.kind === 'unit' && !def.keywords?.includes('taunt')
+    })) {
+      let ready = 0
+      for (const hit of hits.values()) {
+        const u = us.board[hit.source.slot]!
+        if (u.canAttack && !u.heroRestricted) ready += u.attack
+      }
+      if (ready >= durability(them)) return removal
     }
   }
 
