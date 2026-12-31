@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wave 01 · Проверка коллекции и колод</title>
+<div id="test" class="app-shell"></div>
+<script type="module">
+  import { createApp } from 'vue'
+  import '../../../../src/style.css'
+  import Fixture from './Fixture.vue'
+  if (import.meta.env.DEV) createApp(Fixture).mount('#test')
+</script>
+</html>
