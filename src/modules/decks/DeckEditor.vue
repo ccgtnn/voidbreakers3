@@ -2,9 +2,10 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import type { ArtId, CardId } from '../../shared/contracts/cards.ts'
 import { checkDeck, type DeckContext } from './composition.ts'
-import { filters, pickCards, type Availability } from './picker.ts'
+import { filters, pickCards, type Availability, type CardFilters } from './picker.ts'
 import { useDeckUndo } from './undo.ts'
 import CardPreview from './CardPreview.vue'
+import { costLabels } from './mana.ts'
 import ManaCurve from './ManaCurve.vue'
 
 const props = defineProps<DeckContext & {
@@ -30,7 +31,14 @@ const preview = computed(() => previewId.value && Object.hasOwn(props.catalog, p
 const progress = computed(() => Math.min(100, props.deck.cards.length / props.format.size * 100))
 const availability = ref<Availability>('all')
 watch(() => props.owned, owned => { if (!owned) availability.value = 'all' })
-const pool = computed(() => pickCards(props, result.value, query.value, availability.value))
+const criteria = ref<CardFilters>({})
+const hasCriteria = computed(() => criteria.value.cost !== undefined || !!criteria.value.kind)
+function resetFilters() {
+  criteria.value = {}
+  query.value = ''
+  availability.value = 'all'
+}
+const pool = computed(() => pickCards(props, result.value, query.value, availability.value, criteria.value))
 const full = computed(() => props.format.size > 0 && props.deck.cards.length >= props.format.size)
 const groups = computed(() => [...result.value.counts].map(([id, count]) => {
   const card = Object.hasOwn(props.catalog, id) ? props.catalog[id] : undefined
@@ -80,12 +88,25 @@ function change(id: CardId, action: 'add' | 'remove') {
           <button v-for="(label, key) in filters" :key="key" :aria-pressed="availability === key"
             @click="availability = key">{{ label }}</button>
         </div>
+        <div class="criteria">
+          <select v-model="criteria.cost" aria-label="Стоимость в мане">
+            <option :value="undefined">Мана</option>
+            <option v-for="(label, cost) in costLabels" :key="cost" :value="cost">Мана {{ label }}</option>
+          </select>
+          <select v-model="criteria.kind" aria-label="Тип карты">
+            <option :value="undefined">Все типы</option>
+            <option value="unit">Отряд</option>
+            <option value="spell">Заклинание</option>
+          </select>
+          <button :disabled="!hasCriteria && !query && availability === 'all'" @click="resetFilters">Сбросить</button>
+        </div>
         <div v-if="!pool.length" class="empty" role="status">
           <template v-if="owned && availability === 'addable' && full">
             <p>Колода заполнена. Уберите карту, чтобы освободить место.</p>
             <button @click="switchTab(false)">К составу</button>
           </template>
           <p v-else-if="query.trim()">По вашему запросу карты не найдены.</p>
+          <p v-else-if="hasCriteria">Нет карт с такими фильтрами.</p>
           <p v-else-if="availability === 'addable'">Сейчас нет карт, которые можно добавить.</p>
           <p v-else-if="availability === 'owned'">Нет карт в наличии.</p>
           <p v-else>Карты не найдены</p>
@@ -147,21 +168,23 @@ ul{list-style:none;margin:0;padding:0;color:#ffbf9a}
   .tabs button[aria-pressed]{flex:1 0 auto;padding:0 6px}
   .tabs .undo{flex:none;display:grid;place-items:center;padding:0}}
 .filters{display:grid;grid-template-columns:auto auto 1fr;gap:5px;margin:3px 0 6px}
-.filters button,.empty button{font-size:13px;font-weight:600;padding:0 9px}
+.criteria{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) auto;gap:5px;margin-bottom:6px}
+.criteria select{min-width:0;padding:0 5px;font:inherit;font-size:13px;cursor:pointer}
+.filters button,.criteria button,.empty button{font-size:13px;font-weight:600;padding:0 9px}
 .stock{color:#afe0ff;font-variant-numeric:tabular-nums}
 .empty{font-size:15px;line-height:1.5;text-align:center;color:#c6d0df;padding:10px 8px}
 .empty button{padding:0 24px}
 .copies{display:grid;justify-items:center;gap:3px;font-variant-numeric:tabular-nums;color:var(--muted)}
 .copies .included{color:var(--accent)}
-.columns,.columns :is(button,input){scroll-margin-top:60px}
-button,input{min-height:44px;color:inherit;border:1px solid #455167;background:#182130;border-radius:10px}
+.columns,.columns :is(button,input,select){scroll-margin-top:60px}
+button,input,select{min-height:44px;color:inherit;border:1px solid #455167;background:#182130;border-radius:10px}
 button{min-width:44px;cursor:pointer;font-size:21px;color:var(--accent);transition:background .15s,border-color .15s}
 .tabs button{flex:1;font-weight:600;font-size:14px}
 button[aria-pressed=true]{color:#19160f;background:linear-gradient(125deg,#eccf93,#cca35f)}
 button:disabled{color:#8994a7;background:#141c28;border-color:#303b4e;cursor:default}
 button:enabled:hover{border-color:var(--accent)}
 button:enabled:active{background:#79633f;color:white}
-button:focus-visible{outline:2px solid #ffdd92;outline-offset:1px}
+button:focus-visible,select:focus-visible{outline:2px solid #ffdd92;outline-offset:1px}
 h2,.hidden{display:none}
 input{width:100%;padding:0 12px;font-size:15px;background:#101621;margin-bottom:6px}
 input::placeholder{color:#a8b2c6}

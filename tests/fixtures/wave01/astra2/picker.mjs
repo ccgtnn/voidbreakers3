@@ -97,3 +97,86 @@ export async function checkPicker(browser, url, capture) {
     await page.close()
   }
 }
+
+export async function checkCriteria(browser, url, capture) {
+  for (const [width,height] of [[320,568],[390,844]]) {
+    const page = await browser.newPage({ viewport: { width,height }, isMobile: true, hasTouch: true })
+    page.setDefaultTimeout(4000)
+    const button = name => page.getByRole('button', { name, exact: true })
+    const mana = page.getByLabel('Стоимость в мане')
+    const kind = page.getByLabel('Тип карты')
+    const search = page.getByRole('searchbox')
+    const rows = page.locator('.candidate')
+    const add = button('Добавить «Кровавый след»')
+    const remove = button('Убрать из подбора «Кровавый след»')
+    const addable = button('Можно добавить')
+    async function choose(select, label) {
+      await select.tap()
+      await select.selectOption({ label })
+    }
+    async function open(mode) {
+      await page.goto(url + '?editor&' + mode)
+      await button('Подбор карт').tap()
+    }
+    async function layout() {
+      const metrics = await page.evaluate(() => {
+        const controls = [...document.querySelectorAll('button,input,select')].filter(el => el.offsetWidth)
+        const sizes = controls.map(el => el.getBoundingClientRect())
+        return {
+          width: document.documentElement.scrollWidth,
+          small: sizes.some(s => s.height < 44 || s.width < 44),
+          clipped: controls.some(el => el.scrollWidth > el.clientWidth + 1),
+          overlap: sizes.some((a,i) => sizes.slice(i+1).some(b =>
+            a.x < b.right && b.x < a.right && a.top < b.bottom && b.top < a.bottom)),
+        }
+      })
+      assert.deepEqual(metrics, { width, small: false, clipped: false, overlap: false })
+    }
+    await open('empty')
+    await search.fill('кров')
+    await addable.tap()
+    await choose(kind, 'Заклинание')
+    await choose(mana, 'Мана 0')
+    assert.equal(await rows.count(), 0)
+    await choose(mana, 'Мана 1')
+    assert.equal(await rows.count(), 1)
+    await add.tap()
+    await layout()
+    await remove.tap()
+    await button('Отменить последнюю правку').tap()
+    await page.getByText('В наличии 2 · В колоде 1').waitFor()
+    assert.equal(await search.inputValue(), 'кров')
+    assert.equal(await mana.inputValue(), '1')
+    assert.equal(await kind.inputValue(), 'spell')
+    assert.equal(await addable.getAttribute('aria-pressed'), 'true')
+    if (capture && width === 320) {
+      await page.waitForFunction(() => document.querySelector('.candidate img')?.naturalWidth)
+      await page.screenshot({ path: fileURLToPath(new URL('./criteria-320.jpg', import.meta.url)), quality: 88 })
+    }
+    await add.tap()
+    assert.equal(await rows.count(), 0)
+    await button('Сбросить').tap()
+    assert.equal(await search.inputValue(), '')
+    assert.equal(await button('Все').getAttribute('aria-pressed'), 'true')
+    assert.ok(await button('Сбросить').isDisabled())
+    assert.ok(await rows.count() > 1)
+
+    await open('browse')
+    assert.equal(await addable.count(), 0)
+    await choose(kind, 'Отряд')
+    await choose(mana, 'Мана 7+')
+    await button('Посмотреть эффект «Мобильный бастион»').waitFor()
+    assert.ok(await button('Добавить «Мобильный бастион»').isDisabled())
+    await layout()
+    await choose(kind, 'Заклинание')
+    await page.getByText('Нет карт с такими фильтрами.').waitFor()
+
+    await open('full')
+    await choose(mana, 'Мана 1')
+    await addable.tap()
+    await button('К составу').waitFor()
+    await layout()
+    console.log(width + '×' + height + ' criteria OK, targets ≥44 px, no overlap or overflow')
+    await page.close()
+  }
+}

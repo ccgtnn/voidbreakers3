@@ -42,3 +42,24 @@ test('a different inventory and format update availability without leaking token
   assert.deepEqual(ids(pick('owned', [], '', ctx)), [a])
   assert.deepEqual(pick('all', [], 'VB2-TOKEN', ctx), [])
 })
+
+test('mana and type intersect with search, inventory and addability', () => {
+  const criteria = { cost: 3, kind: 'spell' }
+  const draft = checkDeck(context, [c])
+  assert.deepEqual(ids(pickCards(context, draft, 'трех', 'owned', criteria)), [c])
+  assert.deepEqual(pickCards(context, draft, 'трех', 'addable', criteria), [])
+  assert.deepEqual(pickCards(context, draft, 'трех', 'all', { cost: 3, kind: 'unit' }), [])
+  assert.deepEqual(pickCards(context, draft, '', 'all', { cost: 2, kind: 'spell' }), [])
+})
+
+test('browsing separates zero and 7+ without assuming ownership or including tokens', () => {
+  const free = { ...catalog[a], id: 'free', cost: 0 }
+  const high = { ...catalog['VB2-015'], id: 'high', cost: 10 }
+  const ctx = { ...context, catalog: { ...catalog, free, high }, owned: undefined }
+  const draft = checkDeck(ctx, [])
+  const rows = criteria => pickCards(ctx, draft, '', 'all', criteria)
+  assert.deepEqual(ids(rows({ cost: 0 })), ['free'])
+  assert.deepEqual(ids(rows({ cost: 7, kind: 'unit' })), ['VB2-015', 'high'])
+  assert.deepEqual(ids(rows({ cost: 7, kind: 'spell' })), [])
+  assert.ok(rows({ kind: 'unit' }).every(row => !row.card.token && row.copies === undefined))
+})
