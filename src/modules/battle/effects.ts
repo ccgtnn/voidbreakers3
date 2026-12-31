@@ -1,0 +1,60 @@
+import type { CharacterTarget, Side, Target, UnitTarget } from '../../shared/contracts/battle.ts'
+import { other } from '../../shared/contracts/battle.ts'
+import type { Catalog, Effect, EffectScope, Trigger } from '../../shared/contracts/cards.ts'
+import { emit, ResolutionLimit, unitView } from './events.ts'
+import { armor, damage, draw, heal, summon } from './mutations.ts'
+import { hero, rowUnits, unitAt, units, vacant } from './targets.ts'
+import type { BattleState } from './state.ts'
+export interface Resolution { steps:number }
+export interface EffectContext {
+  catalog:Catalog; state:BattleState; side:Side; budget:Resolution; source?:UnitTarget; target?:Target
+}
+function resolveTargets(ctx:EffectContext,scope:EffectScope):CharacterTarget[]{
+  const {state:b,side,source,target}=ctx
+  switch(scope){
+    case 'chosen': return target&&target.kind!=='row'?[target]:[]
+    case 'source': return source?[source]:[]
+    case 'ownHero': return [hero(side)]
+    case 'enemyHero': return [hero(other(side))]
+    case 'allyUnits': return units(b,side)
+    case 'enemyUnits': return units(b,other(side))
+    case 'chosenRow': return rowUnits(b,target)
+  }
+}
+type Handler<K extends Effect['kind']>=(ctx:EffectContext,e:Extract<Effect,{kind:K}> extends never ? Effect & {kind:K} : Extract<Effect,{kind:K}>)=>void
+// Separate data vocabulary from resolution; exact handler coverage checked by TS.
+const handlers = {
+  damage:(ctx:EffectContext,e:Extract<Effect,{scope:EffectScope;amount:number}>)=>{for(const t of resolveTargets(ctx,e.scope))damage(ctx.state,t,e.amount,ctx.source)},
+  heal:(ctx:EffectContext,e:Extract<Effect,{scope:EffectScope;amount:number}>)=>{for(const t of resolveTargets(ctx,e.scope))heal(ctx.state,t,e.amount,ctx.source)},
+  armor:(ctx:EffectContext,e:Extract<Effect,{scope:EffectScope;amount:number}>)=>{for(const t of resolveTargets(ctx,e.scope))armor(ctx.state,t,e.amount,ctx.source)},
+  woundedDamage:(ctx:EffectContext,e:Extract<Effect,{kind:'woundedDamage'}>)=>{
+    for(const t of resolveTargets(ctx,e.scope)){const u=t.kind==='hero'?ctx.state.sides[t.side]:unitAt(ctx.state,t)
+      if(u)damage(ctx.state,t,u.health<u.maxHealth?e.woundedAmount:e.amount,ctx.source)}
+  },
+  buffStats:(ctx:EffectContext,e:Extract<Effect,{kind:'buffStats'}>)=>{
+    for(const t of resolveTargets(ctx,e.scope)){if(t.kind!=='unit')continue;const u=unitAt(ctx.state,t);if(!u||u.health<=0)continue
+      const before=unitView(u);u.attack+=e.attack;u.health+=e.health;u.maxHealth+=e.health
+      emit(ctx.state,{kind:'buff',side:t.side,source:ctx.source,target:t,before,after:unitView(u)})}
+  },
+  freeze:(ctx:EffectContext,e:Effect & {kind:'freeze';scope:EffectScope})=>{
+    for(const t of resolveTargets(ctx,e.scope)){if(t.kind!=='unit')continue;const u=unitAt(ctx.state,t);if(!u||u.health<=0)continue
+      const before=unitView(u);u.frozenUntil=Math.max(u.frozenUntil,ctx.state.sides[t.side].turns+1)
+      emit(ctx.state,{kind:'freeze',side:t.side,source:ctx.source,target:t,before,after:unitView(u)})}
+  },
+  grantWard:(ctx:EffectContext,e:Effect & {kind:'grantWard';scope:EffectScope})=>{
+    for(const t of resolveTargets(ctx,e.scope)){if(t.kind!=='unit')continue;const u=unitAt(ctx.state,t);if(!u||u.health<=0||u.ward)continue
+      const before=unitView(u);u.ward=true;emit(ctx.state,{kind:'ward',side:t.side,source:ctx.source,target:t,before,after:unitView(u)})}
+  },
+  draw:(ctx:EffectContext,e:Extract<Effect,{kind:'draw'}>)=>{for(let i=0;i<e.count;i++)draw(ctx.state,ctx.side)},
+  summon:(ctx:EffectContext,e:Extract<Effect,{kind:'summon'}>)=>{for(let i=0;i<e.count;i++){const slot=vacant(ctx.state,ctx.side)[0];if(slot===undefined)break;summon(ctx.catalog,ctx.state,ctx.side,e.cardId,slot)}},
+  sequence:(ctx:EffectContext,e:Extract<Effect,{kind:'sequence'}>)=>{for(const nested of e.effects)applyEffect(ctx,nested)}
+} satisfies {[K in Effect['kind']]:Handler<K>}
+export function applyEffect(ctx:EffectContext,e:Effect):void{
+  if(++ctx.budget.steps>256)throw new ResolutionLimit('Effect chain limit')
+  const handler=handlers[e.kind] as (ctx:EffectContext,e:Effect)=>void
+  handler(ctx,e)
+}
+export function trigger(ctx:EffectContext,cardId:string,on:Trigger):void{
+  const card=ctx.catalog[cardId];if(card?.kind!=='unit')return
+  for(const ability of card.abilities)if(ability.on===on)applyEffect(ctx,ability.effect)
+}

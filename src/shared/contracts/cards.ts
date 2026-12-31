@@ -1,0 +1,44 @@
+// Shared, presentation-independent card definitions. Only implemented V0.2
+// primitives appear in this version; additions require a new tested consumer.
+export type CardId = string
+export type FactionId = string
+export type ArtId = string
+export type Rarity = 'common' | 'rare' | 'epic' | 'legendary'
+export type Aim = 'enemyUnit' | 'enemyCharacter' | 'enemyRow' | 'allyUnit' | 'allyCharacter' | 'allyRow' | 'anyUnit' | 'anyCharacter'
+export type EffectScope = 'chosen' | 'source' | 'ownHero' | 'enemyHero' | 'allyUnits' | 'enemyUnits' | 'chosenRow'
+export type Effect =
+  | { readonly kind: 'damage' | 'heal' | 'armor'; readonly scope: EffectScope; readonly amount: number }
+  | { readonly kind: 'woundedDamage'; readonly scope: EffectScope; readonly amount: number; readonly woundedAmount: number }
+  | { readonly kind: 'buffStats'; readonly scope: EffectScope; readonly attack: number; readonly health: number }
+  | { readonly kind: 'freeze' | 'grantWard'; readonly scope: EffectScope }
+  | { readonly kind: 'draw'; readonly count: number }
+  | { readonly kind: 'summon'; readonly cardId: CardId; readonly count: number }
+  | { readonly kind: 'sequence'; readonly effects: readonly Effect[] }
+export type Trigger = 'deploy' | 'death' | 'turnStart' | 'turnEnd'
+export interface Ability { readonly on: Trigger; readonly effect: Effect }
+interface CardBase {
+  readonly id: CardId
+  readonly faction: FactionId
+  readonly name: string
+  readonly artId: ArtId
+  readonly rarity: Rarity
+  readonly cost: number
+  readonly text: string
+}
+export interface UnitCard extends CardBase {
+  readonly kind: 'unit'
+  readonly attack: number
+  readonly health: number
+  readonly aim?: Aim
+  readonly token?: true
+  readonly keywords?: readonly ('taunt' | 'ward' | 'rush' | 'charge')[]
+  readonly abilities: readonly Ability[]
+}
+export interface SpellCard extends CardBase {
+  readonly kind: 'spell'
+  readonly aim?: Aim
+  readonly effect: Effect
+}
+export type CardDefinition = UnitCard | SpellCard
+export type Catalog = Readonly<Record<CardId, CardDefinition>>
+export const CARD_SCHEMA_VERSION = 1

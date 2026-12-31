@@ -1,0 +1,47 @@
+import { other } from '../../shared/contracts/battle.ts'
+import type { CharacterTarget, Side, Slot, UnitTarget } from '../../shared/contracts/battle.ts'
+import type { CardId, Catalog } from '../../shared/contracts/cards.ts'
+import { characterView, emit, unitView } from './events.ts'
+import { hero, unitAt, unitRef } from './targets.ts'
+import type { BattleState } from './state.ts'
+export function damage(b:BattleState,t:CharacterTarget,amount:number,source?:UnitTarget):void{
+  const u=t.kind==='hero'?b.sides[t.side]:unitAt(b,t)
+  if(!u||u.health<=0||amount<=0)return
+  if(t.kind==='unit'){const unit=unitAt(b,t);if(unit?.ward){
+    const before=unitView(unit);unit.ward=false;emit(b,{kind:'wardBreak',side:t.side,source,target:t,before,after:unitView(unit)});return
+  }}
+  const before=characterView(u),absorbed=Math.min(u.armor,amount)
+  u.armor-=absorbed;u.health-=amount-absorbed
+  emit(b,{kind:'damage',side:t.side,source,target:t,amount,before,after:characterView(u)})
+}
+export function heal(b:BattleState,t:CharacterTarget,amount:number,source?:UnitTarget):void{
+  const u=t.kind==='hero'?b.sides[t.side]:unitAt(b,t);if(!u||u.health<=0)return
+  const before=characterView(u),restored=Math.min(amount,Math.max(0,u.maxHealth-u.health))
+  if(restored<=0)return
+  u.health+=restored;emit(b,{kind:'heal',side:t.side,source,target:t,amount:restored,before,after:characterView(u)})
+}
+export function armor(b:BattleState,t:CharacterTarget,amount:number,source?:UnitTarget):void{
+  const u=t.kind==='hero'?b.sides[t.side]:unitAt(b,t);if(!u||u.health<=0)return
+  const before=characterView(u);u.armor+=amount
+  emit(b,{kind:'armor',side:t.side,source,target:t,amount,before,after:characterView(u)})
+}
+export function draw(b:BattleState,side:Side):void{
+  const f=b.sides[side],cardId=f.deck.shift()
+  if(cardId===undefined){emit(b,{kind:'fatigue',side,amount:++f.fatigue});damage(b,hero(side),f.fatigue);return}
+  if(f.hand.length>=b.rules.handLimit){emit(b,{kind:'burn',side});return}
+  const uid=b.nextUid++;f.hand.push({uid,cardId});emit(b,{kind:'draw',side,cardId,handUid:uid})
+}
+export function summon(c:Catalog,b:BattleState,side:Side,id:CardId,slot:Slot):UnitTarget{
+  const card=c[id]
+  if(card?.kind!=='unit'||b.sides[side].board[slot]!==null)throw Error('Invalid summon')
+  const rush=card.keywords?.includes('rush')??false,charge=card.keywords?.includes('charge')??false
+  const u={uid:b.nextUid++,cardId:id,attack:card.attack,health:card.health,maxHealth:card.health,armor:0,ward:card.keywords?.includes('ward')??false,canAttack:rush||charge,heroRestricted:rush&&!charge,frozenUntil:0}
+  b.sides[side].board[slot]=u
+  const target=unitRef(side,slot,u);emit(b,{kind:'summon',side,cardId:id,target});return target
+}
+export function finish(b:BattleState,side:Side,reason:'lethal'|'concede'):void{
+  if(b.winner!==null)return
+  if(reason==='concede')b.winner=other(side)
+  else if(b.sides[0].health<=0||b.sides[1].health<=0)b.winner=b.sides[0].health<=0?(b.sides[1].health<=0?'draw':1):0
+  if(b.winner!==null)emit(b,{kind:'finish',side,winner:b.winner,reason})
+}
