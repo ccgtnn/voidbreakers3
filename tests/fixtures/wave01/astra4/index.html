@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campaign component test</title>
+<div id="test" class="app-shell"></div>
+<script type="module">
+  import { createApp, h, shallowRef } from 'vue'
+  import '/src/style.css'
+  import { CampaignScreen, zeroPier, applyBattleResult } from '/src/modules/campaign/index.ts'
+  import { cardArtUrl, starterCatalog, starterDecks } from '/src/modules/cards/index.ts'
+
+  const progress = shallowRef([])
+  window.requests = []
+  window.finish = winner => {
+    const attempt = { scenarioId: window.requests.at(-1), matchId: 'test-' + window.requests.length }
+    progress.value = applyBattleResult(zeroPier, progress.value, attempt, { matchId: attempt.matchId, winner })
+  }
+  createApp(() => h(CampaignScreen, {
+    story: zeroPier, progress: progress.value, catalog: starterCatalog, decks: starterDecks,
+    art: cardArtUrl, onRequestBattle: id => window.requests.push(id), onLeave: () => window.left = true,
+  })).mount('#test')
+</script>
+</html>
