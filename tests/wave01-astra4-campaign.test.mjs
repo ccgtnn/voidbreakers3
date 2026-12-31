@@ -91,3 +91,26 @@ test('All encounters run to victory through Battle v1 with real lists, then the 
   assert.deepEqual(progress, story.chapters.map(c => c.id))
   assert.equal(completedCount(story, progress), 3)
 })
+
+test('Retry of the same encounter ignores a late win from the previous match', () => {
+  const retry = { ...attempt, matchId: 'attempt-2' }
+  const loss = applyBattleResult(story, empty, attempt, { ...win, winner: 1 })
+  assert.equal(loss, empty)
+  assert.equal(applyBattleResult(story, loss, retry, win), empty)
+  assert.equal(resolveScenario(story, loss, second.scenario.id, starterDecks), undefined)
+  const progress = applyBattleResult(story, loss, retry, { ...win, matchId: retry.matchId })
+  assert.deepEqual(progress, [first.id])
+  assert.equal(applyBattleResult(story, progress, attempt, win), progress)
+})
+
+test('All chapters stay replayable after the finale without changing the completed route', () => {
+  const complete = Object.freeze(story.chapters.map(c => c.id))
+  for (const chapter of story.chapters) {
+    const scenarioId = chapter.scenario.id
+    const matchId = 'replay-' + scenarioId
+    assert.equal(resolveScenario(story, complete, scenarioId, starterDecks).chapter, chapter)
+    for (const winner of [0, 1, 'draw', null]) {
+      assert.equal(applyBattleResult(story, complete, { scenarioId, matchId }, { matchId, winner }), complete)
+    }
+  }
+})
