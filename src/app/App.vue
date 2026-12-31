@@ -1,0 +1,43 @@
+<script setup lang="ts">
+import { onMounted, onUnmounted, ref, watch } from 'vue'
+import MainMenu from './menu/MainMenu.vue'
+import { parseRoute, routes, routeHref } from '../shared/routes'
+import { SettingsScreen, loadPreferences, savePreferences } from '../modules/settings'
+import type { Preferences } from '../modules/settings'
+function getStorage() { try { return window.localStorage } catch { return undefined } }
+const storage = getStorage()
+const route = ref(parseRoute(window.location.hash))
+const preferences = ref(loadPreferences(storage))
+const persisted = ref(!!storage)
+function syncRoute() { route.value = parseRoute(window.location.hash) }
+function changePreferences(value: Preferences) {
+  preferences.value = value
+  persisted.value = savePreferences(storage, value)
+}
+onMounted(() => window.addEventListener('hashchange', syncRoute))
+onUnmounted(() => window.removeEventListener('hashchange', syncRoute))
+watch(route, (value) => { document.title = value === 'menu' ? 'Voidbreakers III' : routes[value] + ' — Voidbreakers III' }, { immediate: true })
+const descriptions = {
+ battle: 'Боевой движок, два ряда и правила карт будут добавлены следующим этапом.',
+ collection: 'Здесь появится коллекция карт с фильтрами по фракциям.',
+ decks: 'Здесь будет редактор колод и проверка их состава.',
+ village: 'Здесь появятся здания, производство и развитие поселения.',
+ terminal: 'Здесь будут журнал, задания и инструменты командования.',
+}
+</script>
+<template>
+  <div class="app-shell" :class="{ 'reduce-motion': preferences.reducedMotion }">
+    <MainMenu v-if="route === 'menu'" />
+    <main v-else class="section-screen">
+      <a :href="routeHref('menu')" class="back-link">← Главное меню</a>
+      <h1>{{ routes[route] }}</h1>
+      <SettingsScreen v-if="route === 'settings'" :value="preferences" :persisted="persisted" @change="changePreferences" />
+      <div v-else class="empty-state">
+        <span class="empty-mark" aria-hidden="true">✧</span>
+        <h2>В разработке</h2>
+        <p>{{ descriptions[route] }}</p>
+        <a :href="routeHref('menu')" class="secondary-button">Вернуться в меню</a>
+      </div>
+    </main>
+  </div>
+</template>
