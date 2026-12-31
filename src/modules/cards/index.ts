@@ -1,0 +1,9 @@
+import { createCatalog } from '../../shared/contracts/catalog.ts'
+import { legions } from './packs/legions.ts'
+import { neutral } from './packs/neutral.ts'
+
+export const CARD_CATALOG_VERSION='vb3-starter-v1'
+export const starterCatalog=createCatalog([...legions,...neutral])
+export { starterDecks } from './starter.ts'
+export type { StarterDeck } from './starter.ts'
+export { cardArtUrl } from './art.ts'

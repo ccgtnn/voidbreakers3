@@ -1,0 +1,504 @@
+{
+  "source": "ccgtnn/shtab2@bb37fb5f480d1deee69a1dd25f00d6f1eb799752",
+  "cards": [
+    {
+      "card": {
+        "id": "VB2-002",
+        "name": "Кровавый след",
+        "faction": "Вольные легионы",
+        "archetype": "Гончие",
+        "type": "Заклинание",
+        "rarity": "Обычная",
+        "cost": 1,
+        "stats": null,
+        "text": "Нанесите 1 урон. Если цель уже была ранена, нанесите 3.",
+        "needs": []
+      },
+      "recipe": {
+        "version": 2,
+        "keywords": [],
+        "effects": [
+          {
+            "when": "play",
+            "steps": [
+              {
+                "if": "matches",
+                "target": "chosenCharacter",
+                "test": {
+                  "side": "either",
+                  "health": "wounded"
+                },
+                "then": [
+                  {
+                    "action": "damage",
+                    "target": "chosenCharacter",
+                    "amount": 3
+                  }
+                ],
+                "else": [
+                  {
+                    "action": "damage",
+                    "target": "chosenCharacter",
+                    "amount": 1
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "card": {
+        "id": "VB2-004",
+        "name": "Вербовщик Гончих",
+        "faction": "Вольные легионы",
+        "archetype": "Гончие",
+        "type": "Существо",
+        "rarity": "Редкая",
+        "cost": 2,
+        "stats": "2/2",
+        "text": "Призывает пирата Гончих 1/1 с натиском.",
+        "needs": []
+      },
+      "recipe": {
+        "version": 3,
+        "keywords": [],
+        "effects": [
+          {
+            "when": "enter",
+            "steps": [
+              {
+                "action": "create",
+                "target": "free",
+                "zone": "board",
+                "amount": 1,
+                "token": {
+                  "name": "Пират Гончих",
+                  "art": "06",
+                  "cost": 1,
+                  "attack": 1,
+                  "health": 1,
+                  "keywords": [
+                    "rush"
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "auras": []
+      }
+    },
+    {
+      "card": {
+        "id": "VB2-006",
+        "name": "На абордаж!",
+        "faction": "Вольные легионы",
+        "archetype": "Гончие",
+        "type": "Заклинание",
+        "rarity": "Редкая",
+        "cost": 3,
+        "stats": null,
+        "text": "Призовите трёх пиратов Гончих 1/1 с натиском.",
+        "needs": []
+      },
+      "recipe": {
+        "version": 2,
+        "keywords": [],
+        "effects": [
+          {
+            "when": "play",
+            "steps": [
+              {
+                "action": "create",
+                "target": "free",
+                "zone": "board",
+                "amount": 3,
+                "token": {
+                  "name": "Пират Гончих",
+                  "art": "06",
+                  "cost": 1,
+                  "attack": 1,
+                  "health": 1,
+                  "keywords": [
+                    "rush"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "card": {
+        "id": "VB2-013",
+        "name": "Бронепехотинец",
+        "faction": "Вольные легионы",
+        "archetype": "Чёрные мамонты",
+        "type": "Существо",
+        "rarity": "Редкая",
+        "cost": 4,
+        "stats": "3/6",
+        "text": "Провокация. После гибели даёт 3 брони.",
+        "needs": []
+      },
+      "recipe": {
+        "version": 2,
+        "keywords": [
+          "taunt"
+        ],
+        "effects": [
+          {
+            "when": "death",
+            "steps": [
+              {
+                "action": "armor",
+                "target": "ownHero",
+                "amount": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "card": {
+        "id": "VB2-015",
+        "name": "Мобильный бастион",
+        "faction": "Вольные легионы",
+        "archetype": "Чёрные мамонты",
+        "type": "Существо",
+        "rarity": "Эпическая",
+        "cost": 7,
+        "stats": "5/9",
+        "text": "Провокация. В конце вашего хода даёт 3 брони.",
+        "needs": []
+      },
+      "recipe": {
+        "version": 3,
+        "keywords": [
+          "taunt"
+        ],
+        "auras": [],
+        "effects": [
+          {
+            "when": "turnEnd",
+            "steps": [
+              {
+                "action": "armor",
+                "target": "ownHero",
+                "amount": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "card": {
+        "id": "VB2-067",
+        "name": "Детёныш скалозуба",
+        "faction": "Нейтральные",
+        "archetype": "Нейтральные",
+        "type": "Существо",
+        "rarity": "Обычная",
+        "cost": 1,
+        "stats": "1/3",
+        "text": "Без способности.",
+        "needs": []
+      },
+      "recipe": {
+        "version": 2,
+        "keywords": [],
+        "effects": []
+      }
+    },
+    {
+      "card": {
+        "id": "VB2-068",
+        "name": "Карманный медбот",
+        "faction": "Нейтральные",
+        "archetype": "Нейтральные",
+        "type": "Существо",
+        "rarity": "Редкая",
+        "cost": 1,
+        "stats": "1/2",
+        "text": "После гибели восстанавливает вашему герою 3 здоровья.",
+        "needs": []
+      },
+      "recipe": {
+        "version": 2,
+        "keywords": [],
+        "effects": [
+          {
+            "when": "death",
+            "steps": [
+              {
+                "action": "heal",
+                "target": "ownHero",
+                "amount": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "card": {
+        "id": "VB2-069",
+        "name": "Охранник станции",
+        "faction": "Нейтральные",
+        "archetype": "Нейтральные",
+        "type": "Существо",
+        "rarity": "Обычная",
+        "cost": 2,
+        "stats": "2/3",
+        "text": "Провокация.",
+        "needs": []
+      },
+      "recipe": {
+        "version": 2,
+        "keywords": [
+          "taunt"
+        ],
+        "effects": []
+      }
+    },
+    {
+      "card": {
+        "id": "VB2-071",
+        "name": "Наёмный стрелок",
+        "faction": "Нейтральные",
+        "archetype": "Нейтральные",
+        "type": "Существо",
+        "rarity": "Обычная",
+        "cost": 2,
+        "stats": "2/2",
+        "text": "При выходе наносит существу 1 урон.",
+        "needs": []
+      },
+      "recipe": {
+        "version": 2,
+        "keywords": [],
+        "effects": [
+          {
+            "when": "enter",
+            "steps": [
+              {
+                "action": "damage",
+                "target": "chosenUnit",
+                "amount": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "card": {
+        "id": "VB2-075",
+        "name": "Межзвёздный курьер",
+        "faction": "Нейтральные",
+        "archetype": "Нейтральные",
+        "type": "Существо",
+        "rarity": "Обычная",
+        "cost": 3,
+        "stats": "2/3",
+        "text": "После гибели возьмите карту.",
+        "needs": []
+      },
+      "recipe": {
+        "version": 2,
+        "keywords": [],
+        "effects": [
+          {
+            "when": "death",
+            "steps": [
+              {
+                "action": "draw",
+                "target": "deck",
+                "amount": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "card": {
+        "id": "VB2-076",
+        "name": "Панцирный краб",
+        "faction": "Нейтральные",
+        "archetype": "Нейтральные",
+        "type": "Существо",
+        "rarity": "Обычная",
+        "cost": 3,
+        "stats": "3/4",
+        "text": "Без способности.",
+        "needs": []
+      },
+      "recipe": {
+        "version": 2,
+        "keywords": [],
+        "effects": []
+      }
+    },
+    {
+      "card": {
+        "id": "VB2-077",
+        "name": "Полевой хирург",
+        "faction": "Нейтральные",
+        "archetype": "Нейтральные",
+        "type": "Существо",
+        "rarity": "Обычная",
+        "cost": 3,
+        "stats": "3/3",
+        "text": "При выходе восстановите 3 здоровья.",
+        "needs": []
+      },
+      "recipe": {
+        "version": 2,
+        "keywords": [],
+        "effects": [
+          {
+            "when": "enter",
+            "steps": [
+              {
+                "action": "heal",
+                "target": "chosenCharacter",
+                "amount": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "card": {
+        "id": "VB2-085",
+        "name": "Бронированный варан",
+        "faction": "Нейтральные",
+        "archetype": "Нейтральные",
+        "type": "Существо",
+        "rarity": "Обычная",
+        "cost": 5,
+        "stats": "5/6",
+        "text": "Без способности.",
+        "needs": []
+      },
+      "recipe": {
+        "version": 2,
+        "keywords": [],
+        "effects": []
+      }
+    },
+    {
+      "card": {
+        "id": "VB2-087",
+        "name": "Титан пустошей",
+        "faction": "Нейтральные",
+        "archetype": "Нейтральные",
+        "type": "Существо",
+        "rarity": "Обычная",
+        "cost": 6,
+        "stats": "6/7",
+        "text": "Без способности.",
+        "needs": []
+      },
+      "recipe": {
+        "version": 2,
+        "keywords": [],
+        "effects": []
+      }
+    }
+  ],
+  "token": {
+    "name": "Пират Гончих",
+    "art": "06",
+    "cost": 1,
+    "attack": 1,
+    "health": 1,
+    "keywords": [
+      "rush"
+    ]
+  },
+  "art": [
+    {
+      "artId": "vb2-002",
+      "path": "card-game/public/art/cards/vb2-002.webp",
+      "sha": "3c02dcc109b3eab7fbd41003696508115cf26dea"
+    },
+    {
+      "artId": "vb2-004",
+      "path": "card-game/public/art/cards/vb2-004.webp",
+      "sha": "4845d6e013e3dbb5bd7c1ac825aa932379f42490"
+    },
+    {
+      "artId": "vb2-006",
+      "path": "card-game/public/art/cards/vb2-006.webp",
+      "sha": "d38e3408004ddbf29100e67e72ef78823bf499d3"
+    },
+    {
+      "artId": "vb2-013",
+      "path": "card-game/public/art/cards/vb2-013.webp",
+      "sha": "082dc9b1a0684b06626db7be16c0b47ab18c25b7"
+    },
+    {
+      "artId": "vb2-015",
+      "path": "card-game/public/art/cards/vb2-015.webp",
+      "sha": "40445e1b556cafd2117594e7e511625529958e6d"
+    },
+    {
+      "artId": "vb2-067",
+      "path": "card-game/public/art/cards/vb2-067.webp",
+      "sha": "6efe73385fe41cab0102ddf6ad75b51dfa59f26a"
+    },
+    {
+      "artId": "vb2-068",
+      "path": "card-game/public/art/cards/vb2-068.webp",
+      "sha": "f236682ec54491af6f714e41a4c869a40a4616f5"
+    },
+    {
+      "artId": "vb2-069",
+      "path": "card-game/public/art/cards/vb2-069.webp",
+      "sha": "2a13d338d85fd7167e5413f636b453d5e95265ef"
+    },
+    {
+      "artId": "vb2-071",
+      "path": "card-game/public/art/cards/vb2-071.webp",
+      "sha": "a7a1c4dc83c3d232580a6ada5597c02e5e1a5467"
+    },
+    {
+      "artId": "vb2-075",
+      "path": "card-game/public/art/cards/vb2-075.webp",
+      "sha": "2d7c23c54bffd5367b53bf5ea9d2e918dedbb9b5"
+    },
+    {
+      "artId": "vb2-076",
+      "path": "card-game/public/art/cards/vb2-076.webp",
+      "sha": "bf15d6bf2ab6868e2b48ac1427e93848d5a63ee0"
+    },
+    {
+      "artId": "vb2-077",
+      "path": "card-game/public/art/cards/vb2-077.webp",
+      "sha": "5ed126bfffad07c0164e0ef173251f182d36ed6e"
+    },
+    {
+      "artId": "vb2-085",
+      "path": "card-game/public/art/cards/vb2-085.webp",
+      "sha": "4e8dbcb6475ae2c6cbd739aacbbbaa67ad10f21b"
+    },
+    {
+      "artId": "vb2-087",
+      "path": "card-game/public/art/cards/vb2-087.webp",
+      "sha": "31e559216664ea3073dd95a4e44f80d4b4b3ec44"
+    },
+    {
+      "artId": "06",
+      "path": "card-game/public/art/06.webp",
+      "sha": "8cfea5ffb543008dbb23a8e2c55e3045b0568490"
+    }
+  ]
+}
