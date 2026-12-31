@@ -42,6 +42,7 @@ function plan(options: readonly Choice[], mana: number, spaces?: number) {
 // Each hand UID has one best placement per removable enemy, plus a possible
 // non-removal option. A slot bit identifies one checked UID in this projection.
 type Plays = Map<number, Map<number, Choice>>
+const MAX_PLANS = 64
 
 function planPlays(plays: Plays, mana: number, spaces: number) {
   const preferred: Choice[] = []
@@ -65,6 +66,7 @@ function planPlays(plays: Plays, mana: number, spaces: number) {
   type Bundle = { mana: number; slots: number; kills: number; score: number; first?: Choice }
   let best: Bundle = { mana: 0, slots: 0, kills: 0, score: 0 }
   let plans = new Map([[0, best]])
+  let remaining = plays.size
   for (const options of plays.values()) {
     const next = new Map(plans)
     for (const prev of plans.values()) {
@@ -80,7 +82,21 @@ function planPlays(plays: Plays, mana: number, spaces: number) {
         if (score > best.score) best = bundle
       }
     }
-    plans = next
+    if (--remaining === 0) break
+    if (next.size <= MAX_PLANS) {
+      plans = next
+      continue
+    }
+    // Bound the next layer, not the set of legal targets. Always keep the
+    // zero-resource plan so a late card can still use every target and all mana.
+    plans = new Map([[0, next.get(0)!]])
+    next.delete(0)
+    const ranked = [...next].sort(([, a], [, b]) =>
+      b.score - a.score || a.mana - b.mana || a.slots - b.slots)
+    for (const [key, bundle] of ranked) {
+      plans.set(key, bundle)
+      if (plans.size === MAX_PLANS) break
+    }
   }
   return best.first
 }
