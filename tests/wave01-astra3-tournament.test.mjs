@@ -14,11 +14,11 @@ function summary(samples) {
     p95Us: us(samples[Math.ceil(0.95 * samples.length) - 1]) }
 }
 
-test('paired starter tournament, same seed and lists with policies swapped', t => {
+for (const firstSeed of [1, 101]) test(`paired starter tournament, seeds ${firstSeed}–${firstSeed + 15}, policies swapped`, t => {
   const times = [[], []], wins = [0, 0]
   let losses = 0, draws = 0, longest = 0, maxTurnActions = 0
   for (const left of lists) for (const right of lists) {
-    for (let seed = 1; seed <= 16; seed++) for (const seat of [0, 1]) {
+    for (let seed = firstSeed; seed < firstSeed + 16; seed++) for (const seat of [0, 1]) {
       let state = startBattle(catalog, { matchId: 'paired', catalogVersion: CARD_CATALOG_VERSION,
         decks: [left, right], seed, shuffle: true })
       let count = 0, turnActions = 0

@@ -4,7 +4,7 @@ import type { Catalog } from '../../shared/contracts/cards.ts'
 import { durability, evaluate } from './evaluate.ts'
 
 type Attack = Extract<Command, { kind: 'attack' }>
-interface Choice { action: Command; score: number; cost: number }
+interface Choice { action: Command; score: number; cost: number; slots?: number }
 interface Burn extends Choice { woundedAmount?: number }
 
 function prefer(best: Choice | undefined, next: Choice) {
@@ -13,20 +13,30 @@ function prefer(best: Choice | undefined, next: Choice) {
 
 // One option per hand UID, even when the engine offers many targets and slots.
 // Keep only the first move of a high-value affordable set. No simulated state.
-function plan(options: Iterable<Choice>, mana: number) {
-  const totals = Array<number>(mana + 1).fill(0)
+function plan(options: readonly Choice[], mana: number, spaces?: number) {
+  // One row per slot budget only if the options compete for board space.
+  const limited = spaces !== undefined && options.reduce((n, item) => n + (item.slots ?? 0), 0) > spaces
+  const capacity = limited ? spaces : 0
+  const width = mana + 1
+  const totals = Array<number>((capacity + 1) * width).fill(0)
   const first: (Choice | undefined)[] = []
   for (const item of options) {
-    for (let m = mana; m >= item.cost; --m) {
-      const rest = m - item.cost
-      const total = totals[rest]! + item.score
-      if (total > totals[m]!) {
-        totals[m] = total
-        first[m] = prefer(first[rest], item)
+    const slots = limited ? item.slots ?? 0 : 0
+    // Descend both budgets so even a free card is used at most once.
+    for (let s = capacity; s >= slots; --s) {
+      for (let m = mana; m >= item.cost; --m) {
+        const at = s * width + m
+        const rest = at - slots * width - item.cost
+        const total = totals[rest]! + item.score
+        if (total > totals[at]!) {
+          totals[at] = total
+          first[at] = prefer(first[rest], item)
+        }
       }
     }
   }
-  return { total: totals[mana]!, first: first[mana] }
+  const full = totals.length - 1
+  return { total: totals[full]!, first: first[full] }
 }
 
 export function chooseOpponent(view: BattleView, actions: readonly Command[], catalog: Catalog): Command | undefined {
@@ -71,8 +81,8 @@ export function chooseOpponent(view: BattleView, actions: readonly Command[], ca
         burn.set(a.handUid, { action: a, score: damage, cost, woundedAmount })
       }
     }
-    const score = rank.play(a, card)
-    if (score > 0) plays.set(a.handUid, prefer(plays.get(a.handUid), { action: a, score, cost }))
+    const { score, slots } = rank.play(a, card)
+    if (score > 0) plays.set(a.handUid, prefer(plays.get(a.handUid), { action: a, score, cost, slots }))
   }
 
   // Only count attacks explicitly offered against the hero. No inference of
@@ -116,7 +126,7 @@ export function chooseOpponent(view: BattleView, actions: readonly Command[], ca
       trade = prefer(trade, { action: hit, score: rank.trade(u, victim, needsGroup), cost: 0 })
     }
   }
-  const play = plan(plays.values(), us.mana).first
+  const play = plan([...plays.values()], us.mana, rank.spaces).first
   if (trade && trade.score > 0 && trade.score >= (play?.score ?? 0)) return trade.action
   return play?.action ?? attack?.action ?? end
 }

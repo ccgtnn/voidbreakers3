@@ -46,12 +46,15 @@ export function evaluate(view: BattleView, catalog: Catalog) {
 
   function play(a: Play, card: CardDefinition) {
     const target = a.target
-    const slots = spaces - (card.kind === 'unit' ? 1 : 0)
+    let slots = card.kind === 'unit' ? 1 : 0
     function effect(e: Effect): number {
       if (e.kind === 'sequence') return e.effects.reduce((n, part) => n + effect(part), 0)
       if (e.kind === 'summon') {
         const token = catalog[e.cardId]
-        return token?.kind === 'unit' ? Math.min(slots, e.count) * body(token) : 0
+        if (token?.kind !== 'unit') return 0
+        const count = Math.min(spaces - slots, e.count)
+        slots += count
+        return count * body(token)
       }
       if (e.kind === 'draw') {
         const room = view.rules.handLimit - view.hand.length + 1
@@ -92,7 +95,10 @@ export function evaluate(view: BattleView, catalog: Catalog) {
     }
 
     // A spell should earn its card. Keep a small ping for a trade or lethal.
-    if (card.kind === 'spell') return effect(card.effect) - 1.6
+    if (card.kind === 'spell') {
+      const score = effect(card.effect) - 1.6
+      return { score, slots }
+    }
     let score = body(card) - 1
     if (card.keywords?.includes('taunt')) score += danger ? 9 : 1
     if (card.keywords?.includes('rush') || card.keywords?.includes('charge')) score += 1
@@ -101,8 +107,8 @@ export function evaluate(view: BattleView, catalog: Catalog) {
     }
     // Spread attack across rows as a tie-breaker against row effects.
     if (a.slot !== undefined) score -= Math.min(0.05, load[rowOf(a.slot)]! * 0.001)
-    return score
+    return { score, slots }
   }
 
-  return { trade, play }
+  return { trade, play, spaces }
 }

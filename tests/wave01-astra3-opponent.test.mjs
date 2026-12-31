@@ -12,6 +12,8 @@ const catalog = createCatalog([...Object.values(starterCatalog),
   unit('filler', 1, 1, { cost:10 }), unit('scout', 2, 2), unit('brute', 5, 2),
   unit('wall', 5, 4, { keywords:['taunt'] }), unit('ward', 5, 1, { keywords:['ward'] }),
   unit('runner', 2, 4, { cost:1 }), unit('large', 4, 4, { cost:2 }),
+  unit('post', 0, 1),
+  { ...spell('call', {kind:'summon', cardId:'runner', count:1}), cost:1 },
   spell('rows', {kind:'damage', scope:'chosenRow', amount:2}, 'enemyRow'),
   spell('plate', {kind:'armor', scope:'ownHero', amount:2}),
 ])
@@ -205,4 +207,75 @@ test('spells can finish through taunt, using each hand UID once and respecting m
   assert.equal(followUp.target.kind, 'hero')
   assert.notEqual(followUp.handUid, ping.handUid)
   assert.equal(move(s, followUp).winner, 0)
+})
+
+// Reach turn two through public commands. Only the number of empty slots varies.
+function crowded(free, hand = ['runner', 'runner', 'large'], heroHealth = 24) {
+  const posts = Array(8 - free).fill('post')
+  let s = startBattle(catalog, { matchId:'crowded', catalogVersion:'fixture',
+    decks:[deck([...posts, ...hand]), deck([])], seed:17, shuffle:false, rules:{openingHand:9, heroHealth} })
+  for (const slot of posts.keys()) s = put(s, 'post', slot)
+  s = end(end(s))
+  assert.equal(view(s).fighters[0].mana, 2)
+  assert.equal(view(s).fighters[0].board.filter(u => !u).length, free)
+  return s
+}
+
+test('one free slot: choose the 4/4 over a stranded pair of 2/4s on the same board', () => {
+  const s = crowded(1)
+  const small = put(s, 'runner', 7), big = put(s, 'large', 7)
+  assert.equal(view(small).fighters[0].board[7].attack, 2)
+  assert.equal(view(small).fighters[0].mana, 1)
+  assert.equal(legal(small).some(a => a.kind === 'play'), false)
+  assert.equal(view(big).fighters[0].board[7].attack, 4)
+  assert.equal(view(big).fighters[0].mana, 0)
+  assert.deepEqual(view(move(s, pick(s))), view(big))
+})
+
+test('two free slots: two copies fit, but two positions for one UID are not two copies', () => {
+  let s = crowded(2)
+  const copies = view(s).hand.filter(h => h.cardId === 'runner').map(h => h.uid)
+  const used = new Set()
+  for (let i = 0; i < 2; i++) {
+    const a = pick(s)
+    used.add(a.handUid)
+    s = move(s, a)
+  }
+  assert.equal(used.size, 2)
+  assert.deepEqual(used, new Set(copies))
+  assert.equal(view(s).fighters[0].board.includes(null), false)
+  const single = crowded(2, ['runner', 'large'])
+  assert.equal(pick(single).handUid, view(single).hand.find(h => h.cardId === 'large').uid)
+})
+
+test('a summon spell competes with a unit for the last slot', () => {
+  const s = crowded(1, ['runner', 'call', 'large'])
+  assert.equal(pick(s).handUid, view(s).hand.find(h => h.cardId === 'large').uid)
+})
+
+test('zero slots: pass on bodies, preserve affordable lethal with zero or one slot', () => {
+  assert.equal(pick(crowded(0)).kind, 'end')
+  for (const free of [0, 1]) {
+    let s = crowded(free, ['runner', 'VB2-002', 'VB2-002'], 4)
+    for (let i = 0; i < 2; i++) {
+      const a = pick(s)
+      assert.deepEqual(a.target, {kind:'hero', side:1})
+      s = move(s, a)
+    }
+    assert.equal(s.winner, 0)
+  }
+})
+
+test('starter deploy and summon need five slots together, including the recruiter', () => {
+  for (const free of [4, 5]) {
+    let s = crowded(free, ['VB2-004', 'VB2-006', 'VB2-085'])
+    for (let turn = 2; turn < 5; turn++) s = end(end(s))
+    const expected = free === 4 ? ['VB2-085'] : ['VB2-004', 'VB2-006']
+    for (const id of expected) {
+      const a = pick(s)
+      assert.equal(view(s).hand.find(h => h.uid === a.handUid).cardId, id)
+      s = move(s, a)
+    }
+    assert.equal(view(s).fighters[0].mana, 0)
+  }
 })
