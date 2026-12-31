@@ -40,3 +40,15 @@ test('Dynamic and type imports cannot bypass boundaries',()=>{
   assert.ok(violation('src/modules/settings/index.ts','@/modules/other'))
 })
 test('Vue script imports are inspected',()=>assert.deepEqual(importsOf('<template>Test</template><script setup lang="ts">import { x } from "../test";</script>','X.vue'),['../test']))
+
+test('Every destination appears exactly once in main navigation', async ()=>{
+  const {featuredTiles,utilityTiles}=await import('../src/app/menu/entries.ts')
+  const destinations=['battle','settings',...featuredTiles.map(x=>x.route),...utilityTiles.map(x=>x.route)]
+  assert.equal(new Set(destinations).size,destinations.length)
+  assert.deepEqual(destinations.sort(),Object.keys(routes).filter(x=>x!=='menu').sort())
+})
+test('Campaigns and expedition have independent deep links',()=>{
+  assert.equal(parseRoute('#/campaigns'),'campaigns')
+  assert.equal(parseRoute('#/expedition'),'expedition')
+  assert.notEqual(routeHref('campaigns'),routeHref('expedition'))
+})

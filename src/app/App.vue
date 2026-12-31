@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue'
-import MainMenu from './menu/MainMenu.vue'
+import { defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
+import { lazyViewOptions } from '../shared/lazyView'
+const MainMenu = defineAsyncComponent({ ...lazyViewOptions, loader: () => import('./menu/MainMenu.vue') })
 import { parseRoute, routes, routeHref } from '../shared/routes'
 import { SettingsScreen, loadPreferences, savePreferences } from '../modules/settings'
 import type { Preferences } from '../modules/settings'
@@ -19,6 +20,8 @@ onUnmounted(() => window.removeEventListener('hashchange', syncRoute))
 watch(route, (value) => { document.title = value === 'menu' ? 'Voidbreakers III' : routes[value] + ' — Voidbreakers III' }, { immediate: true })
 const descriptions = {
  battle: 'Боевой движок, два ряда и правила карт будут добавлены следующим этапом.',
+ campaigns: 'Здесь появится библиотека сюжетных кампаний: разные истории, главы, противники и прогресс.',
+ expedition: 'Здесь появится атмосферное 2D-приключение: исследование, сражения и добыча ресурсов для покупки бустеров.',
  collection: 'Здесь появится коллекция карт с фильтрами по фракциям.',
  decks: 'Здесь будет редактор колод и проверка их состава.',
  village: 'Здесь появятся здания, производство и развитие поселения.',

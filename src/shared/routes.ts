@@ -1,6 +1,8 @@
 export const routes = {
   menu: 'Главное меню',
   battle: 'Сражение',
+  campaigns: 'Кампании',
+  expedition: 'Экспедиции',
   collection: 'Коллекция',
   decks: 'Колоды',
   village: 'Поселение',
