@@ -101,3 +101,19 @@
 ## Регрессия смешанной колоды
 
 `node --test tests/wave01-astra1-collegium.test.mjs` включает два сквозных матча со сменой сторон. Временный каталог объединяет стартовые определения и три карты Коллегии. При фиксированной раздаче смешанная колода разыгрывает Детёныша скалозуба, Разряд, Фамильяра и Сферу и побеждает атаками через публичный API боя. Соперник с колодой «Гончие» пропускает ходы. Сценарий проверяет совместимость карт без оценки баланса и изменения игровых колод.
+
+## Астра 5 · VB2-024 «Полярная ночь»
+
+[Рецепт VB2](https://github.com/ccgtnn/shtab2/blob/bb37fb5f480d1deee69a1dd25f00d6f1eb799752/card-game/content/release1/recipes.json#L2) задаёт `play → freezeGroup`, `target: free`, `scope: units`, `limit: 3`. [10 примеров](../../tests/fixtures/wave01/astra1/freeze-group.json) описывают независимые попытки при достаточной мане. Числа в расстановках — условные ID объектов. Герои 1 и 2 и свои отряды 3 и 4 присутствуют всегда. Остальные статусы по умолчанию отсутствуют.
+
+### Подтверждено в VB2
+
+1. [Предпросмотр](https://github.com/ccgtnn/shtab2/blob/bb37fb5f480d1deee69a1dd25f00d6f1eb799752/card-game/src/arena/spellActions.ts#L47) проверяет наличие целей. Пустая выборка и [явно переданная цель](https://github.com/ccgtnn/shtab2/blob/bb37fb5f480d1deee69a1dd25f00d6f1eb799752/card-game/src/arena/match.ts#L292-L300) блокируют розыгрыш без оплаты. Ни проверка, ни отказ не расходуют случайность.
+2. [frostPool](https://github.com/ccgtnn/shtab2/blob/bb37fb5f480d1deee69a1dd25f00d6f1eb799752/card-game/src/arena/frostGroup.ts#L9-L13) сохраняет порядок вражеского ряда. Оба героя и союзники исключены. В активном бою нужны положительные `shown` и `hp`, доступность по [ready и canTarget](https://github.com/ccgtnn/shtab2/blob/bb37fb5f480d1deee69a1dd25f00d6f1eb799752/card-game/src/animation/arena.ts#L305-L332) и отсутствие `barrier`. Занятые и отмеченные `spent` пропускаются. [Ward, cloak и divine](https://github.com/ccgtnn/shtab2/blob/bb37fb5f480d1deee69a1dd25f00d6f1eb799752/card-game/tests/frost-group.test.mjs#L30-L71) не исключают отряд. [Уже замороженный](https://github.com/ccgtnn/shtab2/blob/bb37fb5f480d1deee69a1dd25f00d6f1eb799752/card-game/src/domain/creatureStates.ts#L74-L80) тоже занимает место в выборке, но повторно не вызывает `onFreeze`. Урона у 024 нет.
+3. [Выбор до запуска анимации](https://github.com/ccgtnn/shtab2/blob/bb37fb5f480d1deee69a1dd25f00d6f1eb799752/card-game/src/arena/frostGroup.ts#L25-L29) и [sample](https://github.com/ccgtnn/shtab2/blob/bb37fb5f480d1deee69a1dd25f00d6f1eb799752/card-game/src/domain/effects/sample.ts#L1-L6) работают по отфильтрованному списку. При 1–3 кандидатах берутся все по порядку без RNG. При 4+ выполняются ровно три вызова `g.random()`. Каждый раз индекс с нуля равен `floor(r × число оставшихся)`. Выбранный элемент удаляется с сохранением порядка остальных. Контакты идут в порядке выборки, без сортировки и повторных бросков.
+
+В примере `four` три значения 0,5 дают индексы 2, 1, 1 и разные цели 35, 8, 9. В `five` индексы 3, 1, 2 дают 29, 17, 63, включая замороженного 17. Все пять успешных выборок однократно сверены с исходной функцией VB2 на записанных значениях. `node --test tests/wave01-astra1-freeze-group.test.mjs` проверяет только данные и инварианты. Карта в VB3 не подключена.
+
+### Решения для будущего контракта VB3
+
+Согласовать порядок обхода двух рядов, например слоты 0–7, и привязку трёх последовательных выборов к RNG матча для повторов. VB2 задаёт порядок одного ряда и использует `Math.random` по умолчанию. Отдельно определить соответствие `busy/spent` в headless-бою и срок повторной заморозки через `frozenUntil`. У VB2 булев флаг. Ограничения анимации и новый срок из него не следуют.
