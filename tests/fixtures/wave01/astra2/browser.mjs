@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 import { chromium } from 'playwright-core'
 import { fileURLToPath } from 'node:url'
+import { checkPhones } from './phones.mjs'
 
 const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' })
 let browser
@@ -11,7 +12,10 @@ try {
   const url = server.resolvedUrls.local[0] + 'tests/fixtures/wave01/astra2/'
   browser = await chromium.launch({ executablePath: process.env.CHROME_BIN ?? '/usr/bin/chromium',
     args: ['--no-sandbox','--disable-dev-shm-usage'] })
-  for (const [width,height] of [[320,740],[390,844],[1280,860]]) {
+  const phoneOnly = process.argv.includes('--phone')
+  if (phoneOnly) await checkPhones(browser, url, process.argv.includes('--capture'))
+  const screens = phoneOnly ? [] : [[320,740],[390,844],[1280,860]]
+  for (const [width,height] of screens) {
     const page = await browser.newPage({ viewport: { width, height }, isMobile: width < 780, hasTouch: width < 780 })
     page.setDefaultTimeout(5000)
     const errors = []

@@ -9,7 +9,13 @@ const starter = starterDecks[0]
 const owned = params.has('browse') ? undefined : Object.fromEntries(
   Object.values(catalog).filter(c => !c.token && c.id !== 'VB2-013').map(c => [c.id, 2])
 )
-const cards = shallowRef(params.has('invalid') ? ['missing','VB2-TOKEN-HOUND-PIRATE'] : starter.cards.slice(0,-1))
+function initialCards() {
+  if (params.has('empty')) return []
+  if (params.has('full')) return starter.cards
+  if (params.has('invalid')) return ['missing', 'VB2-TOKEN-HOUND-PIRATE']
+  return starter.cards.slice(0,-1)
+}
+const cards = shallowRef(initialCards())
 const format = { size: 20, maxCopies: 2 }
 </script>
 <template>

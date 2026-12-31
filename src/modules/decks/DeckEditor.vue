@@ -2,6 +2,8 @@
 import { computed, ref } from 'vue'
 import type { ArtId, CardId } from '../../shared/contracts/cards.ts'
 import { checkDeck, type DeckContext } from './composition.ts'
+import CardPreview from './CardPreview.vue'
+import ManaCurve from './ManaCurve.vue'
 
 const props = defineProps<DeckContext & {
   art: (id: ArtId) => string | undefined
@@ -11,6 +13,9 @@ const emit = defineEmits<{ 'update:cards': [cards: readonly CardId[]] }>()
 const result = computed(() => checkDeck(props, props.deck.cards))
 const query = ref('')
 const picking = ref(false)
+const previewId = ref<CardId>()
+const preview = computed(() => previewId.value && Object.hasOwn(props.catalog, previewId.value)
+  ? props.catalog[previewId.value] : undefined)
 const progress = computed(() => Math.min(100, props.deck.cards.length / props.format.size * 100))
 const normalize = (s: string) => s.toLowerCase().trim().replaceAll('ё','е')
 const pool = computed(() => {
@@ -60,22 +65,25 @@ function change(id: CardId, action: 'add' | 'remove') {
         <input v-model="query" type="search" aria-label="Найти карту" placeholder="Название, эффект, ID">
         <p v-if="!pool.length">Карты не найдены</p>
         <div v-for="{ card, issue } in pool" :key="card.id" class="candidate">
-          <div class="portrait">
-            <img v-if="art(card.artId)" :src="art(card.artId)" alt="" loading="lazy" decoding="async">
-            <b :aria-label="'Мана ' + card.cost">{{ card.cost }}</b>
-          </div>
-          <div class="details">
-            <strong>{{ card.name }}</strong>
-            <span v-if="card.kind === 'unit'">Отряд · {{ card.attack }} / {{ card.health }}</span>
-            <span v-else>Заклинание</span>
-            <span v-if="card.text">{{ card.text }}</span>
-            <span v-if="issue && owned" class="reason">{{ issue }}</span>
-          </div>
+          <button class="inspect" :aria-label="'Посмотреть эффект «' + card.name + '»'" @click="previewId = card.id">
+            <span class="portrait">
+              <img v-if="art(card.artId)" :src="art(card.artId)" alt="" loading="lazy" decoding="async">
+              <b :aria-label="'Мана ' + card.cost">{{ card.cost }}</b>
+            </span>
+            <span class="details">
+              <strong>{{ card.name }}</strong>
+              <span v-if="card.kind === 'unit'">Отряд · {{ card.attack }} / {{ card.health }}</span>
+              <span v-else>Заклинание</span>
+              <span v-if="card.text">{{ card.text }}</span>
+              <span v-if="issue && owned" class="reason">{{ issue }}</span>
+            </span>
+          </button>
           <button :disabled="!!issue" :aria-label="'Добавить «' + card.name + '»'" @click="change(card.id, 'add')">+</button>
         </div>
       </section>
       <section :class="{ hidden: picking }" aria-label="Состав">
         <h2>Состав</h2>
+        <ManaCurve :catalog="catalog" :cards="deck.cards" />
         <p v-if="!groups.length">В колоде пока нет карт.</p>
         <div v-for="group in groups" :key="group.id" class="row">
           <img v-if="group.url" :src="group.url" loading="lazy" decoding="async" alt="">
@@ -87,6 +95,7 @@ function change(id: CardId, action: 'add' | 'remove') {
         </div>
       </section>
     </div>
+    <CardPreview v-if="preview" :card="preview" :url="art(preview.artId)" @close="previewId = undefined" />
   </section>
 </template>
 
@@ -121,10 +130,14 @@ input::placeholder{color:#a8b2c6}
 .row strong{flex:1;font-size:15px;text-shadow:0 1px 3px #000,0 2px 6px #000;color:white}
 .row b{min-width:19px;text-align:center}
 .candidate{border-bottom:1px solid var(--line);padding:12px 0;gap:12px}
+.inspect,.inspect *{-webkit-tap-highlight-color:transparent}
+.inspect{display:flex;align-items:center;gap:12px;text-align:left;flex:1;min-width:44px;padding:0;border:0;background:transparent}
+.inspect:enabled:active{background:#253044}
+.portrait::after{content:'ⓘ';position:absolute;bottom:2px;right:2px;color:#fff;background:#0a101fe6;border-radius:50%;font:18px/22px system-ui;width:22px;text-align:center}
 .portrait{position:relative;flex:none;width:clamp(56px,17vw,82px);aspect-ratio:.85}
 .portrait img{width:100%;height:100%;border-radius:10px;object-fit:cover}
 .portrait b{position:absolute;top:-4px;left:-4px;width:26px;text-align:center;line-height:24px;background:#1d487e;border:1px solid #93c4f7;border-radius:50%;font-size:14px}
-.details{flex:1;display:grid;gap:3px;font-size:13px;color:#c6d0df}
+.details{flex:1;min-width:0;overflow-wrap:anywhere;display:grid;gap:3px;font-size:13px;color:#c6d0df}
 .details strong{font-size:15px;color:#fff}
 .reason{color:#ecc590}
 @media(min-width:780px){
