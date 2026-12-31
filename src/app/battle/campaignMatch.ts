@@ -7,7 +7,8 @@ type CampaignApi = Pick<typeof import('../../modules/campaign/index.ts'), 'resol
 // campaign module and the same catalog version it uses for startBattle.
 export function createCampaignMatches(api: CampaignApi, story: Campaign, initial: CampaignProgress,
                                       decks: readonly CampaignDeck[], catalogVersion: string) {
-  const session = crypto.randomUUID()
+  // Also available on a phone using a local HTTP development server.
+  const session = crypto.getRandomValues(new Uint32Array(4)).join('-')
   let sequence = 0
   let progress: CampaignProgress = Object.freeze([...initial])
   let active: CampaignAttempt | undefined
@@ -15,8 +16,9 @@ export function createCampaignMatches(api: CampaignApi, story: Campaign, initial
   return {
     get progress() { return progress },
 
-    // A valid restart replaces the previous attempt, even with the same seed.
+    // A retry is allowed only after finish or an explicit leave.
     begin(scenarioId: string, seed: number) {
+      if (active) return
       const scenario = api.resolveScenario(story, progress, scenarioId, decks)
       if (!scenario || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) return
       const matchId = session + '-' + ++sequence
