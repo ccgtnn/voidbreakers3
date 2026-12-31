@@ -11,7 +11,7 @@ function prefer(best: Choice | undefined, next: Choice) {
   return !best || next.score > best.score ? next : best
 }
 
-// One option per hand UID, even when the engine offers many targets and slots.
+// Fast path for independent card values and direct hero damage.
 // Keep only the first move of a high-value affordable set. No simulated state.
 function plan(options: readonly Choice[], mana: number, spaces?: number) {
   // One row per slot budget only if the options compete for board space.
@@ -39,13 +39,59 @@ function plan(options: readonly Choice[], mana: number, spaces?: number) {
   return { total: totals[full]!, first: first[full] }
 }
 
+// Each hand UID has one best placement per removable enemy, plus a possible
+// non-removal option. A slot bit identifies one checked UID in this projection.
+type Plays = Map<number, Map<number, Choice>>
+
+function planPlays(plays: Plays, mana: number, spaces: number) {
+  const preferred: Choice[] = []
+  let claimed = 0, conflict = false
+  for (const options of plays.values()) {
+    let best: Choice | undefined, target = 0
+    for (const [mask, option] of options) {
+      if (!best || option.score > best.score) {
+        best = option
+        target = mask
+      }
+    }
+    if (claimed & target) conflict = true
+    claimed |= target
+    if (best) preferred.push(best)
+  }
+  if (!conflict) return plan(preferred, mana, spaces).first
+
+  // Only contested kills need a target budget. Keep alternatives so two
+  // copies can still remove two units. Nonlethal hits reserve no target.
+  type Bundle = { mana: number; slots: number; kills: number; score: number; first?: Choice }
+  let best: Bundle = { mana: 0, slots: 0, kills: 0, score: 0 }
+  let plans = new Map([[0, best]])
+  for (const options of plays.values()) {
+    const next = new Map(plans)
+    for (const prev of plans.values()) {
+      for (const [mask, item] of options) {
+        if (prev.kills & mask) continue
+        const cost = prev.mana + item.cost, slots = prev.slots + (item.slots ?? 0)
+        if (cost > mana || slots > spaces) continue
+        const kills = prev.kills | mask, score = prev.score + item.score
+        const key = (kills * (spaces + 1) + slots) * (mana + 1) + cost
+        if ((next.get(key)?.score ?? 0) >= score) continue
+        const bundle = { mana: cost, slots, kills, score, first: prefer(prev.first, item) }
+        next.set(key, bundle)
+        if (score > best.score) best = bundle
+      }
+    }
+    plans = next
+  }
+  return best.first
+}
+
 export function chooseOpponent(view: BattleView, actions: readonly Command[], catalog: Catalog): Command | undefined {
   const own = view.viewer, enemy = other(own)
   if (view.winner !== null || view.active !== own) return undefined
   const us = view.fighters[own], them = view.fighters[enemy]
   const rank = evaluate(view, catalog)
   const hand = new Map(view.hand.map(h => [h.uid, catalog[h.cardId]]))
-  const plays = new Map<number, Choice>(), burn = new Map<number, Burn>()
+  const plays: Plays = new Map(), burn = new Map<number, Burn>()
   const face = new Map<number, Choice>()
   const attacks = new Map<number, Map<number, Attack>>()
   let removal: Extract<Command, { kind: 'play' }> | undefined
@@ -82,17 +128,24 @@ export function chooseOpponent(view: BattleView, actions: readonly Command[], ca
         burn.set(a.handUid, { action: a, score: damage, cost, woundedAmount })
       }
     }
-    if (!removal && card.kind === 'spell' && a.target?.kind === 'unit' && a.target.side === enemy &&
+    let mask = 0
+    if (a.target?.kind === 'unit' && a.target.side === enemy &&
         (direct?.kind === 'damage' || direct?.kind === 'woundedDamage') && direct.scope === 'chosen') {
       const victim = them.board[a.target.slot]!
       const def = catalog[victim.cardId]
       const amount = direct.kind === 'woundedDamage' && victim.health < victim.maxHealth
         ? direct.woundedAmount : direct.amount
-      if (!victim.ward && amount >= durability(victim) && def?.kind === 'unit' &&
-          def.keywords?.includes('taunt') && !def.abilities.some(b => b.on === 'death')) removal = a
+      if (!victim.ward && amount >= durability(victim)) {
+        mask = 1 << a.target.slot
+        if (!removal && card.kind === 'spell' && def?.kind === 'unit' &&
+            def.keywords?.includes('taunt') && !def.abilities.some(b => b.on === 'death')) removal = a
+      }
     }
     const { score, slots } = rank.play(a, card)
-    if (score > 0) plays.set(a.handUid, prefer(plays.get(a.handUid), { action: a, score, cost, slots }))
+    if (score <= 0) continue
+    if (!plays.has(a.handUid)) plays.set(a.handUid, new Map())
+    const options = plays.get(a.handUid)!
+    options.set(mask, prefer(options.get(mask), { action: a, score, cost, slots }))
   }
 
   // Only count attacks explicitly offered against the hero. No inference of
@@ -155,7 +208,7 @@ export function chooseOpponent(view: BattleView, actions: readonly Command[], ca
       trade = prefer(trade, { action: hit, score: rank.trade(u, victim, needsGroup), cost: 0 })
     }
   }
-  const play = plan([...plays.values()], us.mana, rank.spaces).first
+  const play = planPlays(plays, us.mana, rank.spaces)
   if (trade && trade.score > 0 && trade.score >= (play?.score ?? 0)) return trade.action
   return play?.action ?? attack?.action ?? end
 }

@@ -13,6 +13,7 @@ const catalog = createCatalog([...Object.values(starterCatalog),
   unit('wall', 5, 4, { keywords:['taunt'] }), unit('ward', 5, 1, { keywords:['ward'] }),
   unit('runner', 2, 4, { cost:1 }), unit('large', 4, 4, { cost:2 }),
   unit('post', 0, 1),
+  unit('glass', 4, 1),
   unit('rush', 2, 2, { keywords:['rush'] }),
   unit('guard', 0, 1, { keywords:['taunt'] }),
   unit('shield', 0, 1, { keywords:['taunt','ward'] }),
@@ -312,4 +313,51 @@ test('guard shortcut skips ward, death effects, second taunt, hero armor and res
   const rush = put(position([], ['guard'], ['rush', ...hand], 2), 'rush', 0)
   assert.equal(view(rush).fighters[0].board[0].heroRestricted, true)
   assert.equal(chosen(rush), 'large')
+})
+
+const removalHand = ['VB2-002', 'VB2-002', 'VB2-071']
+function playAgainst(s, cardId, slot) {
+  const a = pick(s)
+  assert.equal(view(s).hand.find(h => h.uid === a.handUid)?.cardId, cardId)
+  assert.equal(a.target.uid, view(s).fighters[1].board[slot].uid)
+  return move(s, a)
+}
+
+test('removal credit: one 4/1 dies once, so keep the 2/2 shooter on board', () => {
+  const s = position([], ['glass'], removalHand)
+  const ping = legal(s).find(a => a.kind === 'play' && a.target?.kind === 'unit' &&
+    view(s).hand.find(h => h.uid === a.handUid).cardId === 'VB2-002')
+  const wasted = view(move(s, ping))
+  assert.equal(wasted.fighters[1].board[0], null)
+  assert.equal(wasted.fighters[0].mana, 1)
+  assert.equal(wasted.fighters[0].board.every(u => !u), true)
+  const result = view(playAgainst(s, 'VB2-071', 0))
+  assert.equal(result.fighters[1].board[0], null)
+  assert.ok(result.fighters[0].board.some(u => u?.cardId === 'VB2-071'))
+})
+
+test('removal credit: two different 4/1s justify spending both Blood Trails', () => {
+  let s = position([], ['glass', 'glass'], removalHand)
+  s = playAgainst(s, 'VB2-002', 0)
+  s = playAgainst(s, 'VB2-002', 1)
+  assert.equal(view(s).fighters[1].board.every(u => !u), true)
+})
+
+test('removal credit: two nonlethal deploy hits can finish the same 5/2', () => {
+  let s = position([], ['brute'], ['VB2-071', 'VB2-071', 'VB2-076'])
+  s = end(end(end(end(s))))
+  s = playAgainst(s, 'VB2-071', 0)
+  assert.equal(view(s).fighters[1].board[0].health, 1)
+  s = playAgainst(s, 'VB2-071', 0)
+  assert.equal(view(s).fighters[1].board[0], null)
+})
+
+test('removal credit: lethal on the hero still outranks removing a 4/1', () => {
+  let s = position([], ['glass'], removalHand, 4)
+  for (let i = 0; i < 2; i++) {
+    const a = pick(s)
+    assert.deepEqual(a.target, {kind:'hero', side:1})
+    s = move(s, a)
+  }
+  assert.equal(s.winner, 0)
 })
