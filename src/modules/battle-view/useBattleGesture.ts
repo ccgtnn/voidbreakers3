@@ -6,7 +6,7 @@ type Tap={id:number;target:HTMLElement;x:number;y:number;moved:boolean}
 
 /** Pointer input only. The arena resolves drops against its current legal commands. */
 export function useBattleGesture(begin:(origin:Origin)=>void,drop:(origin:Origin,x:number,y:number)=>void,abort:()=>void){
- const drag=ref<Gesture>()
+ const drag=ref<Gesture>(),released=ref<Gesture>()
  let tap:Tap|undefined,pendingTap:HTMLElement|undefined,suppressClick=false,pendingDrop:number|undefined
  function resetClick(e:PointerEvent){
   suppressClick=false
@@ -42,7 +42,10 @@ export function useBattleGesture(begin:(origin:Origin)=>void,drop:(origin:Origin
     tap=undefined;suppressClick=true
     const x=e.clientX,y=e.clientY
     // Preserve the captured element until the native touchend has finished.
-    if(d.type==='touch')nextFrame(()=>drop(d,x,y))
+    if(d.type==='touch'){
+     released.value=d
+     nextFrame(()=>{released.value=undefined;drop(d,x,y)})
+    }
     else drop(d,x,y)
     return
    }
@@ -74,7 +77,7 @@ export function useBattleGesture(begin:(origin:Origin)=>void,drop:(origin:Origin
   }
   if(!e||d?.id===e.pointerId)drag.value=undefined
   if(!e||tap?.id===e.pointerId)tap=undefined
-  if(!e)pendingTap=undefined
+  if(!e){pendingTap=undefined;released.value=undefined}
   if(!e&&pendingDrop!==undefined){cancelAnimationFrame(pendingDrop);pendingDrop=undefined}
  }
  function captureClick(e:MouseEvent){
@@ -83,5 +86,5 @@ export function useBattleGesture(begin:(origin:Origin)=>void,drop:(origin:Origin
   suppressClick=false;e.preventDefault();e.stopPropagation()
  }
  onUnmounted(()=>cancel())
- return {drag,down,move,up,cancel,captureClick,resetClick,finishTouch}
+ return {drag,released,down,move,up,cancel,captureClick,resetClick,finishTouch}
 }

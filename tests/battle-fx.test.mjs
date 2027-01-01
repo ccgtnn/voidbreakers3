@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { deployment, LANDING_MS } from '../src/modules/battle-view/fx/landing.ts'
 import assert from 'node:assert/strict'
 import { planFeedback,rasterSize,PIXEL_BUDGET } from '../src/modules/battle-view/fx/plan.ts'
 import { startBattle,dispatch,project,getLegalActions } from '../src/modules/battle/index.ts'
@@ -49,4 +50,35 @@ test('status effects stay on their destination and raster allocations stay bound
   const r=rasterSize(w,h,dpr)
   assert.ok(r.width*r.height<=PIXEL_BUDGET);assert.ok(r.scale<=1.5)
  }
+})
+
+
+test('only the confirmed friendly deployment flies, and its payload waits for landing',()=>{
+ const before={matchId:'flight',revision:6,hand:[{uid:7,cardId:'a'},{uid:8,cardId:'a'}]}
+ const play={kind:'play',revision:7,index:0,id:'p',side:0,slot:1,handUid:8,cardId:'a',target:{kind:'hero',side:1}}
+ const summon={kind:'summon',revision:7,index:1,id:'s',side:0,cardId:'a',target:{kind:'unit',side:0,slot:1,uid:15}}
+ const extra={...summon,index:2,id:'e',target:{...summon.target,slot:0,uid:16}}
+ const view={...before,revision:7,hand:[before.hand[0]],events:[play,summon,extra],
+  fighters:[{board:[{uid:16,cardId:'a'},{uid:15,cardId:'a'}]}]}
+ const transfer=deployment(before,view)
+ assert.deepEqual(transfer,{handUid:8,slot:1,uid:15})
+ const fx=planFeedback(view.events,transfer)
+ assert.equal(fx.cues.find(c=>c.kind==='bolt').start,LANDING_MS)
+ assert.equal(fx.delays.get('s'),LANDING_MS)
+ assert.ok(fx.delays.get('e')>=LANDING_MS)
+ for(const events of [[play,extra],[play,{...summon,revision:6}],[play,{...summon,side:1}],
+  [play,{...summon,target:{...summon.target,uid:30}}],[{...play,side:1},summon]]){
+  assert.equal(deployment(before,{...view,events}),undefined)
+ }
+ assert.equal(deployment(before,{...view,hand:before.hand}),undefined)
+ assert.equal(deployment(before,{...view,matchId:'other'}),undefined)
+ assert.equal(deployment(before,before),undefined)
+})
+
+test('a real summoning spell does not transfer a card to any slot',()=>{
+ const start=end(end(end(end(make(['VB2-006'],['VB2-067'])))))
+ const after=step(start,a=>a.kind==='play'&&a.slot===undefined)
+ const view=project(after,0)
+ assert.equal(view.events.filter(e=>e.kind==='summon').length,3)
+ assert.equal(deployment(project(start,0),view),undefined)
 })

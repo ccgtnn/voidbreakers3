@@ -1,10 +1,11 @@
 import type { BattleEvent } from '../../../shared/contracts/battle.ts'
+import { LANDING_MS, type Landing } from './landing.ts'
 import { targetKey } from '../eventFeedback.ts'
 
 export type Tint='ice'|'flame'|'gold'|'grove'|'violet'|'blight'|'steel'
 export type CueKind='strike'|'bolt'|'impact'|'summon'|'death'|'heal'|'armor'|'wardBreak'|'ward'|'freeze'|'buff'
 export interface Cue { kind:CueKind; at:string; from?:string; uid?:number; tint:Tint; start:number; duration:number; seed:number }
-export interface FxPlan { contact:number; cues:readonly Cue[]; delays:ReadonlyMap<string,number>; duration:number }
+export interface FxPlan { landing?:Landing; contact:number; cues:readonly Cue[]; delays:ReadonlyMap<string,number>; duration:number }
 const MAX_CUES=24
 export const PIXEL_BUDGET=900_000
 export function rasterSize(w:number,h:number,dpr:number){
@@ -14,9 +15,10 @@ export function rasterSize(w:number,h:number,dpr:number){
 const tintFor=(kind:string):Tint=>kind==='damage'?'flame':kind==='heal'?'grove':kind==='freeze'?'ice':kind==='armor'||kind==='ward'?'steel':'gold'
 
 /** A batch of public events becomes presentation-only cues. The engine never waits for this clock. */
-export function planFeedback(events:readonly BattleEvent[]):FxPlan {
+export function planFeedback(events:readonly BattleEvent[],landing?:Landing):FxPlan {
  const cues:Cue[]=[],delays=new Map<string,number>()
- let contact=0, summonCount=0
+ const arrival=landing?LANDING_MS:0
+ let contact=arrival, summonCount=0
  const push=(e:BattleEvent,c:Omit<Cue,'seed'>)=>{
   if(cues.length<MAX_CUES)cues.push({...c,seed:(e.revision*19+e.index*7)%257})
  }
@@ -26,11 +28,11 @@ export function planFeedback(events:readonly BattleEvent[]):FxPlan {
    push(e,{kind:'strike',from:targetKey(e.source),at:targetKey(e.target),uid:e.source.uid,tint:'gold',start:0,duration:340})
   }else if(e.kind==='play'&&e.target){
    const effect=events.find(x=>x.kind==='damage'||x.kind==='heal'||x.kind==='armor'||x.kind==='freeze'||x.kind==='ward'||x.kind==='buff')
-   const start=e.slot===undefined?0:105
+   const start=e.slot===undefined?0:arrival||105
    contact=start+220
    push(e,{kind:'bolt',from:e.slot===undefined?'hero:'+e.side:e.side+':'+e.slot,at:targetKey(e.target),tint:tintFor(effect?.kind??''),start,duration:220})
   }else if(e.kind==='summon'){
-   const start=Math.min(120,summonCount++*35)
+   const start=arrival+Math.min(120,summonCount++*35)
    delays.set(e.id,start)
    push(e,{kind:'summon',at:targetKey(e.target),uid:e.target.uid,tint:'gold',start,duration:600})
   }else if(e.kind==='death'){
@@ -47,5 +49,5 @@ export function planFeedback(events:readonly BattleEvent[]):FxPlan {
    push(e,{kind:e.kind,at:targetKey(e.target),tint:tintFor(e.kind),start:contact,duration:520})
   }
  }
- return {contact,cues,delays,duration:Math.max(0,...cues.map(c=>c.start+c.duration))}
+ return {landing,contact,cues,delays,duration:Math.max(0,...cues.map(c=>c.start+c.duration))}
 }

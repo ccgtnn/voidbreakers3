@@ -1,5 +1,6 @@
 // Real UI integration: the browser receives only a deterministic random seed.
 // An independent engine instance is the oracle, never a hook into the Vue match.
+import { landingSmoke } from './landing-smoke.mjs'
 import { handInput } from './hand-smoke.mjs'
 import { rapidInput } from './rapid-input.mjs'
 import assert from 'node:assert/strict'
@@ -337,6 +338,7 @@ async function crowdedHandAndTimers(browser,base){
  }finally{await normal.context.close()}
 }
 export async function runBattleSmoke(browser,base){
+ for(const mode of ['tap','drag','reduced'])await landingSmoke(browser,base,setupPage,touchSession,mode)
  for(const [w,h] of [[320,568],[390,844]])await handInput(browser,base,{setupPage,geometry,drag,touchSession},w,h)
  for(const mode of ['end','reuse','leave','fast'])await rapidInput(setupPage,browser,base,mode)
  const story=await fullMatch(browser,base,{width:320,height:740,touch:true,seed:19,deck:0,campaign:true})

@@ -33,6 +33,7 @@ export async function handInput(browser,base,{setupPage,geometry,drag,touchSessi
    await point(interrupted?'touchCancel':'touchEnd')
    await p.locator('.hand-card.selected').waitFor({state:'detached'})
    assert.equal(await p.locator('.placeable,.chosen,.targetable,.drag-ghost,.hand-preview').count(),0)
+   assert.equal(await p.locator('[data-flying-from]').count(),0)
    await slot.tap()
    assert.equal(await revision(),'0')
    assert.equal(await mana(),initial)
@@ -50,6 +51,8 @@ export async function handInput(browser,base,{setupPage,geometry,drag,touchSessi
   const deploy=p.locator('[data-hand-uid="13"]'),place=p.locator('[data-slot="0:0"]')
   await drag(p,deploy,place,true)
   await p.locator('.chosen').waitFor()
+  assert.equal(await deploy.count(),1)
+  assert.equal(await p.locator('[data-flying-from]').count(),0)
   assert.equal(await revision(),'7')
   await p.getByRole('button',{name:'Отменить выбор'}).tap()
   await slot.tap()
@@ -58,6 +61,9 @@ export async function handInput(browser,base,{setupPage,geometry,drag,touchSessi
   await place.tap()
   await slot.tap()
   assert.equal(await revision(),'8')
+  assert.equal(await deploy.count(),0)
+  await p.locator('.combat-shell[aria-busy="false"]').waitFor()
+  assert.equal(await place.locator('.unit-portrait').count(),1)
   assert.deepEqual(errors,[])
  }finally{await context.close()}
 }

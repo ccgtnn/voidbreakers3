@@ -10,6 +10,7 @@ import type { BattleEvent } from '../../shared/contracts/battle.ts'
 import { eventFeedback, visibleMarks } from './eventFeedback'
 import FxLayer from './fx/FxLayer.vue'
 import { presentImpact, type Display } from './fx/impact'
+import { deployment } from './fx/landing'
 import { planFeedback } from './fx/plan'
 import { useBattleGesture } from './useBattleGesture'
 import './arena.css'
@@ -42,10 +43,14 @@ const placeable=(slot:Slot)=>plays.value.some(a=>a.slot===slot)
 const same=(a:Target|undefined,b:Target|undefined)=>!!a&&!!b&&a.kind===b.kind&&a.side===b.side&&(a.kind==='hero'||a.kind==='unit'&&b.kind==='unit'&&a.slot===b.slot&&a.uid===b.uid||a.kind==='row'&&b.kind==='row'&&a.row===b.row)
 function unitTarget(side:Side,slot:Slot):UnitTarget|undefined {const u=props.view.fighters[side].board[slot];return u?{kind:'unit',side,slot,uid:u.uid}:undefined}
 const targetable=(t:Target|undefined)=>targets.value.some(a=>same(a,t))
-function clear(){handUid.value=undefined;placement.value=undefined;attacker.value=undefined;inspected.value=undefined}
+const ghost=ref<HTMLElement>()
+let dragged:DOMRect|undefined
+let submitted:{handUid:number;from:DOMRect}|undefined
+function clear(){dragged=undefined;handUid.value=undefined;placement.value=undefined;attacker.value=undefined;inspected.value=undefined}
 // Keep only the first intent while the previous hit still owns the board.
 function send(a:Command|undefined){
  if(!a||!active.value||queued.value)return
+ submitted=a.kind==='play'&&a.slot!==undefined&&dragged?{handUid:a.handUid,from:dragged}:undefined
  clear()
  if(frame.value.pending)queued.value=a
  else emit('command',a)
@@ -111,18 +116,19 @@ const hint=computed(()=>{
 })
 const winnerText=computed(()=>props.view.winner===0?'Победа':props.view.winner===1?'Поражение':'Ничья')
 const feedback=computed(()=>eventFeedback(props.view.events,props.catalog))
-const fxPlan=computed(()=>planFeedback(props.view.events))
+const fxPlan=shallowRef(planFeedback([]))
 const markStyle=(id:string,index:number)=>({'--event-index':index,'--event-delay':(fxPlan.value.delays.get(id)??0)+'ms'})
 const marks=(side:Side,slot?:Slot)=>visibleMarks(
  feedback.value.marks.get(slot===undefined?'hero:'+side:side+':'+slot),
  slot===undefined?undefined:fighters.value[side].board[slot]?.uid)
 const attacking=(side:Side,slot:Slot)=>feedback.value.attackers.has(fighters.value[side].board[slot]?.uid??-1)
-const {drag,down:beginDrag,move,up,cancel,captureClick,resetClick,finishTouch}=useBattleGesture(
+const {drag,released,down:beginDrag,move,up,cancel,captureClick,resetClick,finishTouch}=useBattleGesture(
  origin=>origin.kind==='card'?selectHand(origin.value):selectUnit(0,origin.value as Slot),
  (origin,x,y)=>{
   const hit=document.elementFromPoint(x,y)?.closest<HTMLElement>('[data-slot], [data-hero], [data-field]')
   if(origin.kind==='card'){
    if(!hit || !hand.value || y>=hand.value.getBoundingClientRect().top){clear();return}
+   dragged=ghost.value?.getBoundingClientRect()
    if(cast.value&&hit.closest('[data-field]')){send(cast.value);return}
   }
   if(hit?.hasAttribute('data-slot')){
@@ -138,6 +144,7 @@ const {drag,down:beginDrag,move,up,cancel,captureClick,resetClick,finishTouch}=u
   if(origin.kind==='card')clear()
  },clear
 )
+const floating=computed(()=>drag.value??released.value)
 function down(e:PointerEvent,kind:'card'|'unit',value:number){
  if(!active.value||queued.value)return
  if(kind==='card'?!hasAction(value):handUid.value!==undefined||!ready(value as Slot))return
@@ -152,6 +159,12 @@ function focus(key:string){
 let tick:(elapsed:number)=>void
 watch(()=>props.view,(view,before,onCleanup)=>{
  if(before?.matchId!==view.matchId){before=undefined;turnEvents=[];history.value=[];summary.value={cards:'',changes:''}}
+ // Pre-flush: the old hand DOM still identifies the exact copy, even after a draw.
+ const transfer=props.reducedMotion?undefined:deployment(before,view)
+ const from=transfer && (submitted?.handUid===transfer.handUid ? submitted.from :
+  hand.value?.querySelector<HTMLElement>(`[data-hand-uid="${transfer.handUid}"]`)?.getBoundingClientRect())
+ submitted=undefined
+ fxPlan.value=planFeedback(view.events,transfer&&from?{...transfer,from}:undefined)
  action.value=describeAction(view,before,props.catalog)
  if(view.active===1 && before?.active===1)turnEvents.push(...view.events)
  else if(view.active===1 || before?.active!==1)turnEvents=[]
@@ -231,7 +244,7 @@ function concede(){send(props.legal.find(a=>a.kind==='concede'))}
    </div>
    <FxLayer :tick="tick" :plan="fxPlan" :reduced-motion="reducedMotion"/>
   </div>
-  <div v-if="drag?.moved&&drag.kind==='card'&&card" class="drag-ghost" :style="{left:drag.x+'px',top:drag.y+'px'}"><CardFace :card="card" :url="art(card.artId)"/></div>
+  <div ref="ghost" v-if="floating?.moved&&floating.kind==='card'&&card" class="drag-ghost" :style="{left:floating.x+'px',top:floating.y+'px'}"><CardFace :card="card" :url="art(card.artId)"/></div>
   <div v-if="historyOpen" class="combat-overlay" @click.self="historyOpen=false"><section role="dialog" aria-modal="true" class="combat-dialog"><button class="dialog-close" aria-label="Закрыть журнал" @click="historyOpen=false">×</button><h2>Журнал боя</h2><ol><li v-for="(line,i) in history.slice().reverse()" :key="i">{{line}}</li></ol><button class="dialog-secondary" @click="historyOpen=false">Вернуться в бой</button><button class="dialog-secondary" :disabled="busy" @click="historyOpen=false;concede()">Сдаться</button></section></div>
   <div v-if="view.winner!==null && !frame.pending" class="combat-overlay result-overlay"><section class="combat-dialog result" role="dialog" aria-modal="true"><img class="result-emblem" :src="art(playerArt)" alt=""><h2>{{winnerText}}</h2><p>{{Math.ceil(view.turn/2)}} раундов</p><slot name="resultActions"><button class="end-turn" @click="emit('restart')">Сыграть снова</button><button class="dialog-secondary" @click="leave">Выбор колоды</button><a class="dialog-secondary" href="#/">Главное меню</a></slot></section></div>
  </main>

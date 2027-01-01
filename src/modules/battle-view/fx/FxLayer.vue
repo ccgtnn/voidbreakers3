@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { flyToken, LANDING_MS } from './landing'
 import { FxPlayer } from './player'
 import type { FxPlan } from './plan'
 import type { Point } from './light'
@@ -20,15 +21,27 @@ function snapshot(){
  }
  return {anchors,images,width:box.width,height:box.height}
 }
-function finish(){player?.clear();props.tick(Infinity)}
+let flight:ReturnType<typeof flyToken>
+function settle(){flight?.(Infinity);flight=undefined}
+function finish(){settle();player?.clear();props.tick(Infinity)}
 function refresh(){
+ settle()
  const next=snapshot()
  // Keep loaded portraits for the transition from token to canvas.
  const images=new Map([...previous,...next.images])
  previous=next.images
  lastWidth=next.width;lastHeight=next.height
  if(reduced()||document.hidden){finish();return}
- player?.play(props.plan,next.anchors,images,next.width,next.height,props.tick)
+ const {plan,tick}=props
+ if(root&&plan.landing)flight=flyToken(root,plan.landing)
+ player?.play(plan,next.anchors,images,next.width,next.height,elapsed=>{
+  if(plan!==props.plan)return
+  if(flight){
+   flight(elapsed)
+   if(elapsed>=LANDING_MS)flight=undefined
+  }
+  tick(elapsed)
+ })
 }
 function preference(){if(reduced())finish()}
 function visibility(){if(document.hidden)finish()}
@@ -49,6 +62,7 @@ onMounted(()=>{
  resize.observe(root)
 })
 onBeforeUnmount(()=>{
+ settle()
  resize?.disconnect();media?.removeEventListener('change',preference);document.removeEventListener('visibilitychange',visibility);player?.dispose();previous.clear()
 })
 </script>
