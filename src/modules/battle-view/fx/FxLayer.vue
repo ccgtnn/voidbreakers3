@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { flyToken, LANDING_MS } from './landing'
 import { meleeMotion } from './melee'
 import { FxPlayer } from './player'
@@ -9,7 +9,9 @@ const props=defineProps<{plan:FxPlan;tick:(elapsed:number)=>void;reducedMotion:b
 const canvas=ref<HTMLCanvasElement>()
 let player:FxPlayer|undefined,root:HTMLElement|undefined,resize:ResizeObserver|undefined,media:MediaQueryList|undefined
 let previous=new Map<number,HTMLImageElement>(),lastWidth=0,lastHeight=0
-const reduced=()=>props.reducedMotion||!!media?.matches
+// An explicit choice is scoped to the providing Vue app. Other arenas follow the OS.
+const motionChoice=inject<()=>boolean|undefined>('battle:reduceMotion',()=>undefined)
+const reduced=()=>props.reducedMotion||(motionChoice()??!!media?.matches)
 function snapshot(){
  const anchors=new Map<string,Point>(),images=new Map<number,HTMLImageElement>()
  if(!root)return {anchors,images,width:0,height:0}

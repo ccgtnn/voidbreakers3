@@ -15,6 +15,9 @@ try{
   if(r.url()!==url&&!r.url().startsWith('data:'))external.push(r.url().slice(0,120))
  })
  await p.addInitScript(()=>{
+  Object.defineProperty(window,'matchMedia',{
+   value:window.matchMedia,writable:false,configurable:false
+  })
   window.loadFailures=[]
   window.addEventListener('error',e=>{
    if(e.target!==window)window.loadFailures.push(e.target.tagName)
@@ -23,6 +26,17 @@ try{
  const tap=s=>p.locator(s).tap()
  const hand=()=>p.locator('.hand-card').evaluateAll(cards=>cards.map(c=>c.dataset.cardId))
  // Seed 15 makes the bot play a unit on its first turn.
+ // Without a manual choice, a system change after mount must still suppress FX.
+ await p.emulateMedia({reducedMotion:'no-preference'})
+ await p.goto(url)
+ await tap('#factions button')
+ await p.locator('.combat-shell:not(.reduced-fx)').waitFor()
+ await p.emulateMedia({reducedMotion:'reduce'})
+ await tap('.player-hud .end-turn')
+ await p.locator('[data-revision="2"] .battle-fx[data-running="false"]').waitFor({state:'attached'})
+ await p.locator('.player-active .player-hud .end-turn:enabled').waitFor()
+ assert.deepEqual(await p.evaluate(()=>window.loadFailures),[])
+ console.log('System change without explicit choice OK')
  for(const reduced of [false,true]){
   await p.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'})
   await p.goto(url)

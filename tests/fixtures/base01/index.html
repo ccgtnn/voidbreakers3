@@ -52,7 +52,7 @@
 <div id="arena"></div>
 </div>
 <script type="module">
-import {createApp,h,shallowRef,nextTick} from 'vue'
+import {createApp,h,shallowRef} from 'vue'
 import '../../../src/style.css'
 import {BattleArena,opponentDelay} from '../../../src/modules/battle-view/index.ts'
 import {cardArtUrl} from '../../../src/modules/cards/index.ts'
@@ -73,10 +73,16 @@ function newDeal(){
  reset()
 }
 const effects=document.querySelector('#effects')
-const preference='(prefers-reduced-motion: reduce)'
+let reduceChoice=params.get('fx')==='normal'?false:undefined
 if(direct){
  effects.hidden=false
- picker.elements.effects.value=params.get('fx')==='normal'||!matchMedia(preference).matches?'normal':'reduced'
+ const system=matchMedia('(prefers-reduced-motion: reduce)')
+ function syncChoice(){
+  picker.elements.effects.value=(reduceChoice??system.matches)?'reduced':'normal'
+ }
+ syncChoice()
+ system.addEventListener('change',syncChoice)
+ effects.addEventListener('change',()=>{reduceChoice=picker.elements.effects.value==='reduced'})
 }
 names.forEach((name,i)=>{
  const label=document.createElement('label')
@@ -105,18 +111,6 @@ function advance(state,command){
   advance(next,botCommand(next))
  },opponentDelay(next.events,false))
 }
-// FxLayer also reads the OS setting on mount. Scope an explicit opt-in to
-// this mount only, restoring the browser API before any subsequent input.
-function mountMatch(state){
- if(!direct||!motion||!matchMedia(preference).matches){
-  current.value=state
-  return
- }
- const native=window.matchMedia
- window.matchMedia=query=>native.call(window,query===preference?'not all':query)
- current.value=state
- nextTick().finally(()=>{window.matchMedia=native})
-}
 function reset(line,picking=false){
  clearTimeout(timer)
  timer=undefined
@@ -137,7 +131,7 @@ function reset(line,picking=false){
  const state=full?fullMatch(faction,dealSeed):position(index)
  // Only the Chromium test installs this observer. Never pass private decks to the arena.
  if(full&&!direct)window.__base01Deal?.(dealSeed,state.sides.map(({hand,deck})=>({hand,deck})))
- mountMatch(line===undefined?state:run(state,positions[index].lines[line]))
+ current.value=line===undefined?state:run(state,positions[index].lines[line])
 }
 function showPicker(){reset(undefined,true)}
 select.onchange=()=>select.value==='full'?showPicker():reset()
@@ -146,7 +140,7 @@ picker.onsubmit=event=>{
  event.preventDefault()
  if(direct){
   motion=picker.elements.effects.value==='normal'
-  document.querySelector('#demo').classList.toggle('normal',motion)
+  document.querySelector('#demo').classList.toggle('normal',reduceChoice===false)
  }
  faction=Number(picker.elements.faction.value)
  dealSeed=control?15:newSeed(dealSeed)
@@ -162,7 +156,7 @@ if(direct){
  document.querySelector('#demo nav').hidden=false
  reset()
 }
-createApp({render(){
+const app=createApp({render(){
  const state=current.value
  if(!state)return null
  const side=isFull(state)?faction:state.active,enemy=1-side
@@ -182,6 +176,8 @@ createApp({render(){
     h('button',{class:'dialog-secondary',id:'repeat-deal',onClick:()=>reset()},'Повторить раздачу')
    ]
   }:undefined)
-}}).mount('#arena')
+}})
+if(direct)app.provide('battle:reduceMotion',()=>reduceChoice)
+app.mount('#arena')
 </script>
 </html>
