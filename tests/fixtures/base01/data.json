@@ -342,6 +342,116 @@
           }
         }
       ]
+    },
+    {
+      "id": "VB2-046",
+      "faction": "arcanum",
+      "name": "Стимулятор роста",
+      "artId": "vb2-046",
+      "rarity": "common",
+      "cost": 1,
+      "text": "Дайте союзному существу +3 здоровья.",
+      "kind": "spell",
+      "aim": "allyUnit",
+      "effect": {
+        "kind": "buffStats",
+        "scope": "chosen",
+        "attack": 0,
+        "health": 3
+      }
+    },
+    {
+      "id": "VB2-052",
+      "name": "Элиана, Мать Генезиса",
+      "faction": "arcanum",
+      "rarity": "legendary",
+      "kind": "unit",
+      "cost": 7,
+      "attack": 4,
+      "health": 10,
+      "artId": "vb2-052",
+      "text": "Пока Элиана в бою, после лечения вашего существа дайте ему ещё +1 здоровья за каждое восстановленное ОЗ.",
+      "keywords": [
+        "healGrowth"
+      ],
+      "abilities": []
+    },
+    {
+      "id": "VB2-062",
+      "faction": "arcanum",
+      "name": "Студентка Арканума",
+      "artId": "vb2-062",
+      "rarity": "common",
+      "cost": 2,
+      "text": "При выходе восстановите персонажу 2 здоровья.",
+      "kind": "unit",
+      "aim": "anyCharacter",
+      "attack": 2,
+      "health": 3,
+      "abilities": [
+        {
+          "on": "deploy",
+          "effect": {
+            "kind": "heal",
+            "scope": "chosen",
+            "amount": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "VB2-064",
+      "faction": "arcanum",
+      "name": "Псионическая волна",
+      "artId": "vb2-064",
+      "rarity": "rare",
+      "cost": 5,
+      "text": "Нанесите всем существам 3 урона. Восстановите выжившим союзным существам 3 здоровья.",
+      "kind": "spell",
+      "effect": {
+        "kind": "sequence",
+        "effects": [
+          {
+            "kind": "damage",
+            "scope": "enemyUnits",
+            "amount": 3
+          },
+          {
+            "kind": "damage",
+            "scope": "allyUnits",
+            "amount": 3
+          },
+          {
+            "kind": "heal",
+            "scope": "allyUnits",
+            "amount": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "VB2-210",
+      "faction": "arcanum",
+      "name": "Импульс жизни",
+      "artId": "vb2-r1-010",
+      "rarity": "rare",
+      "cost": 2,
+      "text": "Восстановите вашим существам 2 здоровья. Возьмите карту.",
+      "kind": "spell",
+      "effect": {
+        "kind": "sequence",
+        "effects": [
+          {
+            "kind": "heal",
+            "scope": "allyUnits",
+            "amount": 2
+          },
+          {
+            "kind": "draw",
+            "count": 1
+          }
+        ]
+      }
     }
   ],
   "decks": [
@@ -432,6 +542,28 @@
       "VB2-076",
       "VB2-237",
       "VB2-237"
+    ],
+    [
+      "VB2-046",
+      "VB2-046",
+      "VB2-052",
+      "VB2-062",
+      "VB2-062",
+      "VB2-064",
+      "VB2-064",
+      "VB2-210",
+      "VB2-210",
+      "VB2-067",
+      "VB2-067",
+      "VB2-069",
+      "VB2-069",
+      "VB2-076",
+      "VB2-076",
+      "VB2-077",
+      "VB2-077",
+      "VB2-087",
+      "VB2-087",
+      "VB2-085"
     ]
   ],
   "positions": [

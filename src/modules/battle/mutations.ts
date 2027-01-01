@@ -2,7 +2,7 @@ import { other } from '../../shared/contracts/battle.ts'
 import type { CharacterTarget, Side, Slot, UnitTarget } from '../../shared/contracts/battle.ts'
 import type { CardId, Catalog } from '../../shared/contracts/cards.ts'
 import { characterView, emit, unitView } from './events.ts'
-import { hero, unitAt, unitRef } from './targets.ts'
+import { hero, unitAt, unitRef, units } from './targets.ts'
 import type { BattleState } from './state.ts'
 export function damage(b:BattleState,t:CharacterTarget,amount:number,source?:UnitTarget):void{
   const u=t.kind==='hero'?b.sides[t.side]:unitAt(b,t)
@@ -14,11 +14,22 @@ export function damage(b:BattleState,t:CharacterTarget,amount:number,source?:Uni
   u.armor-=absorbed;u.health-=amount-absorbed
   emit(b,{kind:'damage',side:t.side,source,target:t,amount,before,after:characterView(u)})
 }
-export function heal(b:BattleState,t:CharacterTarget,amount:number,source?:UnitTarget):void{
+export function heal(c:Catalog,b:BattleState,t:CharacterTarget,amount:number,source?:UnitTarget):void{
   const u=t.kind==='hero'?b.sides[t.side]:unitAt(b,t);if(!u||u.health<=0)return
   const before=characterView(u),restored=Math.min(amount,Math.max(0,u.maxHealth-u.health))
   if(restored<=0)return
   u.health+=restored;emit(b,{kind:'heal',side:t.side,source,target:t,amount:restored,before,after:characterView(u)})
+  if(t.kind!=='unit')return
+  const recipient=unitAt(b,t)!
+  // Only living allies of the recipient contribute, even before the death sweep.
+  for(const ally of units(b,t.side)){
+    const card=c[unitAt(b,ally)!.cardId]
+    if(card?.kind!=='unit'||!card.keywords?.includes('healGrowth'))continue
+    const prior=unitView(recipient)
+    recipient.health+=restored
+    recipient.maxHealth+=restored
+    emit(b,{kind:'buff',side:t.side,source:ally,target:t,before:prior,after:unitView(recipient)})
+  }
 }
 export function armor(b:BattleState,t:CharacterTarget,amount:number,source?:UnitTarget):void{
   const u=t.kind==='hero'?b.sides[t.side]:unitAt(b,t);if(!u||u.health<=0)return

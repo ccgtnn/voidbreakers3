@@ -1,7 +1,7 @@
 import type { CardDefinition, Catalog } from './cards.ts'
 const aims = new Set(['enemyUnit','enemyCharacter','enemyRow','allyUnit','allyCharacter','allyRow','anyUnit','anyCharacter'])
 const scopes = new Set(['chosen','source','ownHero','enemyHero','allyUnits','enemyUnits','chosenRow'])
-const keywords = new Set(['taunt','ward','rush','charge'])
+const keywords = new Set(['taunt','ward','rush','charge','healGrowth'])
 const triggers = new Set(['deploy','death','turnStart','turnEnd'])
 const rarities = new Set(['common','rare','epic','legendary'])
 const integer = (x: unknown, min: number, max: number) => Number.isSafeInteger(x) && Number(x)>=min && Number(x)<=max

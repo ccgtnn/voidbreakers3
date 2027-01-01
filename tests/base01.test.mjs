@@ -35,7 +35,7 @@ test('Base 01: defaults, different opponents and fresh seeds',()=>{
  assert.notEqual(newSeed(15),15)
 })
 
-for(const player of [0,1,2,3])for(const enemy of [0,1,2,3]){
+for(const player of [0,1,2,3,4])for(const enemy of [0,1,2,3,4]){
  if(player===enemy)continue
  test('Base 01: full PvE '+player+' vs '+enemy,()=>{
   let state=fullMatch(player,15,enemy)

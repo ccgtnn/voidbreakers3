@@ -4,7 +4,7 @@ import {chromium} from 'playwright-core'
 import {catalog} from './scene.mjs'
 import data from './data.json' with {type:'json'}
 
-const url=pathToFileURL('preview/VB3-Base01-4F-PvE.html').href+'?seed=15'
+const url=pathToFileURL('preview/VB3-Base01-5F-PvE.html').href+'?seed=15'
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium'})
 try{
  const errors=[],external=[]
@@ -35,12 +35,17 @@ try{
   const mode=await p.locator('#effects input:checked').inputValue()
   await tap('#view-deck')
   const dialog=p.locator('#deck-preview[open]')
-  assert.equal(await dialog.locator('h2').textContent(),['Орден Солнца','Коллегия стихий','Вольные легионы','Поросль'][side])
+  assert.equal(await dialog.locator('h2').textContent(),['Орден Солнца','Коллегия стихий','Вольные легионы','Поросль','Арканум'][side])
   const rows=await dialog.locator('li').evaluateAll(items=>items.map(item=>({
    cost:Number(item.querySelector('.deck-cost').textContent),
    name:item.querySelector('strong').textContent,
    count:Number(item.querySelector('b').textContent.slice(1))
   })))
+  if(side===4){
+   assert.match(await dialog.locator('header p').textContent(),/Генезис.*Карт 20/)
+   assert.equal(rows.length,11)
+   assert.equal(rows.filter(row=>row.count===1).length,2)
+  }
   const cards=data.decks[side].map(id=>catalog[id])
   assert.deepEqual(rows.map(r=>r.cost),rows.map(r=>r.cost).sort((a,b)=>a-b))
   assert.equal(rows.length,new Set(cards.map(c=>c.id)).size)
@@ -62,10 +67,10 @@ try{
   const box=await p.locator(start).boundingBox()
   assert.ok(box.y>=0&&box.y+box.height<=height)
   if(width===320){await p.close();continue}
-  const names=['Орден Солнца','Коллегия стихий','Вольные легионы','Поросль']
+  const names=['Орден Солнца','Коллегия стихий','Вольные легионы','Поросль','Арканум']
   const rival=p.locator('#opponent')
   assert.equal(await rival.inputValue(),'1')
-  for(const [player,enemy,preferred] of [[2,1,1],[1,2,0],[3,1,2],[2,3,1]]){
+  for(const [player,enemy,preferred] of [[4,2,1],[2,4,0],[2,1,4],[1,2,0],[3,1,2],[2,3,1]]){
    await tap('input[name=faction][value="'+player+'"]')
    assert.equal(await rival.inputValue(),String(preferred))
    assert.deepEqual(await rival.locator('option').allTextContents(),names.filter((_,i)=>i!==player))
@@ -76,8 +81,38 @@ try{
    await p.locator('[data-revision="0"]').waitFor()
    const first=await hand()
    assert.deepEqual(await fighters(),[names[enemy],names[player]])
-   await tap('.player-hud .end-turn')
-   await p.locator('.player-active:not([data-revision="0"]) .player-hud .end-turn:enabled').waitFor()
+   if(player===4){
+    assert.equal(first.length,4)
+    assert.match(await p.locator('.player-mana').textContent(),/колода 16$/)
+    assert.match(await p.locator('.foe-hud .fighter-info span').textContent(),/Рука 3 · Колода 17/)
+    const play=async(id,slot)=>{
+     const card=p.locator('.hand-card[data-card-id="VB2-'+id+'"]').first()
+     if(width<500)await card.tap()
+     else await card.click()
+     await tap(slot===undefined?'.cast-button':'[data-slot="0:'+slot+'"]')
+    }
+    const pass=async()=>{
+     const revision=await p.locator('.combat-shell').getAttribute('data-revision')
+     await tap('.player-hud .end-turn')
+     await p.locator('.player-active:not([data-revision="'+revision+'"]) .player-hud .end-turn:enabled').waitFor()
+    }
+    await play('067',0)
+    await pass()
+    await play('067',1)
+    for(let i=0;i<5;i++)await pass()
+    await play('052',4)
+    const body=p.locator('[data-slot="0:4"] .unit-portrait')
+    await body.locator('img').evaluate(img=>img.decode())
+    await pass()
+    assert.deepEqual(await body.locator('b').allTextContents(),['4','10'])
+    await play('064')
+    await body.locator('.unit-hp:text-is("13")').waitFor()
+    assert.deepEqual(await body.locator('b').allTextContents(),['4','13'])
+    console.log('Arcanum wave 4/10 to 4/13',width)
+   }else{
+    await tap('.player-hud .end-turn')
+    await p.locator('.player-active:not([data-revision="0"]) .player-hud .end-turn:enabled').waitFor()
+   }
    if(player===3&&width===390){
     const pass=async()=>{
      const revision=await p.locator('.combat-shell').getAttribute('data-revision')
@@ -109,6 +144,14 @@ try{
    await tap('#repeat-deal')
    await p.locator('[data-revision="0"]').waitFor()
    assert.deepEqual(await hand(),first)
+   if(player===4||enemy===4){
+    await tap('[aria-label="Журнал боя"]')
+    await tap('button:text-is("Сдаться")')
+    await tap('button:text-is("Подтвердить сдачу")')
+    await tap('#new-deal')
+    await p.locator('[data-revision="0"]').waitFor()
+    assert.equal((await hand()).length,4)
+   }
    assert.deepEqual(await fighters(),[names[enemy],names[player]])
    await tap('.player-hud .end-turn')
    await tap('[aria-label="Покинуть бой"]')
@@ -120,7 +163,7 @@ try{
    await tap('#confirm-action')
   }
   assert.deepEqual(await p.evaluate(()=>window.loadFailures),[])
-  console.log('Growth and Legions on both sides OK',width,height)
+  console.log('Arcanum, Growth and Legions on both sides OK',width,height)
   if(width>500)await p.close()
  }
  // Seed 15 makes the bot play a unit on its first turn.

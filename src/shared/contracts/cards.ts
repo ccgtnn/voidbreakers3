@@ -32,7 +32,7 @@ export interface UnitCard extends CardBase {
   readonly health: number
   readonly aim?: Aim
   readonly token?: true
-  readonly keywords?: readonly ('taunt' | 'ward' | 'rush' | 'charge')[]
+  readonly keywords?: readonly ('taunt' | 'ward' | 'rush' | 'charge' | 'healGrowth')[]
   readonly abilities: readonly Ability[]
 }
 export interface SpellCard extends CardBase {

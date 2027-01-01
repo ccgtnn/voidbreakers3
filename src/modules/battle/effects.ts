@@ -25,7 +25,7 @@ type Handler<K extends Effect['kind']>=(ctx:EffectContext,e:Extract<Effect,{kind
 // Separate data vocabulary from resolution; exact handler coverage checked by TS.
 const handlers = {
   damage:(ctx:EffectContext,e:Extract<Effect,{scope:EffectScope;amount:number}>)=>{for(const t of resolveTargets(ctx,e.scope))damage(ctx.state,t,e.amount,ctx.source)},
-  heal:(ctx:EffectContext,e:Extract<Effect,{scope:EffectScope;amount:number}>)=>{for(const t of resolveTargets(ctx,e.scope))heal(ctx.state,t,e.amount,ctx.source)},
+  heal:(ctx:EffectContext,e:Extract<Effect,{scope:EffectScope;amount:number}>)=>{for(const t of resolveTargets(ctx,e.scope))heal(ctx.catalog,ctx.state,t,e.amount,ctx.source)},
   armor:(ctx:EffectContext,e:Extract<Effect,{scope:EffectScope;amount:number}>)=>{for(const t of resolveTargets(ctx,e.scope))armor(ctx.state,t,e.amount,ctx.source)},
   woundedDamage:(ctx:EffectContext,e:Extract<Effect,{kind:'woundedDamage'}>)=>{
     for(const t of resolveTargets(ctx,e.scope)){const u=t.kind==='hero'?ctx.state.sides[t.side]:unitAt(ctx.state,t)
