@@ -1,5 +1,6 @@
 // Only test data. All changes to the match go through the public engine.
 import {startBattle,dispatch,getLegalActions,project} from '../../../src/modules/battle/index.ts'
+import {chooseOpponent} from '../../../src/app/battle/opponent.ts'
 import {createCatalog} from '../../../src/shared/contracts/catalog.ts'
 import data from './data.json' with {type:'json'}
 
@@ -54,9 +55,23 @@ export function position(index){
  return run(startBattle(catalog,{matchId:'base01',catalogVersion:'base01-test',decks,seed:15,shuffle:false}),prefix)
 }
 
+export const isFull=state=>state.matchId==='base01-full'
+export const botTurn=state=>isFull(state)&&state.active===1&&state.winner===null
+
+export function botCommand(state){
+ if(!botTurn(state))throw Error('Opponent is not active')
+ const command=chooseOpponent(project(state,1),legal(state),catalog)
+ if(!command)throw Error('No opponent command')
+ return command
+}
+
 // BattleArena expects the human at side 0. Flip presentation only.
 // Resolve back by identity so an old input cannot become a new command.
 export function facing(state){
+ if(isFull(state)){
+  const actions=state.active===0&&state.winner===null?legal(state):[]
+  return {view:project(state,0),legal:actions,original:a=>actions.includes(a)?a:undefined}
+ }
  const side=state.active
  const relative=x=>x===0||x===1?x^side:x
  function orient(a){

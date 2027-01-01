@@ -23,9 +23,9 @@
 <script type="module">
 import {createApp,h,shallowRef} from 'vue'
 import '../../../src/style.css'
-import {BattleArena} from '../../../src/modules/battle-view/index.ts'
+import {BattleArena,opponentDelay} from '../../../src/modules/battle-view/index.ts'
 import {cardArtUrl} from '../../../src/modules/cards/index.ts'
-import {apply,catalog,facing,fullMatch,position,positions,run} from './scene.mjs'
+import {apply,botCommand,botTurn,isFull,catalog,facing,fullMatch,position,positions,run} from './scene.mjs'
 const select=document.querySelector('#position')
 const names=['Орден Солнца','Коллегия стихий']
 const art=['vb2-069','vb2-068']
@@ -33,8 +33,21 @@ const current=shallowRef()
 const motion=new URLSearchParams(location.search).get('fx')==='normal'
 // Observe every emission before the fixture can discard stale commands.
 if(motion)window.arenaCommands=[]
-let generation=0
+let generation=0,timer
+function advance(state,command){
+ const next=apply(state,command)
+ current.value=next
+ if(!botTurn(next))return
+ // Keep the reading pause even when visual effects are reduced.
+ timer=setTimeout(()=>{
+  if(current.value!==next)return
+  timer=undefined
+  advance(next,botCommand(next))
+ },opponentDelay(next.events,false))
+}
 function reset(line){
+ clearTimeout(timer)
+ timer=undefined
  const index=select.selectedIndex
  const full=select.value==='full'
  for(const id of ['a','b'])document.getElementById(id).hidden=full
@@ -50,15 +63,16 @@ document.querySelector('#a').onclick=()=>reset(0)
 document.querySelector('#b').onclick=()=>reset(1)
 reset()
 createApp({render(){
- const state=current.value,side=state.active,enemy=1-side
+ const state=current.value,side=isFull(state)?0:state.active,enemy=1-side
  const {view,legal,original}=facing(state)
  return h(BattleArena,{key:generation+'-'+side,view,legal,catalog,art:cardArtUrl,
   playerName:names[side],enemyName:names[enemy],playerArt:art[side],enemyArt:art[enemy],
-  busy:false,error:'',reducedMotion:!motion,onLeave:()=>reset(),onRestart:()=>reset(),
+  busy:botTurn(state),error:'',reducedMotion:!motion,onLeave:()=>reset(),onRestart:()=>reset(),
   onCommand:a=>{
-   if(state.matchId==='base01-full'&&state!==current.value)return
+   if(isFull(state)&&(state!==current.value||botTurn(state)))return
    if(motion)window.arenaCommands.push(a)
-   if(state===current.value&&original(a))current.value=apply(state,original(a))
+   const command=original(a)
+   if(state===current.value&&command)advance(state,command)
   }},select.value==='full'?{
    resultActions:()=>[
     h('strong',{id:'winner'},state.winner==='draw'?'Ничья':'Победитель — '+names[state.winner]),
