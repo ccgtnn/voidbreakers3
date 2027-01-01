@@ -36,9 +36,9 @@ export function run(state,line){
  }
  return state
 }
-export function fullMatch(){
+export function fullMatch(faction=0){
  return startBattle(catalog,{matchId:'base01-full',catalogVersion:'base01-test',
-  decks:data.decks,seed:15,shuffle:true})
+  decks:[data.decks[faction],data.decks[1-faction]],seed:15,shuffle:true})
 }
 
 export function position(index){

@@ -260,7 +260,9 @@ async function touchRows(browser,base){
 // Only drive the human seat. Advance virtual time for each automatic opponent action.
 async function playFullMatch(browser,base){
  const {opponentDelay}=await import('../../../src/modules/battle-view/opponentTurn.ts')
- const {fullMatch,facing,apply,match,botCommand}=await import('./scene.mjs')
+ const {fullMatch,facing,apply,match,botCommand,catalog}=await import('./scene.mjs')
+ const {startBattle}=await import('../../../src/modules/battle/index.ts')
+ const {default:data}=await import('./data.json',{with:{type:'json'}})
  const p=await browser.newPage({viewport:{width:390,height:844}})
  const errors=[]
  p.on('pageerror',err=>errors.push(err.message))
@@ -269,6 +271,9 @@ async function playFullMatch(browser,base){
  await p.locator('[data-revision="11"]').waitFor()
  await p.selectOption('#position','full')
  const names=['Орден Солнца','Коллегия стихий']
+ const portraits=await p.locator('#factions img').evaluateAll(images=>images.map(i=>i.src))
+ assert.equal(new Set(portraits).size,2)
+ let faction=0
  const time=await p.evaluate(()=>Date.now())
  await p.clock.install({time:new Date(time)})
  await p.clock.pauseAt(new Date(time+1000))
@@ -282,34 +287,55 @@ async function playFullMatch(browser,base){
    revision:Number(document.querySelector('.combat-shell').dataset.revision),
    player:document.querySelector('.player-hud strong').textContent,
    enemy:document.querySelector('.foe-hud strong').textContent,
+   portraits:[0,1].map(i=>document.querySelector('[data-hero="'+i+'"] img').src),
    locked:document.querySelector('.player-hud .end-turn').disabled,
    hand:Array.from(document.querySelectorAll('.hand-card'),el=>[Number(el.dataset.handUid),el.dataset.cardId]),
    hp:Array.from(document.querySelectorAll('.hero-health'),el=>Number(el.textContent)),
    occupied:document.querySelectorAll('.board-slot.occupied').length
   }))
   assert.deepEqual(actual,{
-   revision:state.revision,player:names[0],enemy:names[1],locked:state.active===1||state.winner!==null,
+   revision:state.revision,player:names[faction],enemy:names[1-faction],
+   portraits:[portraits[faction],portraits[1-faction]],locked:state.active===1||state.winner!==null,
    hand:state.sides[0].hand.map(h=>[h.uid,h.cardId]),
    hp:[1,0].map(i=>Math.max(0,state.sides[i].health)),
    occupied:state.sides.reduce((n,f)=>n+f.board.filter(Boolean).length,0)
   })
  }
- const initial=fullMatch()
- assert.equal(initial.turn,1)
- assert.equal(initial.revision,0)
- for(const f of initial.sides){
-  assert.equal(f.hand.length+f.deck.length,20)
-  assert.ok(f.board.every(u=>!u))
+ async function start(){
+  assert.equal(await p.locator('.combat-shell').count(),0)
+  assert.equal(await p.locator('#factions input:checked').inputValue(),String(faction))
+  await click('#factions button')
+  const initial=fullMatch(faction)
+  const reference=startBattle(catalog,{matchId:'reference',catalogVersion:'base01-test',
+   decks:faction?[data.decks[1],data.decks[0]]:data.decks,seed:15,shuffle:true})
+  assert.equal(initial.turn,1)
+  assert.equal(initial.active,0)
+  assert.equal(initial.revision,0)
+  for(const [i,f] of initial.sides.entries()){
+   assert.deepEqual(f.hand,reference.sides[i].hand)
+   assert.deepEqual(f.deck,reference.sides[i].deck)
+   assert.equal(f.hand.length+f.deck.length,20)
+   assert.ok(f.board.every(u=>!u))
+  }
+  assert.equal(await p.locator('#a:visible,#b:visible,#factions:visible').count(),0)
+  await check(initial)
+  return initial
  }
- assert.equal(await p.locator('#a:visible,#b:visible').count(),0)
- await check(initial)
+ const sun=await start()
  await click('.player-hud .end-turn')
- const pending=apply(initial,match(initial,'end'))
+ const pending=apply(sun,match(sun,'end'))
  await check(pending)
  await p.clock.runFor(150)
  await check(pending)
- await click('#reset')
+ await click('#choose')
+ faction=1
+ await click('#factions input[value="1"]')
+ const initial=await start()
+ await p.clock.runFor(2000)
  await check(initial)
+ await click('.player-hud .end-turn')
+ await check(apply(initial,match(initial,'end')))
+ await click('#reset')
  await p.clock.runFor(2000)
  await check(initial)
  let state=initial,botSteps=0,returns=0
@@ -349,7 +375,7 @@ async function playFullMatch(browser,base){
  await p.clock.runFor(2000)
  await check(state)
  assert.notEqual(state.winner,'draw')
- assert.equal(await p.locator('#winner').textContent(),'Победитель — '+names[state.winner])
+ assert.equal(await p.locator('#winner').textContent(),'Победитель — '+names[state.winner===0?faction:1-faction])
  await click('.result-overlay .end-turn')
  await check(initial)
  await p.clock.runFor(2000)
@@ -361,6 +387,6 @@ async function playFullMatch(browser,base){
   assert.equal(await p.locator('#a:visible,#b:visible').count(),2)
  }
  assert.deepEqual(errors,[])
- console.log('B01-09 OK',names[state.winner],state.turn,'turns',state.revision,'commands',{botSteps,returns})
+ console.log('B01-10 OK',names[state.winner===0?faction:1-faction],state.turn,'turns',state.revision,'commands',{botSteps,returns})
  await p.close()
 }
