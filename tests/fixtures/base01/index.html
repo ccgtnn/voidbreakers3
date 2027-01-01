@@ -23,6 +23,11 @@
 #factions #effects label{margin:0;flex:1;gap:6px;padding:10px 8px;min-height:44px;font-size:14px;cursor:pointer}
 #effects input{flex-shrink:0}
 #demo .result-overlay .result{max-height:calc(100dvh - 28px);overflow-y:auto}
+#leave-match:not([open]){display:none}
+#leave-match{position:fixed;width:min(340px,92vw);text-align:center}
+#leave-match::backdrop{background:#030609c9;backdrop-filter:blur(4px)}
+#leave-match p{margin:0 0 6px;color:#c4b8a9;line-height:1.45}
+#stay{background:#edc786;color:#211a12;font-weight:700}
 @media(prefers-reduced-motion:reduce){
  #demo.normal .battle-fx,#demo.normal .event-float{display:block}
  #demo.normal .event-float{animation-name:combat-float!important;animation-duration:.8s!important;animation-timing-function:ease-out!important;animation-fill-mode:both!important;animation-delay:calc(var(--event-delay,0ms) + var(--event-index,0) * 50ms)!important}
@@ -51,6 +56,12 @@
 <button type="submit">Начать партию</button>
 </form>
 <div id="arena"></div>
+<dialog id="leave-match" class="combat-dialog" aria-labelledby="leave-title" aria-describedby="leave-detail">
+<h2 id="leave-title">Покинуть бой?</h2>
+<p id="leave-detail">Текущая партия не сохранится.</p>
+<button id="stay" class="dialog-secondary" autofocus>Продолжить бой</button>
+<button id="leave" class="dialog-secondary">Выйти к выбору фракции</button>
+</dialog>
 </div>
 <script type="module">
 import {createApp,h,shallowRef} from 'vue'
@@ -108,6 +119,9 @@ let generation=0,timer
 function advance(state,command){
  const next=apply(state,command)
  current.value=next
+ scheduleBot(next)
+}
+function scheduleBot(next){
  if(!botTurn(next))return
  // Keep the reading pause even when visual effects are reduced.
  timer=setTimeout(()=>{
@@ -139,6 +153,28 @@ function reset(line,picking=false){
  current.value=line===undefined?state:run(state,positions[index].lines[line])
 }
 function showPicker(){reset(undefined,true)}
+const leaveDialog=document.querySelector('#leave-match')
+function requestLeave(){
+ if(!direct||current.value.winner!==null)return showPicker()
+ clearTimeout(timer)
+ timer=undefined
+ leaveDialog.showModal()
+}
+function resumeMatch(){
+ if(!leaveDialog.open)return
+ leaveDialog.close()
+ scheduleBot(current.value)
+}
+leaveDialog.oncancel=event=>{
+ event.preventDefault()
+ resumeMatch()
+}
+document.querySelector('#stay').onclick=resumeMatch
+document.querySelector('#leave').onclick=()=>{
+ leaveDialog.close()
+ showPicker()
+ picker.querySelector('input[name=faction]:checked').focus()
+}
 select.onchange=()=>select.value==='full'?showPicker():reset()
 choose.onclick=showPicker
 picker.onsubmit=event=>{
@@ -167,7 +203,7 @@ const app=createApp({render(){
  const {view,legal,original}=facing(state)
  return h(BattleArena,{key:generation+'-'+side,view,legal,catalog,art:cardArtUrl,
   playerName:names[side],enemyName:names[enemy],playerArt:art[side],enemyArt:art[enemy],
-  busy:botTurn(state),error:'',reducedMotion:reducedMotion.value,onLeave:isFull(state)?showPicker:()=>reset(),onRestart:()=>reset(),
+  busy:botTurn(state),error:'',reducedMotion:reducedMotion.value,onLeave:isFull(state)?requestLeave:()=>reset(),onRestart:()=>reset(),
   onCommand:a=>{
    if(isFull(state)&&(state!==current.value||botTurn(state)))return
    if(trace)window.arenaCommands.push(a)

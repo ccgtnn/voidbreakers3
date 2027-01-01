@@ -66,8 +66,19 @@ try{
   await checkMode()
   const first=await hand()
   assert.equal(first.length,4)
+  const exit='[aria-label="Покинуть бой"]'
+  await tap(exit)
+  assert.equal(await p.locator('#stay:focus').count(),1)
+  await p.keyboard.press('Escape')
+  await p.locator('#leave-match').waitFor({state:'hidden'})
+  assert.deepEqual(await hand(),first)
   await tap('.player-hud .end-turn')
   await p.locator('[data-revision="1"][aria-busy="true"]').waitFor()
+  await tap(exit)
+  await p.locator('#leave-match').waitFor()
+  await p.waitForTimeout(500) // Longer than the bot's 360 ms opening pause.
+  assert.equal(await p.locator('.combat-shell').getAttribute('data-revision'),'1')
+  await tap('#stay')
   await p.locator('[data-revision="2"] .battle-fx[data-running="'+reduced+'"]').waitFor({state:'attached'})
   await p.locator('.player-active:not([data-revision="1"]) .player-hud .end-turn:enabled').waitFor()
   for(const action of ['#repeat-deal','#new-deal']){
@@ -94,7 +105,12 @@ try{
    assert.equal((await hand()).length,4)
    console.log('Faction change after result OK')
   }
-  await tap('[aria-label="Покинуть бой"]')
+  await tap('.player-hud .end-turn')
+  await tap(exit)
+  await tap('#leave')
+  await p.locator('#factions button').waitFor()
+  await p.waitForTimeout(500)
+  assert.equal(await p.locator('.combat-shell').count(),0)
   assert.equal(await selection(),manual)
   assert.deepEqual(await p.evaluate(()=>window.loadFailures),[])
   console.log('OS reduced:',reduced,'manual:',manual,'OK')

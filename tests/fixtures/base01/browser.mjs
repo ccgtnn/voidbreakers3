@@ -470,6 +470,7 @@ async function directPvE(browser,base){
   }
   await press('.player-hud .end-turn')
   await press('[aria-label="Покинуть бой"]')
+  await press('#leave')
   await p.locator('#factions button').waitFor()
   await p.waitForTimeout(500)
   assert.equal(await shell.count(),0)
