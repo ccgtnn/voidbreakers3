@@ -2,16 +2,18 @@
 <html lang="ru">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>База 01 · Строй против стихий</title>
+<title>База 01 · Три фракции</title>
 <style>
 #demo nav:not([hidden]){display:flex;justify-content:center;align-items:center;gap:4px;height:44px;background:#171b25}
 #demo nav :is(button,select){height:36px;border-radius:6px;background:#262d3c;color:#ffe1a9;border:1px solid #806c48;padding:0 7px;font-size:13px}
 #demo:has(nav:not([hidden])) .battle-screen{min-height:calc(100dvh - 44px)}
 #demo:has(nav:not([hidden])) .combat-shell{height:calc(100dvh - 44px)}
 #demo .unit-portrait:not(:has(img))::before{content:attr(title);display:block;text-align:center;font-size:9px;line-height:1.05;overflow-wrap:anywhere;max-height:3.2em;overflow:hidden;margin:5px 1px 0}
-#factions{max-width:400px;margin:clamp(0px,calc(50dvh - 285px),120px) auto;padding:20px}
+#factions{max-width:400px;margin:clamp(0px,calc(50dvh - 340px),120px) auto;padding:20px}
 #factions h1{font:28px Georgia,serif;color:#ffe1a9;margin:0}
-#factions p{color:#bdc6d5;line-height:1.5}
+#opponent-row{display:flex;align-items:center;gap:12px;margin:12px 0}
+#opponent{flex:1;min-width:0;padding:8px;background:#202838;color:#ffe1a9;border:1px solid #8c7957;border-radius:8px;font:inherit}
+#factions #opponent-row label{background:none;border:none;padding:0;margin:0}
 #factions label{display:flex;align-items:center;gap:14px;padding:12px;border:1px solid #50596b;background:#1b2130;border-radius:12px;margin:12px 0;cursor:pointer}
 #factions label:has(:checked){border-color:#ecbd74;background:#32291f;color:#ffe1a9}
 #factions .faction-choice{display:grid;grid-template-columns:56px 1fr 18px;gap:12px}
@@ -19,7 +21,10 @@
 .faction-choice small{display:block;margin-top:4px;color:#cbd1dc;font-size:14px;line-height:1.35}
 #factions .faction-choice:has(:checked) small{color:#e5d8c2}
 @media(max-width:360px),(max-height:640px){
- #factions{padding:12px}
+ #factions{padding:8px 12px}
+ #factions h1{font-size:23px}
+ #factions .faction-choice small{font-size:12px;line-height:1.2}
+ #opponent-row{margin:8px 0}
  #factions .faction-choice{grid-template-columns:42px 1fr 18px;gap:8px;padding:9px;margin:9px 0}
  #factions .faction-choice img{width:42px;height:42px}
  #factions #effects{margin:12px 0}
@@ -70,8 +75,9 @@
 </nav>
 <form id="factions" hidden aria-labelledby="pick-title">
 <h1 id="pick-title">Выберите фракцию</h1>
-<p>Вы ходите первым. Второй фракцией управляет бот.</p>
+
 <button type="button" id="view-deck" aria-haspopup="dialog" aria-controls="deck-preview" hidden>Посмотреть колоду</button>
+<div id="opponent-row"><label for="opponent">Соперник · бот</label><select id="opponent"></select></div>
 <fieldset id="effects" hidden>
 <legend>Эффекты боя</legend>
 <div>
@@ -103,15 +109,25 @@ import {apply,botCommand,botTurn,isFull,catalog,facing,fullMatch,newSeed,positio
 const params=new URLSearchParams(location.search)
 const direct=params.get('pve')==='1'
 const select=document.querySelector('#position')
-const names=['Орден Солнца','Коллегия стихий']
+const names=['Орден Солнца','Коллегия стихий','Вольные легионы']
 const tactics=[
  'Призовите солдат, затем усильте их «Победным парадом».',
- 'Заморозьте вражеский ряд и бейте по герою заклинаниями.'
+ 'Заморозьте вражеский ряд и бейте по герою заклинаниями.',
+ 'Призывайте пиратов с натиском и копите броню.'
 ]
-const art=['vb2-069','vb2-068']
+const art=['vb2-069','vb2-068','vb2-004']
 const picker=document.querySelector('#factions')
 const choose=document.querySelector('#choose')
-let faction=0
+let faction=0,opponent=1
+const rival=document.querySelector('#opponent')
+function showOpponents(preferred){
+ const player=Number(picker.elements.faction.value)
+ rival.replaceChildren(...names.flatMap((name,i)=>i===player?[]:[new Option(name,String(i))]))
+ if(preferred!==player)rival.value=String(preferred)
+}
+picker.addEventListener('change',event=>{
+ if(event.target.name==='faction')showOpponents(Number(rival.value))
+})
 // The engine advances its own seed while shuffling. Keep the original for replay.
 let dealSeed
 const control=params.get('seed')==='15'
@@ -190,12 +206,13 @@ function reset(line,picking=false){
  generation++
  if(picking){
   picker.elements.faction.value=String(faction)
+  showOpponents(opponent)
   current.value=null
   return
  }
  if(full)line=undefined
  if(trace&&(full||current.value?.matchId==='base01-full'))window.arenaCommands=[]
- const state=full?fullMatch(faction,dealSeed):position(index)
+ const state=full?fullMatch(faction,dealSeed,opponent):position(index)
  // Only the Chromium test installs this observer. Never pass private decks to the arena.
  if(full&&!direct)window.__base01Deal?.(dealSeed,state.sides.map(({hand,deck})=>({hand,deck})))
  current.value=line===undefined?state:run(state,positions[index].lines[line])
@@ -247,6 +264,7 @@ picker.onsubmit=event=>{
   document.querySelector('#demo').classList.toggle('normal',reduceChoice===false)
  }
  faction=Number(picker.elements.faction.value)
+ opponent=Number(rival.value)
  dealSeed=control?15:newSeed(dealSeed)
  reset()
 }
@@ -263,7 +281,7 @@ if(direct){
 const app=createApp({render(){
  const state=current.value
  if(!state)return null
- const side=isFull(state)?faction:state.active,enemy=1-side
+ const [side,enemy]=isFull(state)?[faction,opponent]:[state.active,1-state.active]
  const {view,legal,original}=facing(state)
  return h(BattleArena,{key:generation+'-'+side,view,legal,catalog,art:cardArtUrl,
   playerName:names[side],enemyName:names[enemy],playerArt:art[side],enemyArt:art[enemy],

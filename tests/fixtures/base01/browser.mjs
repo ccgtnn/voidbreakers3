@@ -274,7 +274,7 @@ async function playFullMatch(browser,base){
  await p.selectOption('#position','full')
  const names=['Орден Солнца','Коллегия стихий']
  const portraits=await p.locator('#factions img').evaluateAll(images=>images.map(i=>i.src))
- assert.equal(new Set(portraits).size,2)
+ assert.equal(new Set(portraits).size,3)
  let faction=0
  const time=await p.evaluate(()=>Date.now())
  await p.clock.install({time:new Date(time)})
@@ -309,7 +309,7 @@ async function playFullMatch(browser,base){
   const deal=await observe(()=>click('#factions button[type=submit]'))
   const initial=fullMatch(faction,15)
   const reference=startBattle(catalog,{matchId:'reference',catalogVersion:'base01-test',
-   decks:faction?[data.decks[1],data.decks[0]]:data.decks,seed:15,shuffle:true})
+   decks:[data.decks[faction],data.decks[1-faction]],seed:15,shuffle:true})
   assert.deepEqual(deal,{seed:15,sides:reference.sides.map(({hand,deck})=>({hand,deck}))})
   assert.equal(initial.turn,1)
   assert.equal(initial.active,0)

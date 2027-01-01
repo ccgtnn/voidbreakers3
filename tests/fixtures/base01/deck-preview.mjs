@@ -40,7 +40,7 @@ export function setupDeckPreview(picker,names){
   const entries=composition(deck)
   const units=entries.reduce((sum,{card,count})=>sum+(card.kind==='unit'?count:0),0)
   dialog.querySelector('h2').textContent=names[side]
-  dialog.querySelector('header p').textContent='Карт '+deck.length+' · Существ '+units+' · Заклинаний '+(deck.length-units)
+  dialog.querySelector('header p').textContent=(side===2?'«Абордаж под бронёй» · ':'')+'Карт '+deck.length+' · Существ '+units+' · Заклинаний '+(deck.length-units)
   list.replaceChildren(...entries.map(row))
   dialog.showModal()
   list.scrollTop=0

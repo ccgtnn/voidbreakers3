@@ -1,42 +1,47 @@
 import assert from 'node:assert/strict'
 import {pathToFileURL} from 'node:url'
 import {chromium} from 'playwright-core'
+import {catalog} from './scene.mjs'
 import data from './data.json' with {type:'json'}
 
-const url=pathToFileURL('preview/VB3-Base01-PvE.html').href+'?seed=15'
+const url=pathToFileURL('preview/VB3-Base01-3F-PvE.html').href+'?seed=15'
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium'})
 try{
- const p=await browser.newPage({offline:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true})
  const errors=[],external=[]
- p.setDefaultTimeout(8000)
- p.on('pageerror',e=>errors.push(e.message))
- p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
- p.on('requestfailed',r=>errors.push(r.url().slice(0,120)))
- p.on('request',r=>{
-  if(r.url()!==url&&!r.url().startsWith('data:'))external.push(r.url().slice(0,120))
- })
- await p.addInitScript(()=>{
-  Object.defineProperty(window,'matchMedia',{
-   value:window.matchMedia,writable:false,configurable:false
+ let p
+ async function openPage(width,height){
+  p=await browser.newPage({offline:true,viewport:{width,height},isMobile:width<500,hasTouch:width<500})
+  p.setDefaultTimeout(8000)
+  p.on('pageerror',e=>errors.push(e.message))
+  p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+  p.on('requestfailed',r=>errors.push(r.url().slice(0,120)))
+  p.on('request',r=>{
+   if(r.url()!==url&&!r.url().startsWith('data:'))external.push(r.url().slice(0,120))
   })
-  window.loadFailures=[]
-  window.addEventListener('error',e=>{
-   if(e.target!==window)window.loadFailures.push(e.target.tagName)
-  },true)
- })
- const tap=s=>p.locator(s).tap()
+  await p.addInitScript(()=>{
+   Object.defineProperty(window,'matchMedia',{
+    value:window.matchMedia,writable:false,configurable:false
+   })
+   window.loadFailures=[]
+   window.addEventListener('error',e=>{
+    if(e.target!==window)window.loadFailures.push(e.target.tagName)
+   },true)
+  })
+ }
+ const tap=s=>p.viewportSize().width<500?p.locator(s).tap():p.locator(s).click()
+ const start='#factions button[type=submit]'
  const hand=()=>p.locator('.hand-card').evaluateAll(cards=>cards.map(c=>c.dataset.cardId))
  async function checkDeck(side){
   const mode=await p.locator('#effects input:checked').inputValue()
   await tap('#view-deck')
   const dialog=p.locator('#deck-preview[open]')
-  assert.equal(await dialog.locator('h2').textContent(),['Орден Солнца','Коллегия стихий'][side])
+  assert.equal(await dialog.locator('h2').textContent(),['Орден Солнца','Коллегия стихий','Вольные легионы'][side])
   const rows=await dialog.locator('li').evaluateAll(items=>items.map(item=>({
    cost:Number(item.querySelector('.deck-cost').textContent),
    name:item.querySelector('strong').textContent,
    count:Number(item.querySelector('b').textContent.slice(1))
   })))
-  const cards=data.decks[side].map(id=>data.cards.find(c=>c.id===id))
+  const cards=data.decks[side].map(id=>catalog[id])
   assert.deepEqual(rows.map(r=>r.cost),rows.map(r=>r.cost).sort((a,b)=>a-b))
   assert.equal(rows.length,new Set(cards.map(c=>c.id)).size)
   assert.deepEqual(rows.flatMap(r=>Array(r.count).fill(r.name)).sort(),cards.map(c=>c.name).sort())
@@ -48,6 +53,51 @@ try{
   assert.equal(await p.locator('.combat-shell').count(),0)
   assert.equal(await p.locator('#effects input:checked').inputValue(),mode)
   assert.equal(await p.locator('input[name=faction]:checked').inputValue(),String(side))
+ }
+ for(const [width,height] of [[320,590],[1280,800],[390,844]]){
+  await openPage(width,height)
+  await p.goto(url)
+  await p.locator(start).waitFor()
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  const box=await p.locator(start).boundingBox()
+  assert.ok(box.y>=0&&box.y+box.height<=height)
+  if(width===320){await p.close();continue}
+  const names=['Орден Солнца','Коллегия стихий','Вольные легионы']
+  const rival=p.locator('#opponent')
+  assert.equal(await rival.inputValue(),'1')
+  for(const [player,enemy] of [[2,1],[1,2]]){
+   await tap('input[name=faction][value="'+player+'"]')
+   assert.equal(await rival.inputValue(),player===2?'1':'0')
+   assert.deepEqual(await rival.locator('option').allTextContents(),names.filter((_,i)=>i!==player))
+   await rival.selectOption(String(enemy))
+   if(player===2)await checkDeck(2)
+   await tap(start)
+   const fighters=()=>p.locator('.fighter-info strong').allTextContents()
+   await p.locator('[data-revision="0"]').waitFor()
+   const first=await hand()
+   assert.deepEqual(await fighters(),[names[enemy],names[player]])
+   await tap('.player-hud .end-turn')
+   await p.locator('.player-active:not([data-revision="0"]) .player-hud .end-turn:enabled').waitFor()
+   await tap('[aria-label="Журнал боя"]')
+   await tap('button:text-is("Сдаться")')
+   await tap('button:text-is("Подтвердить сдачу")')
+   assert.equal(await p.locator('#winner').textContent(),'Победитель — '+names[enemy])
+   await tap('#repeat-deal')
+   await p.locator('[data-revision="0"]').waitFor()
+   assert.deepEqual(await hand(),first)
+   assert.deepEqual(await fighters(),[names[enemy],names[player]])
+   await tap('.player-hud .end-turn')
+   await tap('[aria-label="Покинуть бой"]')
+   await tap('#confirm-action')
+   await tap(start)
+   await p.waitForTimeout(550)
+   assert.equal(await p.locator('.combat-shell').getAttribute('data-revision'),'0')
+   await tap('[aria-label="Покинуть бой"]')
+   await tap('#confirm-action')
+  }
+  assert.deepEqual(await p.evaluate(()=>window.loadFailures),[])
+  console.log('Legions on both sides OK',width,height)
+  if(width>500)await p.close()
  }
  // Seed 15 makes the bot play a unit on its first turn.
  // Follow the OS in either direction without restarting the current match.

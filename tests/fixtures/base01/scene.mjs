@@ -2,9 +2,12 @@
 import {startBattle,dispatch,getLegalActions,project} from '../../../src/modules/battle/index.ts'
 import {chooseOpponent} from '../../../src/app/battle/opponent.ts'
 import {createCatalog} from '../../../src/shared/contracts/catalog.ts'
+import {starterCatalog} from '../../../src/modules/cards/index.ts'
 import data from './data.json' with {type:'json'}
 
-export const catalog=createCatalog(data.cards)
+const required=new Set([...data.decks.flat(),'VB2-TOKEN-HOUND-PIRATE'])
+const shared=Array.from(required,id=>starterCatalog[id]).filter(Boolean)
+export const catalog=createCatalog([...data.cards,...shared])
 export const positions=data.positions
 const cardId=n=>'VB2-'+String(n).padStart(3,'0')
 export const legal=s=>getLegalActions(catalog,s,s.active)
@@ -41,14 +44,15 @@ export function newSeed(previous){
  return value===previous?(value+1)>>>0:value
 }
 
-export function fullMatch(faction=0,seed=newSeed()){
+export function fullMatch(faction=0,seed=newSeed(),opponent=faction===0?1:0){
+ if(faction===opponent||!data.decks[faction]||!data.decks[opponent])throw Error('Invalid faction pair')
  return startBattle(catalog,{matchId:'base01-full',catalogVersion:'base01-test',
-  decks:[data.decks[faction],data.decks[1-faction]],seed,shuffle:true})
+  decks:[data.decks[faction],data.decks[opponent]],seed,shuffle:true})
 }
 
 export function position(index){
  const {top,prefix}=positions[index]
- const decks=data.decks.map((list,i)=>{
+ const decks=[data.decks[0],data.decks[1]].map((list,i)=>{
   const tail=list.slice(),head=top[i].map(cardId)
   for(const id of head){
    const at=tail.indexOf(id)
