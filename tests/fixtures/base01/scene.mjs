@@ -36,9 +36,14 @@ export function run(state,line){
  }
  return state
 }
-export function fullMatch(faction=0){
+export function newSeed(previous){
+ const value=crypto.getRandomValues(new Uint32Array(1))[0]
+ return value===previous?(value+1)>>>0:value
+}
+
+export function fullMatch(faction=0,seed=newSeed()){
  return startBattle(catalog,{matchId:'base01-full',catalogVersion:'base01-test',
-  decks:[data.decks[faction],data.decks[1-faction]],seed:15,shuffle:true})
+  decks:[data.decks[faction],data.decks[1-faction]],seed,shuffle:true})
 }
 
 export function position(index){

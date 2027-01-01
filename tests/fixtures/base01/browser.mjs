@@ -267,7 +267,9 @@ async function playFullMatch(browser,base){
  const errors=[]
  p.on('pageerror',err=>errors.push(err.message))
  p.setDefaultTimeout(4000)
- await p.goto(base+'tests/fixtures/base01/')
+ let deal
+ await p.exposeFunction('__base01Deal',(seed,sides)=>{deal={seed,sides}})
+ await p.goto(base+'tests/fixtures/base01/?seed=15')
  await p.locator('[data-revision="11"]').waitFor()
  await p.selectOption('#position','full')
  const names=['Орден Солнца','Коллегия стихий']
@@ -305,9 +307,10 @@ async function playFullMatch(browser,base){
   assert.equal(await p.locator('.combat-shell').count(),0)
   assert.equal(await p.locator('#factions input:checked').inputValue(),String(faction))
   await click('#factions button')
-  const initial=fullMatch(faction)
+  const initial=fullMatch(faction,15)
   const reference=startBattle(catalog,{matchId:'reference',catalogVersion:'base01-test',
    decks:faction?[data.decks[1],data.decks[0]]:data.decks,seed:15,shuffle:true})
+  assert.deepEqual(deal,{seed:15,sides:reference.sides.map(({hand,deck})=>({hand,deck}))})
   assert.equal(initial.turn,1)
   assert.equal(initial.active,0)
   assert.equal(initial.revision,0)
@@ -331,6 +334,7 @@ async function playFullMatch(browser,base){
  faction=1
  await click('#factions input[value="1"]')
  const initial=await start()
+ const control=deal
  await p.clock.runFor(2000)
  await check(initial)
  await click('.player-hud .end-turn')
@@ -376,17 +380,34 @@ async function playFullMatch(browser,base){
  await check(state)
  assert.notEqual(state.winner,'draw')
  assert.equal(await p.locator('#winner').textContent(),'Победитель — '+names[state.winner===0?faction:1-faction])
- await click('.result-overlay .end-turn')
+ await click('#repeat-deal')
  await check(initial)
+ assert.deepEqual(deal,control)
  await p.clock.runFor(2000)
  await check(initial)
  assert.equal(await p.locator('.result-overlay').count(),0)
+
+ // Finish the replay quickly and exercise the other result action.
+ await click('[aria-label="Журнал боя"]')
+ await click('button:text-is("Сдаться")')
+ await click('#new-deal')
+ const fresh=deal
+ assert.notEqual(fresh.seed,control.seed)
+ const next=fullMatch(faction,fresh.seed)
+ await check(next)
+ assert.deepEqual(fresh.sides,next.sides.map(({hand,deck})=>({hand,deck})))
+ await click('.player-hud .end-turn')
+ await check(apply(next,match(next,'end')))
+ await click('#reset')
+ await p.clock.runFor(2000)
+ await check(next)
+ assert.deepEqual(deal,fresh)
  for(const [index,revision] of [11,24,15].entries()){
   await p.selectOption('#position',{index})
   await p.locator('[data-revision="'+revision+'"]').waitFor()
   assert.equal(await p.locator('#a:visible,#b:visible').count(),2)
  }
  assert.deepEqual(errors,[])
- console.log('B01-10 OK',names[state.winner===0?faction:1-faction],state.turn,'turns',state.revision,'commands',{botSteps,returns})
+ console.log('B01-11 OK',control.seed,fresh.seed,names[state.winner===0?faction:1-faction],state.turn,'turns',state.revision,'commands',{botSteps,returns})
  await p.close()
 }

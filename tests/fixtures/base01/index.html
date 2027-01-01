@@ -39,13 +39,20 @@ import {createApp,h,shallowRef} from 'vue'
 import '../../../src/style.css'
 import {BattleArena,opponentDelay} from '../../../src/modules/battle-view/index.ts'
 import {cardArtUrl} from '../../../src/modules/cards/index.ts'
-import {apply,botCommand,botTurn,isFull,catalog,facing,fullMatch,position,positions,run} from './scene.mjs'
+import {apply,botCommand,botTurn,isFull,catalog,facing,fullMatch,newSeed,position,positions,run} from './scene.mjs'
 const select=document.querySelector('#position')
 const names=['Орден Солнца','Коллегия стихий']
 const art=['vb2-069','vb2-068']
 const picker=document.querySelector('#factions')
 const choose=document.querySelector('#choose')
 let faction=0
+// The engine advances its own seed while shuffling. Keep the original for replay.
+let dealSeed
+const control=new URLSearchParams(location.search).get('seed')==='15'
+function newDeal(){
+ dealSeed=newSeed(dealSeed)
+ reset()
+}
 names.forEach((name,i)=>{
  const label=document.createElement('label')
  const portrait=new Image()
@@ -89,7 +96,9 @@ function reset(line,picking=false){
  }
  if(full)line=undefined
  if(motion&&(full||current.value?.matchId==='base01-full'))window.arenaCommands=[]
- const state=full?fullMatch(faction):position(index)
+ const state=full?fullMatch(faction,dealSeed):position(index)
+ // Only the Chromium test installs this observer. Never pass private decks to the arena.
+ if(full)window.__base01Deal?.(dealSeed,state.sides.map(({hand,deck})=>({hand,deck})))
  current.value=line===undefined?state:run(state,positions[index].lines[line])
 }
 function showPicker(){reset(undefined,true)}
@@ -98,6 +107,7 @@ choose.onclick=showPicker
 picker.onsubmit=event=>{
  event.preventDefault()
  faction=Number(picker.elements.faction.value)
+ dealSeed=control?15:newSeed(dealSeed)
  reset()
 }
 document.querySelector('#reset').onclick=()=>reset()
@@ -120,7 +130,8 @@ createApp({render(){
   }},select.value==='full'?{
    resultActions:()=>[
     h('strong',{id:'winner'},state.winner==='draw'?'Ничья':'Победитель — '+names[state.winner===0?side:enemy]),
-    h('button',{class:'end-turn',onClick:()=>reset()},'Сыграть снова')
+    h('button',{class:'end-turn',id:'new-deal',onClick:newDeal},'Новая раздача'),
+    h('button',{class:'dialog-secondary',id:'repeat-deal',onClick:()=>reset()},'Повторить раздачу')
    ]
   }:undefined)
 }}).mount('#arena')
