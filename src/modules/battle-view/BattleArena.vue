@@ -5,6 +5,8 @@ import type { BattleView, Command, Side, Slot, Target, UnitTarget, CharacterTarg
 import type { ArtId, Catalog } from '../../shared/contracts/cards.ts'
 import CardFace from './CardFace.vue'
 import UnitToken from './UnitToken.vue'
+import { describeAction, turnSummary } from './opponentTurn'
+import type { BattleEvent } from '../../shared/contracts/battle.ts'
 import { eventFeedback } from './eventFeedback'
 import FxLayer from './fx/FxLayer.vue'
 import { planFeedback } from './fx/plan'
@@ -68,7 +70,7 @@ const hasAction=(uid:number)=>props.legal.some(a=>a.kind==='play'&&a.handUid===u
 const hint=computed(()=>{
  if(props.error)return props.error
  if(props.view.winner!==null)return 'Бой завершён'
- if(!active.value)return 'Противник делает ход…'
+ if(!active.value)return action.value?.play?'Противник разыгрывает карту':action.value?'Атака противника':'Противник делает ход…'
  if(attacker.value)return 'Выбери цель атаки'
  if(selected.value){
    if(!plays.value.length)return 'Недостаточно маны или нет допустимой цели'
@@ -103,7 +105,17 @@ function down(e:PointerEvent,kind:'card'|'unit',value:number){
  if(kind==='card'?!hasAction(value):handUid.value!==undefined||!ready(value as Slot))return
  beginDrag(e,kind,value)
 }
-watch(()=>props.view.revision,()=>{
+const action=ref<ReturnType<typeof describeAction>>()
+const summary=ref({cards:'',changes:''})
+let turnEvents:BattleEvent[]=[]
+function focus(key:string){
+ return {'move-source':action.value?.source===key,'move-target':action.value?.target===key}
+}
+watch(()=>props.view,(view,before)=>{
+ action.value=describeAction(view,before,props.catalog)
+ if(view.active===1 && before?.active===1)turnEvents.push(...view.events)
+ else if(view.active===1 || before?.active!==1)turnEvents=[]
+ summary.value=turnSummary(turnEvents,props.catalog)
  clear();cancel()
  if(props.view.winner!==null)historyOpen.value=false
  history.value=[...history.value,...feedback.value.log].slice(-60)
@@ -121,7 +133,7 @@ function concede(){send(props.legal.find(a=>a.kind==='concede'))}
    </header>
    <div class="fighter-hud foe-hud" :style="{'--fighter-art':'url('+art(enemyArt)+')'}">
     <div class="fighter-info"><strong>{{enemyName}}</strong><span>Рука {{enemy.handCount}} · Колода {{enemy.deckCount}}</span></div>
-    <button class="hero-portrait" :class="{targetable:targetable({kind:'hero',side:1})}" data-hero="1" aria-label="Герой противника" @click="chooseTarget({kind:'hero',side:1})">
+    <button class="hero-portrait" :class="{...focus('hero:1'),targetable:targetable({kind:'hero',side:1})}" data-hero="1" aria-label="Герой противника" @click="chooseTarget({kind:'hero',side:1})">
      <img :src="art(enemyArt)" alt="" draggable="false"><b class="hero-health">{{Math.max(0,enemy.health)}}</b><b v-if="enemy.armor" class="hero-armor">{{enemy.armor}}</b>
      <span v-for="(mark,i) in marks(1)" :key="mark.id" class="event-float" :class="mark.kind" :style="markStyle(mark.id,i)">{{mark.label}}</span>
     </button>
@@ -129,8 +141,8 @@ function concede(){send(props.legal.find(a=>a.kind==='concede'))}
    </div>
    <div class="combat-board" data-field :style="{backgroundImage:'url('+forge+')'}">
     <template v-for="side in ([1,0] as const)" :key="side">
-     <div v-for="(row,r) in ROWS" :key="side+':'+r" class="board-row" :data-row="side+':row:'+r" :class="side===1?'foe-row':'own-row'">
-      <button v-for="slot in row" :key="slot" class="board-slot" :class="{occupied:!!view.fighters[side].board[slot],attacking:attacking(side,slot),ready:side===0&&ready(slot),placeable:side===0&&placeable(slot),targetable:targetable(unitTarget(side,slot)),chosen:side===0&&(attacker?.slot===slot||placement===slot)}" :data-slot="side+':'+slot" :data-unit-uid="view.fighters[side].board[slot]?.uid" :aria-label="(side===0?'Ваш':'Вражеский')+' слот '+(slot+1)+(view.fighters[side].board[slot]?' · '+catalog[view.fighters[side].board[slot]!.cardId]?.name:'')" @pointerdown="side===0&&down($event,'unit',slot)" @click="chooseSlot(side,slot)">
+     <div v-for="(row,r) in ROWS" :key="side+':'+r" class="board-row" :data-row="side+':row:'+r" :class="[focus(side+':row:'+r),side===1?'foe-row':'own-row']">
+      <button v-for="slot in row" :key="slot" class="board-slot" :class="{...focus(side+':'+slot),occupied:!!view.fighters[side].board[slot],attacking:attacking(side,slot),ready:side===0&&ready(slot),placeable:side===0&&placeable(slot),targetable:targetable(unitTarget(side,slot)),chosen:side===0&&(attacker?.slot===slot||placement===slot)}" :data-slot="side+':'+slot" :data-unit-uid="view.fighters[side].board[slot]?.uid" :aria-label="(side===0?'Ваш':'Вражеский')+' слот '+(slot+1)+(view.fighters[side].board[slot]?' · '+catalog[view.fighters[side].board[slot]!.cardId]?.name:'')" @pointerdown="side===0&&down($event,'unit',slot)" @click="chooseSlot(side,slot)">
        <UnitToken v-if="view.fighters[side].board[slot]" :key="view.fighters[side].board[slot]!.uid" :unit="view.fighters[side].board[slot]!" :card="catalog[view.fighters[side].board[slot]!.cardId]!" :url="art(catalog[view.fighters[side].board[slot]!.cardId]!.artId)"/>
        <span v-else class="empty-slot"></span>
        <span v-for="(mark,i) in marks(side,slot)" :key="mark.id" class="event-float" :class="mark.kind" :style="markStyle(mark.id,i)">{{mark.label}}</span>
@@ -141,7 +153,7 @@ function concede(){send(props.legal.find(a=>a.kind==='concede'))}
    </div>
    <div class="fighter-hud player-hud" :style="{'--fighter-art':'url('+art(playerArt)+')'}">
     <div class="fighter-info"><strong>{{playerName}}</strong><div class="player-mana"><b>{{player.mana}}/{{player.maxMana}}</b> <span>маны · колода {{player.deckCount}}</span></div></div>
-    <button class="hero-portrait" :class="{targetable:targetable({kind:'hero',side:0})}" data-hero="0" aria-label="Ваш герой" @click="chooseTarget({kind:'hero',side:0})">
+    <button class="hero-portrait" :class="{...focus('hero:0'),targetable:targetable({kind:'hero',side:0})}" data-hero="0" aria-label="Ваш герой" @click="chooseTarget({kind:'hero',side:0})">
      <img :src="art(playerArt)" alt="" draggable="false"><b class="hero-health">{{Math.max(0,player.health)}}</b><b v-if="player.armor" class="hero-armor">{{player.armor}}</b>
      <span v-for="(mark,i) in marks(0)" :key="mark.id" class="event-float" :class="mark.kind" :style="markStyle(mark.id,i)">{{mark.label}}</span>
     </button>
@@ -149,6 +161,10 @@ function concede(){send(props.legal.find(a=>a.kind==='concede'))}
    </div>
    <div class="card-detail" aria-live="polite">
     <template v-if="card"><div><strong>{{card.name}} <small>· {{card.cost}} маны<template v-if="card.kind==='unit'"> · {{card.attack}}/{{card.health}}</template></small></strong><span>{{card.text}}</span></div><button v-if="cast" class="cast-button" @click="send(cast)">Разыграть</button><button class="dismiss-button" aria-label="Отменить выбор" @click="clear">×</button></template>
+    <div v-else-if="action || summary.cards || summary.changes" class="turn-report">
+     <strong>{{action?.line || ('Ваш ход · ' + (summary.cards || 'Итог атаки'))}}</strong>
+     <span>{{summary.changes || (active ? 'Карты противника за ход' : 'Ход противника')}}</span>
+    </div>
     <div v-else><strong>{{active?'Ваш ход':'Ход противника'}} · {{Math.ceil(view.turn/2)}}</strong><span>Нажми карту или перетащи её на поле.</span></div>
    </div>
    <div class="combat-hand" :class="{'crowded':view.hand.length>5}" aria-label="Ваша рука">

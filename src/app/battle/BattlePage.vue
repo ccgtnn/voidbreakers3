@@ -3,7 +3,7 @@ import { computed, onUnmounted, ref, shallowRef } from 'vue'
 import { startBattle, dispatch, project, getLegalActions } from '../../modules/battle'
 import type { BattleState } from '../../modules/battle'
 import { CARD_CATALOG_VERSION, cardArtUrl, starterCatalog, starterDecks } from '../../modules/cards'
-import { BattleArena } from '../../modules/battle-view'
+import { BattleArena, opponentDelay } from '../../modules/battle-view'
 import type { BattleView, Command } from '../../shared/contracts/battle'
 import { chooseOpponent } from './opponent'
 import type { CampaignFight } from './campaignFlow'
@@ -47,7 +47,7 @@ function scheduleBot(){
   if(next&&deliver(next)){scheduleBot();return}
   const fallback=legal.find(x=>x.kind==='end');if(fallback)deliver(fallback)
   busy.value=false
- },props.reducedMotion?35:360)
+ },opponentDelay(view.value!.events,props.reducedMotion))
 }
 function command(cmd:Command){
  if(!state.value||cmd.side!==0||busy.value)return

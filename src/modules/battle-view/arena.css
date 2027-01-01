@@ -129,3 +129,8 @@
 .battle-screen:has(.combat-shell:not(.reduced-fx)) .result-overlay{animation:result-arrival .32s .23s ease-out both}
 @keyframes result-arrival{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.battle-screen:has(.combat-shell:not(.reduced-fx)) .result-overlay{animation:none}}
+.combat-shell .move-source,.combat-shell .move-target{outline:2px solid #ffce70;outline-offset:-2px;border-radius:14px;box-shadow:inset 0 0 14px #ffc35475}
+.combat-shell .move-target{outline-color:#ff7967;box-shadow:inset 0 0 16px #ff563d85}
+.combat-shell .hero-portrait:is(.move-source,.move-target){border-radius:50%}
+.turn-report strong,.turn-report span{overflow-wrap:anywhere}
+.turn-report span{font-variant-numeric:tabular-nums}
