@@ -66,7 +66,27 @@ try{
   await checkMode()
   const first=await hand()
   assert.equal(first.length,4)
+  const askSurrender=async()=>{
+   await tap('[aria-label="Журнал боя"]')
+   await tap('button:text-is("Сдаться")')
+   await p.locator('#leave-match[open]').waitFor()
+   assert.equal(await p.locator('#stay:focus').count(),1)
+   assert.equal(await p.locator('#winner').count(),0)
+  }
+  const surrender=async()=>{
+   await askSurrender()
+   await tap('button:text-is("Подтвердить сдачу")')
+  }
   const exit='[aria-label="Покинуть бой"]'
+  await tap('.hand-card:first-child')
+  await askSurrender()
+  if(reduced)await p.keyboard.press('Escape')
+  else await tap('#stay')
+  await p.locator('#leave-match').waitFor({state:'hidden'})
+  assert.equal(await p.locator('.combat-shell').getAttribute('data-revision'),'0')
+  assert.deepEqual(await hand(),first)
+  assert.equal(await p.locator('.hand-card:first-child').getAttribute('aria-pressed'),'true')
+  await tap('[aria-label="Отменить выбор"]')
   await tap(exit)
   assert.equal(await p.locator('#stay:focus').count(),1)
   await p.keyboard.press('Escape')
@@ -82,8 +102,7 @@ try{
   await p.locator('[data-revision="2"] .battle-fx[data-running="'+reduced+'"]').waitFor({state:'attached'})
   await p.locator('.player-active:not([data-revision="1"]) .player-hud .end-turn:enabled').waitFor()
   for(const action of ['#repeat-deal','#new-deal']){
-   await tap('[aria-label="Журнал боя"]')
-   await tap('button:text-is("Сдаться")')
+   await surrender()
    assert.equal(await p.locator('#winner').textContent(),'Победитель — Коллегия стихий')
    await tap(action)
    await checkMode()
@@ -91,8 +110,7 @@ try{
    if(action==='#repeat-deal')assert.deepEqual(await hand(),first)
   }
   if(reduced){
-   await tap('[aria-label="Журнал боя"]')
-   await tap('button:text-is("Сдаться")')
+   await surrender()
    await tap('#change-faction')
    assert.equal(await selection(),manual)
    assert.equal(await p.locator('.combat-shell').count(),0)
@@ -107,7 +125,7 @@ try{
   }
   await tap('.player-hud .end-turn')
   await tap(exit)
-  await tap('#leave')
+  await tap('button:text-is("Выйти к выбору фракции")')
   await p.locator('#factions button').waitFor()
   await p.waitForTimeout(500)
   assert.equal(await p.locator('.combat-shell').count(),0)

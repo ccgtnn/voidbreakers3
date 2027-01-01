@@ -15,7 +15,7 @@ import { planFeedback } from './fx/plan'
 import { useBattleGesture } from './useBattleGesture'
 import './arena.css'
 import './hand.css'
-const props=defineProps<{view:BattleView;legal:readonly Command[];catalog:Catalog;art:(id:ArtId)=>string|undefined;playerName:string;enemyName:string;playerArt:ArtId;enemyArt:ArtId;busy:boolean;error:string;reducedMotion:boolean}>()
+const props=defineProps<{view:BattleView;legal:readonly Command[];catalog:Catalog;art:(id:ArtId)=>string|undefined;playerName:string;enemyName:string;playerArt:ArtId;enemyArt:ArtId;busy:boolean;error:string;reducedMotion:boolean;confirmConcede?:(accept:()=>void)=>void}>()
 const emit=defineEmits<{command:[Command];restart:[];leave:[]}>()
 const forge=new URL('./art/forge.webp',import.meta.url).href
 type Play=Extract<Command,{kind:'play'}>
@@ -206,7 +206,13 @@ watch(()=>props.view,(view,before,onCleanup)=>{
  history.value=[...history.value,...feedback.value.log].slice(-60)
 },{immediate:true})
 function end(){send(props.legal.find(a=>a.kind==='end'))}
-function concede(){send(props.legal.find(a=>a.kind==='concede'))}
+function concede(){
+ const command=props.legal.find(a=>a.kind==='concede')
+ if(!command||!active.value||queued.value)return
+ // Ask before send() clears the selected card or queues the command.
+ if(props.confirmConcede)props.confirmConcede(()=>send(command))
+ else send(command)
+}
 </script>
 <template>
  <main class="battle-screen" :style="{'--arena-art':'url('+forge+')'}" @pointerdown.capture="resetClick" @click.capture="captureClick" @pointermove="move" @pointerup="up" @pointercancel="cancel" @lostpointercapture="cancel" @touchend="finishTouch">

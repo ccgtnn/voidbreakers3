@@ -464,13 +464,14 @@ async function directPvE(browser,base){
    for(const action of ['#repeat-deal','#new-deal']){
     await press('[aria-label="Журнал боя"]')
     await press('button:text-is("Сдаться")')
+    await press('button:text-is("Подтвердить сдачу")')
     await press(action)
     await p.locator('[data-revision="0"]').waitFor()
    }
   }
   await press('.player-hud .end-turn')
   await press('[aria-label="Покинуть бой"]')
-  await press('#leave')
+  await press('button:text-is("Выйти к выбору фракции")')
   await p.locator('#factions button').waitFor()
   await p.waitForTimeout(500)
   assert.equal(await shell.count(),0)

@@ -60,7 +60,7 @@
 <h2 id="leave-title">Покинуть бой?</h2>
 <p id="leave-detail">Текущая партия не сохранится.</p>
 <button id="stay" class="dialog-secondary" autofocus>Продолжить бой</button>
-<button id="leave" class="dialog-secondary">Выйти к выбору фракции</button>
+<button id="confirm-action" class="dialog-secondary">Выйти к выбору фракции</button>
 </dialog>
 </div>
 <script type="module">
@@ -154,14 +154,35 @@ function reset(line,picking=false){
 }
 function showPicker(){reset(undefined,true)}
 const leaveDialog=document.querySelector('#leave-match')
-function requestLeave(){
- if(!direct||current.value.winner!==null)return showPicker()
+const confirmAction=document.querySelector('#confirm-action')
+function askToEnd(title,detail,label,accept){
+ if(leaveDialog.open)return
+ const state=current.value
+ document.querySelector('#leave-title').textContent=title
+ document.querySelector('#leave-detail').textContent=detail
+ confirmAction.textContent=label
+ confirmAction.onclick=()=>{
+  confirmAction.onclick=null
+  leaveDialog.close()
+  if(current.value===state)accept()
+ }
  clearTimeout(timer)
  timer=undefined
  leaveDialog.showModal()
 }
+function requestLeave(){
+ if(!direct||current.value.winner!==null)return showPicker()
+ askToEnd('Покинуть бой?','Текущая партия не сохранится.','Выйти к выбору фракции',()=>{
+  showPicker()
+  picker.querySelector('input[name=faction]:checked').focus()
+ })
+}
+function confirmConcede(accept){
+ askToEnd('Сдаться?','Бой завершится поражением.','Подтвердить сдачу',accept)
+}
 function resumeMatch(){
  if(!leaveDialog.open)return
+ confirmAction.onclick=null
  leaveDialog.close()
  scheduleBot(current.value)
 }
@@ -170,11 +191,6 @@ leaveDialog.oncancel=event=>{
  resumeMatch()
 }
 document.querySelector('#stay').onclick=resumeMatch
-document.querySelector('#leave').onclick=()=>{
- leaveDialog.close()
- showPicker()
- picker.querySelector('input[name=faction]:checked').focus()
-}
 select.onchange=()=>select.value==='full'?showPicker():reset()
 choose.onclick=showPicker
 picker.onsubmit=event=>{
@@ -204,6 +220,7 @@ const app=createApp({render(){
  return h(BattleArena,{key:generation+'-'+side,view,legal,catalog,art:cardArtUrl,
   playerName:names[side],enemyName:names[enemy],playerArt:art[side],enemyArt:art[enemy],
   busy:botTurn(state),error:'',reducedMotion:reducedMotion.value,onLeave:isFull(state)?requestLeave:()=>reset(),onRestart:()=>reset(),
+  confirmConcede:direct?confirmConcede:undefined,
   onCommand:a=>{
    if(isFull(state)&&(state!==current.value||botTurn(state)))return
    if(trace)window.arenaCommands.push(a)
