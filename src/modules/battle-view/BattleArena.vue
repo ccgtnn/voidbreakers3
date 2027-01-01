@@ -21,7 +21,7 @@ const forge=new URL('./art/forge.webp',import.meta.url).href
 type Play=Extract<Command,{kind:'play'}>
 type Attack=Extract<Command,{kind:'attack'}>
 const hand=ref<HTMLElement>()
-const handUid=ref<number>(),placement=ref<Slot>(),attacker=ref<UnitTarget>(),inspected=ref<string>()
+const handUid=ref<number>(),placement=ref<Slot>(),attacker=ref<UnitTarget>(),inspected=ref<string>(),inspectedTarget=ref<UnitTarget>()
 const historyOpen=ref(false)
 const history=ref<string[]>([])
 const frame=shallowRef<Display>({fighters:props.view.fighters,pending:false,landed:true})
@@ -31,6 +31,10 @@ const queued=shallowRef<Command>()
 const active=computed(()=>props.view.active===0&&!props.busy&&props.view.winner===null)
 const selected=computed(()=>props.view.hand.find(h=>h.uid===handUid.value))
 const card=computed(()=>props.catalog[selected.value?.cardId??inspected.value??''])
+const inspectedMarked=computed(()=>{
+ const t=inspectedTarget.value,u=t&&props.view.fighters[t.side].board[t.slot]
+ return !selected.value&&u&&u.uid===t?.uid&&u.marked
+})
 const previewText=computed(()=>{
  const c=card.value
  if(!c||!selected.value||!active.value||!props.view.playedThisTurn)return c?.text
@@ -71,7 +75,7 @@ function move(e:PointerEvent){
 const ghost=ref<HTMLElement>()
 let dragged:DOMRect|undefined
 let submitted:{handUid:number;from:DOMRect}|undefined
-function clear(){aimedRow.value=undefined;dragged=undefined;handUid.value=undefined;placement.value=undefined;attacker.value=undefined;inspected.value=undefined}
+function clear(){aimedRow.value=undefined;dragged=undefined;handUid.value=undefined;placement.value=undefined;attacker.value=undefined;inspected.value=undefined;inspectedTarget.value=undefined}
 // Keep only the first intent while the previous hit still owns the board.
 function send(a:Command|undefined){
  if(!a||!active.value||queued.value||a.revision!==props.view.revision)return
@@ -99,8 +103,8 @@ function selectUnit(side:Side,slot:Slot){
  const t=unitTarget(side,slot)
  if(!t)return
  if(side===0&&active.value&&ready(slot)){
-  clear();attacker.value=t;inspected.value=props.view.fighters[side].board[slot]?.cardId
- }else if(handUid.value===undefined&&!attacker.value){inspected.value=props.view.fighters[side].board[slot]?.cardId}
+  clear();attacker.value=t;inspected.value=props.view.fighters[side].board[slot]?.cardId;inspectedTarget.value=t
+ }else if(handUid.value===undefined&&!attacker.value){inspected.value=props.view.fighters[side].board[slot]?.cardId;inspectedTarget.value=t}
 }
 function chooseTarget(t:CharacterTarget){
  if(!active.value)return
@@ -240,7 +244,7 @@ function concede(){
     <template v-for="side in ([1,0] as const)" :key="side">
      <div v-for="(row,r) in ROWS" :key="side+':'+r" class="board-row" :data-row="side+':row:'+r" :class="[focus(side+':row:'+r),side===1?'foe-row':'own-row',{'row-legal':rowPlays.has(side+':row:'+r),'row-aim':aimedRow===side+':row:'+r}]">
       <button v-if="rowPlays.has(side+':row:'+r)" class="row-choice" :aria-label="(side===1?'Ряд противника ':'Ваш ряд ')+(Number(r)+1)" @click="send(rowPlays.get(side+':row:'+r))"></button>
-      <button v-for="slot in row" :key="slot" class="board-slot" :inert="rowPlays.size>0" :class="{...focus(side+':'+slot),occupied:!!fighters[side].board[slot],attacking:attacking(side,slot),ready:side===0&&ready(slot),placeable:side===0&&placeable(slot),targetable:targetable(unitTarget(side,slot)),chosen:side===0&&(attacker?.slot===slot||placement===slot)}" :data-slot="side+':'+slot" :data-unit-uid="fighters[side].board[slot]?.uid" :aria-label="(side===0?'Ваш':'Вражеский')+' слот '+(slot+1)+(fighters[side].board[slot]?' · '+catalog[fighters[side].board[slot]!.cardId]?.name:'')" @pointerdown="side===0&&down($event,'unit',slot)" @click="chooseSlot(side,slot)">
+      <button v-for="slot in row" :key="slot" class="board-slot" :inert="rowPlays.size>0" :class="{...focus(side+':'+slot),occupied:!!fighters[side].board[slot],attacking:attacking(side,slot),ready:side===0&&ready(slot),placeable:side===0&&placeable(slot),targetable:targetable(unitTarget(side,slot)),chosen:side===0&&(attacker?.slot===slot||placement===slot)}" :data-slot="side+':'+slot" :data-unit-uid="fighters[side].board[slot]?.uid" :aria-label="(side===0?'Ваш':'Вражеский')+' слот '+(slot+1)+(fighters[side].board[slot]?' · '+catalog[fighters[side].board[slot]!.cardId]?.name+(fighters[side].board[slot]!.marked?' · Метка':''):'')" @pointerdown="side===0&&down($event,'unit',slot)" @click="chooseSlot(side,slot)">
        <UnitToken v-if="fighters[side].board[slot]" :key="fighters[side].board[slot]!.uid" :unit="fighters[side].board[slot]!" :card="catalog[fighters[side].board[slot]!.cardId]!" :url="art(catalog[fighters[side].board[slot]!.cardId]!.artId)"/>
        <span v-else class="empty-slot"></span>
        <span v-for="(mark,i) in marks(side,slot)" :key="mark.id" class="event-float" :class="mark.kind" :style="markStyle(mark.id,i)">{{mark.label}}</span>
@@ -263,7 +267,7 @@ function concede(){
       <strong><b class="preview-price" :aria-label="card.cost+' маны'">{{card.cost}}</b>{{card.name}}
        <small v-if="card.kind==='unit'" aria-label="Атака и здоровье">{{card.attack}} / {{card.health}}</small>
       </strong>
-      <span>{{previewText}}</span>
+      <span>{{inspectedMarked?'Метка. Каждое попадание наносит существу на 1 урон больше. Метки не складываются':previewText}}</span>
      </div>
      <aside class="preview-controls">
       <button class="dismiss-button" aria-label="Отменить выбор" @click="clear">×</button>

@@ -62,6 +62,7 @@
 @media(max-width:360px),(max-height:640px){
  #factions{padding:6px 8px}
  #factions h1{font-size:23px}
+ #faction-list{max-height:calc(100dvh - 255px);min-height:120px;overflow-y:auto;overscroll-behavior:contain;padding-inline:2px;scrollbar-width:thin}
  #factions .faction-choice small{font-size:12px;line-height:1.2}
  #opponent-row{margin:8px 0}
  #factions .faction-choice{grid-template-columns:42px 1fr 18px;gap:8px;padding:3px 7px;margin:3px 0}
@@ -88,7 +89,7 @@
 </nav>
 <form id="factions" hidden aria-labelledby="pick-title">
 <h1 id="pick-title">Выберите фракцию</h1>
-
+<div id="faction-list"></div>
 <button type="button" id="view-deck" aria-haspopup="dialog" aria-controls="deck-preview" hidden>Посмотреть колоду</button>
 <div id="opponent-row"><label for="opponent">Соперник · бот</label><select id="opponent"></select></div>
 <fieldset id="effects" hidden>
@@ -129,7 +130,8 @@ const factions=[
  {name:'Поросль',art:'vb2-growth-14',deck:'Споровый рой',tip:'Атакуйте Спорами, усильте весь рой или скормите Споры Поглотителю.'},
  {name:'Арканум',art:'vb2-052',deck:'Генезис',tip:'Лечите раненых при Элиане, чтобы увеличить их запас здоровья.'},
  {name:'Мираж',art:'vb2-mirage-03',deck:'Песчаные клинки',tip:'Приберегите дешёвую карту, чтобы начать серию на следующем ходу.'},
- {name:'Культ Бездны',art:'vb2-cult-16',deck:'Кровавый ритуал',tip:'Сначала выставьте Фанатика. Урон своему герою усилит его, но может вас убить.'}
+ {name:'Культ Бездны',art:'vb2-cult-16',deck:'Кровавый ритуал',tip:'Сначала выставьте Фанатика. Урон своему герою усилит его, но может вас убить.'},
+ {name:'Безупречные',art:'vb2-flawless-16',deck:'Охотники за трофеями',tip:'Отмечайте добычу. Каждый удар по ней наносит на 1 урон больше. Коллекционер награждает за гибель отмеченного врага.'}
 ]
 const names=factions.map(f=>f.name)
 const extraArt=import.meta.glob('./art/*.webp',{eager:true,query:'?url',import:'default'})
@@ -191,7 +193,7 @@ names.forEach((name,i)=>{
   copy.append(title,tactic)
   label.append(portrait,copy,radio)
  }else label.append(portrait,name,radio)
- picker.querySelector('#view-deck').before(label)
+ picker.querySelector('#faction-list').append(label)
 })
 if(direct)setupDeckPreview(picker,factions)
 const current=shallowRef()

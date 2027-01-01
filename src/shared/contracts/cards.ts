@@ -4,13 +4,15 @@ export type CardId = string
 export type FactionId = string
 export type ArtId = string
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary'
-export type Aim = 'fullHealthEnemyUnit' | 'enemyUnit' | 'enemyCharacter' | 'enemyRow' | 'allyUnit' | 'allyCharacter' | 'allyRow' | 'anyUnit' | 'anyCharacter'
+export type Aim = 'markedEnemyUnit' | 'fullHealthEnemyUnit' | 'enemyUnit' | 'enemyCharacter' | 'enemyRow' | 'allyUnit' | 'allyCharacter' | 'allyRow' | 'anyUnit' | 'anyCharacter'
 export type EffectScope = 'chosen' | 'source' | 'ownHero' | 'enemyHero' | 'allyUnits' | 'enemyUnits' | 'chosenRow'
 export type Effect =
   | { readonly kind: 'damage' | 'heal' | 'armor'; readonly scope: EffectScope; readonly amount: number }
   | { readonly kind: 'woundedDamage'; readonly scope: EffectScope; readonly amount: number; readonly woundedAmount: number }
   | { readonly kind: 'buffStats'; readonly scope: EffectScope; readonly attack: number; readonly health: number }
   | { readonly kind: 'freeze' | 'grantWard'; readonly scope: EffectScope }
+  | { readonly kind: 'markEnemy'; readonly scope: 'chosen' }
+  | { readonly kind: 'destroyMarked'; readonly scope: 'chosen'; readonly maxHeroDamage: number }
   | { readonly kind: 'draw'; readonly count: number }
   | { readonly kind: 'consumeTokens'; readonly cardId: CardId; readonly attack: number; readonly health: number }
   | { readonly kind: 'summon'; readonly cardId: CardId; readonly count: number }
@@ -33,6 +35,7 @@ export interface UnitCard extends CardBase {
   readonly health: number
   readonly aim?: Aim
   readonly token?: true
+  readonly onMarkedEnemyDeath?: 'drawOncePerTurn'
   readonly onOwnTurnHeroLoss?: 'growSelf' | 'reflectLoss'
   readonly keywords?: readonly ('taunt' | 'ward' | 'rush' | 'charge' | 'healGrowth')[]
   readonly abilities: readonly Ability[]

@@ -274,7 +274,7 @@ async function playFullMatch(browser,base){
  await p.selectOption('#position','full')
  const names=['Орден Солнца','Коллегия стихий']
  const portraits=await p.locator('#factions img').evaluateAll(images=>images.map(i=>i.src))
- assert.equal(new Set(portraits).size,7)
+ assert.equal(new Set(portraits).size,8)
  let faction=0
  const time=await p.evaluate(()=>Date.now())
  await p.clock.install({time:new Date(time)})

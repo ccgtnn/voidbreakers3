@@ -1,5 +1,5 @@
 import type { CardDefinition, Catalog } from './cards.ts'
-const aims = new Set(['fullHealthEnemyUnit','enemyUnit','enemyCharacter','enemyRow','allyUnit','allyCharacter','allyRow','anyUnit','anyCharacter'])
+const aims = new Set(['markedEnemyUnit','fullHealthEnemyUnit','enemyUnit','enemyCharacter','enemyRow','allyUnit','allyCharacter','allyRow','anyUnit','anyCharacter'])
 const scopes = new Set(['chosen','source','ownHero','enemyHero','allyUnits','enemyUnits','chosenRow'])
 const keywords = new Set(['taunt','ward','rush','charge','healGrowth'])
 const triggers = new Set(['deploy','death','turnStart','turnEnd'])
@@ -21,7 +21,7 @@ function checkEffect(e: unknown, refs: {units:Set<string>;tokens:Set<string>}, c
     requireValue(scope!=='source'||context.source,'source requires unit ability')
     if(['buffStats','freeze','grantWard'].includes(String(e.kind))){
       requireValue(scope!=='ownHero'&&scope!=='enemyHero','unit-only scope')
-      requireValue(scope!=='chosen'||['fullHealthEnemyUnit','enemyUnit','allyUnit','anyUnit'].includes(String(context.aim)),'unit-only chosen aim')
+      requireValue(scope!=='chosen'||['markedEnemyUnit','fullHealthEnemyUnit','enemyUnit','allyUnit','anyUnit'].includes(String(context.aim)),'unit-only chosen aim')
     }
   }
   switch(e.kind){
@@ -35,6 +35,10 @@ function checkEffect(e: unknown, refs: {units:Set<string>;tokens:Set<string>}, c
       break
     case 'buffStats': requireValue(integer(e.attack,0,100)&&integer(e.health,0,100)&&(e.attack!==0||e.health!==0),'buff');break
     case 'freeze': case 'grantWard': break
+    case 'markEnemy':
+      requireValue(scope==='chosen'&&context.aim==='enemyUnit','mark requires enemy unit aim');break
+    case 'destroyMarked':
+      requireValue(scope==='chosen'&&context.aim==='markedEnemyUnit'&&integer(e.maxHeroDamage,1,1000),'marked destruction requires marked enemy aim and damage cap');break
     case 'draw': requireValue(integer(e.count,1,10),'draw count');break
     case 'summon': requireValue(id(e.cardId)&&integer(e.count,1,8),'summon');refs.units.add(e.cardId);break
     case 'combo':
@@ -63,6 +67,7 @@ export function createCatalog(input: readonly unknown[]): Catalog {
     requireValue(!Object.hasOwn(out,raw.id),'duplicate '+raw.id)
     requireValue(typeof raw.name==='string'&&raw.name.trim()&&typeof raw.text==='string'&&rarities.has(String(raw.rarity))&&integer(raw.cost,0,10),'metadata '+raw.id)
     requireValue(raw.aim===undefined||aims.has(String(raw.aim)),'aim '+raw.id)
+    requireValue(raw.onMarkedEnemyDeath===undefined||raw.kind==='unit'&&raw.onMarkedEnemyDeath==='drawOncePerTurn','marked enemy death reaction')
     requireValue(raw.onOwnTurnHeroLoss===undefined||raw.kind==='unit'&&
       (raw.onOwnTurnHeroLoss==='growSelf'||raw.onOwnTurnHeroLoss==='reflectLoss'),'own-turn hero loss reaction')
     if(raw.kind==='unit'){

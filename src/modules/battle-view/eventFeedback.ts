@@ -23,8 +23,8 @@ export function eventFeedback(events:readonly BattleEvent[],catalog:Catalog){
     if(amount>0){mark={id:e.id,kind:e.kind,label:(e.kind==='damage'?'−':'+')+amount};message=destination(e.target)+': '+(e.kind==='damage'?'урон ':e.kind==='heal'?'лечение ':'броня ')+amount}
     break
    }
-   case 'wardBreak':case 'ward':case 'freeze':case 'buff':
-    mark={id:e.id,kind:e.kind,label:e.kind==='wardBreak'?'Щит снят':e.kind==='ward'?'Щит':e.kind==='freeze'?'Мороз':'Усиление'}
+   case 'wardBreak':case 'ward':case 'freeze':case 'buff':case 'mark':
+    mark={id:e.id,kind:e.kind,label:e.kind==='wardBreak'?'Щит снят':e.kind==='ward'?'Щит':e.kind==='freeze'?'Мороз':e.kind==='mark'?'Метка':'Усиление'}
     message=destination(e.target)+': '+mark.label;break
    case 'turn':message=(e.side===0?'Ваш ход':'Ход противника')+' · '+e.mana+' маны';break
    case 'draw':message=e.side===0&&e.cardId?'Взята карта: '+name(catalog,e.cardId):actor+': добор карты';break

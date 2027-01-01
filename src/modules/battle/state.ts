@@ -2,7 +2,7 @@ import { DEFAULT_RULES } from '../../shared/contracts/battle.ts'
 import type { BattleEvent, BattleRules, BattleSetup, HandCard, Side, UnitView, Winner } from '../../shared/contracts/battle.ts'
 import type { CardId, Catalog } from '../../shared/contracts/cards.ts'
 type Mutable<T> = { -readonly [K in keyof T]: T[K] }
-export type Unit = Mutable<UnitView>
+export type Unit = Mutable<UnitView> & { markedDeathDrawTurn?:number }
 export interface Fighter {
   health:number; maxHealth:number; armor:number; mana:number; maxMana:number; turns:number; fatigue:number
   deck:CardId[]; hand:HandCard[]; board:(Unit|null)[]

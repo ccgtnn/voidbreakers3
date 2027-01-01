@@ -14,7 +14,7 @@ export function buffStats(b:BattleState,t:UnitTarget,attack:number,health:number
 export function damage(c:Catalog,b:BattleState,t:CharacterTarget,amount:number,source?:UnitTarget):void{
   const u=t.kind==='hero'?b.sides[t.side]:unitAt(b,t)
   if(!u||u.health<=0||amount<=0)return
-  if(t.kind==='unit'){const unit=unitAt(b,t);if(unit?.ward){
+  if(t.kind==='unit'){const unit=unitAt(b,t);if(unit?.marked)amount++;if(unit?.ward){
     const before=unitView(unit);unit.ward=false;emit(b,{kind:'wardBreak',side:t.side,source,target:t,before,after:unitView(unit)});return
   }}
   const before=characterView(u),absorbed=Math.min(u.armor,amount)
@@ -65,7 +65,7 @@ export function summon(c:Catalog,b:BattleState,side:Side,id:CardId,slot:Slot):Un
   const card=c[id]
   if(card?.kind!=='unit'||b.sides[side].board[slot]!==null)throw Error('Invalid summon')
   const rush=card.keywords?.includes('rush')??false,charge=card.keywords?.includes('charge')??false
-  const u={uid:b.nextUid++,cardId:id,attack:card.attack,health:card.health,maxHealth:card.health,armor:0,ward:card.keywords?.includes('ward')??false,canAttack:rush||charge,heroRestricted:rush&&!charge,frozenUntil:0}
+  const u={uid:b.nextUid++,cardId:id,attack:card.attack,health:card.health,maxHealth:card.health,armor:0,ward:card.keywords?.includes('ward')??false,canAttack:rush||charge,heroRestricted:rush&&!charge,frozenUntil:0,marked:false}
   b.sides[side].board[slot]=u
   const target=unitRef(side,slot,u);emit(b,{kind:'summon',side,cardId:id,target});return target
 }

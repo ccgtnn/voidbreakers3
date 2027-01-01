@@ -54,6 +54,23 @@ const handlers = {
     for(const t of resolveTargets(ctx,e.scope)){if(t.kind!=='unit')continue;const u=unitAt(ctx.state,t);if(!u||u.health<=0||u.ward)continue
       const before=unitView(u);u.ward=true;emit(ctx.state,{kind:'ward',side:t.side,source:ctx.source,target:t,before,after:unitView(u)})}
   },
+  markEnemy:(ctx:EffectContext,e:Extract<Effect,{kind:'markEnemy'}>)=>{
+    const t=ctx.target
+    if(t?.kind!=='unit'||t.side===ctx.side)return
+    const u=unitAt(ctx.state,t)
+    if(!u||u.health<=0||u.marked)return
+    const before=unitView(u);u.marked=true
+    emit(ctx.state,{kind:'mark',side:t.side,source:ctx.source,target:t,before,after:unitView(u)})
+  },
+  destroyMarked:(ctx:EffectContext,e:Extract<Effect,{kind:'destroyMarked'}>)=>{
+    const t=ctx.target
+    if(t?.kind!=='unit'||t.side===ctx.side)return
+    const u=unitAt(ctx.state,t)
+    if(!u||u.health<=0||!u.marked)return
+    const amount=Math.min(u.attack,e.maxHeroDamage)
+    u.health=0 // destruction is not a hit: it bypasses ward, armor and the mark bonus.
+    damage(ctx.catalog,ctx.state,hero(t.side),amount,ctx.source)
+  },
   draw:(ctx:EffectContext,e:Extract<Effect,{kind:'draw'}>)=>{for(let i=0;i<e.count;i++)draw(ctx.catalog,ctx.state,ctx.side)},
   summon:(ctx:EffectContext,e:Extract<Effect,{kind:'summon'}>)=>{for(let i=0;i<e.count;i++){const slot=vacant(ctx.state,ctx.side)[0];if(slot===undefined)break;summon(ctx.catalog,ctx.state,ctx.side,e.cardId,slot)}},
   combo:(ctx:EffectContext,e:Extract<Effect,{kind:'combo'}>)=>{

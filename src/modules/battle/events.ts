@@ -8,4 +8,4 @@ export function emit(b:BattleState, event:EventBody):void{
   b.events.push({...event,id:b.matchId+':'+b.revision+':'+index,revision:b.revision,index} as BattleEvent)
 }
 export const characterView=(u:CharacterView):CharacterView=>({health:u.health,maxHealth:u.maxHealth,armor:u.armor})
-export const unitView=(u:Unit):UnitView=>({...u})
+export function unitView(u:Unit):UnitView { const {markedDeathDrawTurn:_turn,...view}=u;return view }

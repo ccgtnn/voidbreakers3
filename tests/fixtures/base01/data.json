@@ -668,6 +668,120 @@
       "health": 6,
       "abilities": [],
       "onOwnTurnHeroLoss": "reflectLoss"
+    },
+    {
+      "id": "VB2-189",
+      "faction": "flawless",
+      "name": "Выбор добычи",
+      "artId": "vb2-flawless-09",
+      "rarity": "common",
+      "cost": 1,
+      "text": "Поставьте Метку на вражеское существо. Возьмите карту.",
+      "kind": "spell",
+      "aim": "enemyUnit",
+      "effect": {
+        "kind": "sequence",
+        "effects": [
+          {
+            "kind": "markEnemy",
+            "scope": "chosen"
+          },
+          {
+            "kind": "draw",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "VB2-190",
+      "faction": "flawless",
+      "name": "Искатель следов",
+      "artId": "vb2-flawless-10",
+      "rarity": "common",
+      "cost": 2,
+      "text": "При выходе поставьте Метку на вражеское существо.",
+      "kind": "unit",
+      "attack": 2,
+      "health": 2,
+      "aim": "enemyUnit",
+      "abilities": [
+        {
+          "on": "deploy",
+          "effect": {
+            "kind": "markEnemy",
+            "scope": "chosen"
+          }
+        }
+      ]
+    },
+    {
+      "id": "VB2-193",
+      "faction": "flawless",
+      "name": "Коллекционер трофеев",
+      "artId": "vb2-flawless-13",
+      "rarity": "rare",
+      "cost": 3,
+      "text": "При первой за ход гибели отмеченного врага, пока Коллекционер в бою, возьмите карту.",
+      "kind": "unit",
+      "attack": 3,
+      "health": 3,
+      "onMarkedEnemyDeath": "drawOncePerTurn",
+      "abilities": []
+    },
+    {
+      "id": "VB2-196",
+      "faction": "flawless",
+      "name": "Вейлор, Первый охотник",
+      "artId": "vb2-flawless-16",
+      "rarity": "legendary",
+      "cost": 6,
+      "text": "При выходе уничтожьте отмеченное вражеское существо. Нанесите его герою урон, равный атаке жертвы, но не более 5.",
+      "kind": "unit",
+      "attack": 5,
+      "health": 5,
+      "aim": "markedEnemyUnit",
+      "abilities": [
+        {
+          "on": "deploy",
+          "effect": {
+            "kind": "destroyMarked",
+            "scope": "chosen",
+            "maxHeroDamage": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "VB2-220",
+      "faction": "flawless",
+      "name": "Тройной выстрел",
+      "artId": "vb2-r1-020",
+      "rarity": "rare",
+      "cost": 3,
+      "text": "Трижды нанесите 1 урон выбранному вражескому существу.",
+      "kind": "spell",
+      "aim": "enemyUnit",
+      "effect": {
+        "kind": "sequence",
+        "effects": [
+          {
+            "kind": "damage",
+            "scope": "chosen",
+            "amount": 1
+          },
+          {
+            "kind": "damage",
+            "scope": "chosen",
+            "amount": 1
+          },
+          {
+            "kind": "damage",
+            "scope": "chosen",
+            "amount": 1
+          }
+        ]
+      }
     }
   ],
   "decks": [
@@ -824,6 +938,28 @@
       "VB2-085",
       "VB2-085",
       "VB2-237"
+    ],
+    [
+      "VB2-189",
+      "VB2-189",
+      "VB2-190",
+      "VB2-190",
+      "VB2-193",
+      "VB2-193",
+      "VB2-196",
+      "VB2-220",
+      "VB2-220",
+      "VB2-067",
+      "VB2-067",
+      "VB2-071",
+      "VB2-071",
+      "VB2-075",
+      "VB2-075",
+      "VB2-085",
+      "VB2-085",
+      "VB2-237",
+      "VB2-237",
+      "VB2-076"
     ]
   ],
   "positions": [

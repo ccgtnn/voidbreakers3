@@ -4,7 +4,7 @@ import {chromium} from 'playwright-core'
 import {catalog} from './scene.mjs'
 import data from './data.json' with {type:'json'}
 
-const url=pathToFileURL('preview/VB3-Base01-7F-PvE.html').href+'?seed=15'
+const url=pathToFileURL('preview/VB3-Base01-8F-PvE.html').href+'?seed=15'
 const comboUrl=url.replace("?seed=15","?seed=762")
 const cultUrl=url.replace('?seed=15','?seed=4')
 const cultOnly=process.argv.includes('--cult')
@@ -38,7 +38,7 @@ try{
   const mode=await p.locator('#effects input:checked').inputValue()
   await tap('#view-deck')
   const dialog=p.locator('#deck-preview[open]')
-  assert.equal(await dialog.locator('h2').textContent(),['Орден Солнца','Коллегия стихий','Вольные легионы','Поросль','Арканум','Мираж','Культ Бездны'][side])
+  assert.equal(await dialog.locator('h2').textContent(),['Орден Солнца','Коллегия стихий','Вольные легионы','Поросль','Арканум','Мираж','Культ Бездны','Безупречные'][side])
   const rows=await dialog.locator('li').evaluateAll(items=>items.map(item=>({
    cost:Number(item.querySelector('.deck-cost').textContent),
    name:item.querySelector('strong').textContent,
@@ -180,7 +180,7 @@ try{
   await checkMirage(width)
   if(process.argv.includes('--mirage')){await p.close();continue}
   await p.goto(url)
-  const names=['Орден Солнца','Коллегия стихий','Вольные легионы','Поросль','Арканум','Мираж','Культ Бездны']
+  const names=['Орден Солнца','Коллегия стихий','Вольные легионы','Поросль','Арканум','Мираж','Культ Бездны','Безупречные']
   const rival=p.locator('#opponent')
   assert.equal(await rival.inputValue(),'1')
   for(const [player,enemy,preferred] of [[4,2,1],[2,4,0],[2,1,4],[1,2,0],[3,1,2],[2,3,1]]){

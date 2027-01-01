@@ -19,6 +19,7 @@ export function units(b:BattleState,side:Side):UnitTarget[]{
 export const vacant=(b:BattleState,side:Side)=>SLOTS.filter(slot=>b.sides[side].board[slot]===null)
 export function aims(b:BattleState,side:Side,aim:Aim):Target[]{
   const enemy=other(side)
+  if(aim==='markedEnemyUnit')return units(b,enemy).filter(t=>unitAt(b,t)!.marked)
   if(aim==='fullHealthEnemyUnit')return units(b,enemy).filter(t=>{
     const u=unitAt(b,t)!
     return u.health===u.maxHealth

@@ -16,10 +16,20 @@ export function sweep(c:Catalog,b:BattleState,budget:Resolution):void{
       const u=b.sides[side].board[slot]
       if(u&&u.health<=0){
         const target=unitRef(side,slot,u);b.sides[side].board[slot]=null
-        dead.push({cardId:u.cardId,target});emit(b,{kind:'death',side,cardId:u.cardId,target})
+        dead.push({cardId:u.cardId,target,marked:u.marked});emit(b,{kind:'death',side,cardId:u.cardId,target})
       }
     }
     if(!dead.length)break
+    // Simultaneous casualties are absent before any living observer can draw.
+    for(const side of [0,1] as const){
+      if(!dead.some(d=>d.marked&&d.target.side!==side))continue
+      for(const source of units(b,side)){
+        const u=unitAt(b,source)!,card=c[u.cardId]
+        if(card?.kind!=='unit'||card.onMarkedEnemyDeath!=='drawOncePerTurn'||u.markedDeathDrawTurn===b.turn)continue
+        u.markedDeathDrawTurn=b.turn
+        draw(c,b,side)
+      }
+    }
     for(const {cardId,target} of dead)trigger({catalog:c,state:b,side:target.side,source:target,budget},cardId,'death')
   }
   finish(b,b.active,'lethal')
