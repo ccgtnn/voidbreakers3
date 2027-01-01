@@ -7,7 +7,8 @@ export async function landingSmoke(browser,base,setupPage,touchSession,mode){
  const {p,context,errors}=await setupPage(browser,base,{seed:86,deck:0,touch:true,
   width:reduced?390:320,height:reduced?844:568,fromMenu:false,reducedMotion:reduced})
  try{
-  const time=new Date('2027-01-01T12:00:00Z')
+  // Keep click timestamps after the Vue listeners mounted on this page.
+  const time=new Date(await p.evaluate(()=>Date.now()))
   await p.clock.install({time})
   await p.clock.pauseAt(new Date(time.getTime()+1000))
   const card=p.locator('[data-hand-uid="7"]'),twin=p.locator('[data-hand-uid="1"]')

@@ -29,7 +29,8 @@ export async function meleeSmoke(browser,base,setupPage,touchSession,seed){
   const press=loc=>loc.evaluate(el=>el.click())
   const own=p.locator('[data-slot="0:4"]'),foe=p.locator('[data-slot="1:0"]')
   const pass=p.locator('.player-hud .end-turn')
-  const time=new Date('2027-01-01T12:00:00Z')
+  // Keep click timestamps after the Vue listeners mounted on this page.
+  const time=new Date(await p.evaluate(()=>Date.now()))
   await p.clock.install({time})
   await p.clock.pauseAt(new Date(+time+1000))
   await press(p.locator(bot?'[data-hand-uid="3"]':'[data-hand-uid="1"]'))

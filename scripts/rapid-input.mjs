@@ -20,7 +20,8 @@ export async function rapidInput(setupPage,browser,base,mode){
   await press('[data-hand-uid="2"]')
   await press(own)
   await pass(6)
-  const time=new Date('2027-01-01T12:00:00Z')
+  // Keep click timestamps after the Vue listeners mounted on this page.
+  const time=new Date(await p.evaluate(()=>Date.now()))
   await p.clock.install({time})
   await p.clock.pauseAt(new Date(time.getTime()+1000))
   const attacker=p.locator(own+' .unit-portrait'),victim=p.locator(foe+' .unit-portrait')
