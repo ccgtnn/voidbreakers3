@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { FxPlayer } from './player'
 import type { FxPlan } from './plan'
 import type { Point } from './light'
-const props=defineProps<{plan:FxPlan;reducedMotion:boolean}>()
+const props=defineProps<{plan:FxPlan;tick:(elapsed:number)=>void;reducedMotion:boolean}>()
 const canvas=ref<HTMLCanvasElement>()
 let player:FxPlayer|undefined,root:HTMLElement|undefined,resize:ResizeObserver|undefined,media:MediaQueryList|undefined
 let previous=new Map<number,HTMLImageElement>(),lastWidth=0,lastHeight=0
@@ -20,17 +20,18 @@ function snapshot(){
  }
  return {anchors,images,width:box.width,height:box.height}
 }
+function finish(){player?.clear();props.tick(Infinity)}
 function refresh(){
  const next=snapshot()
- // Images of killed units disappear from Vue immediately; hold only their already loaded DOM image for the current visual cue.
+ // Keep loaded portraits for the transition from token to canvas.
  const images=new Map([...previous,...next.images])
  previous=next.images
  lastWidth=next.width;lastHeight=next.height
- if(reduced()||document.hidden){player?.clear();return}
- player?.play(props.plan,next.anchors,images,next.width,next.height)
+ if(reduced()||document.hidden){finish();return}
+ player?.play(props.plan,next.anchors,images,next.width,next.height,props.tick)
 }
-function preference(){if(reduced())player?.clear()}
-function visibility(){if(document.hidden)player?.clear()}
+function preference(){if(reduced())finish()}
+function visibility(){if(document.hidden)finish()}
 watch(()=>props.plan,refresh,{flush:'post'})
 watch(()=>props.reducedMotion,preference)
 onMounted(()=>{
@@ -43,7 +44,7 @@ onMounted(()=>{
  const first=snapshot();previous=first.images;lastWidth=first.width;lastHeight=first.height
  resize=new ResizeObserver(()=>{
   const box=root?.getBoundingClientRect()
-  if(box&&(lastWidth!==box.width||lastHeight!==box.height)){player?.clear();lastWidth=box.width;lastHeight=box.height}
+  if(box&&(lastWidth!==box.width||lastHeight!==box.height)){finish();lastWidth=box.width;lastHeight=box.height}
  })
  resize.observe(root)
 })

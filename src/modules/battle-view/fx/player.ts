@@ -4,7 +4,7 @@ import type { Anchors, Portraits } from './painter'
 import { rasterSize } from './plan'
 import type { FxPlan } from './plan'
 
-interface Run { plan:FxPlan; anchors:Anchors; images:Portraits; began:number }
+interface Run { tick:(elapsed:number)=>void; plan:FxPlan; anchors:Anchors; images:Portraits; began:number }
 const MAX_RUNS=3
 /** One bounded canvas, one animation frame subscription, no combat-state writes. */
 export class FxPlayer {
@@ -18,16 +18,19 @@ export class FxPlayer {
  constructor(private canvas:HTMLCanvasElement){
   this.pen=canvas.getContext('2d')
  }
- play(plan:FxPlan,anchors:Anchors,images:Portraits,w:number,h:number){
-  if(!this.pen||!plan.cues.length||!w||!h)return
+ play(plan:FxPlan,anchors:Anchors,images:Portraits,w:number,h:number,tick:Run['tick']){
+  if(!this.pen||!plan.cues.length||!w||!h)return tick(Infinity)
   if(this.w!==w||this.h!==h)this.clear()
   if(!this.runs.length){
    const raster=rasterSize(w,h,window.devicePixelRatio)
    this.w=w;this.h=h;this.scale=raster.scale
    this.canvas.width=raster.width;this.canvas.height=raster.height
-   if(!this.atlas){this.atlas=document.createElement('canvas');if(!bake(this.atlas)){this.clear();return}}
+   if(!this.atlas){this.atlas=document.createElement('canvas');if(!bake(this.atlas)){this.clear();return tick(Infinity)}}
   }
-  this.runs.push({plan,anchors,images,began:performance.now()})
+  // Never paint a previous occupant over a new summon.
+  const occupied=new Set(plan.cues.filter(c=>c.kind==='summon').map(c=>c.at))
+  this.runs=this.runs.filter(r=>!r.plan.cues.some(c=>occupied.has(c.at)||(c.from&&occupied.has(c.from))))
+  this.runs.push({tick,plan,anchors,images,began:performance.now()})
   if(this.runs.length>MAX_RUNS)this.runs.shift()
   this.canvas.dataset.running='true'
   if(!this.frame)this.frame=requestAnimationFrame(this.draw)
@@ -36,6 +39,7 @@ export class FxPlayer {
   this.frame=0
   const g=this.pen,atlas=this.atlas
   if(!g||!atlas){this.clear();return}
+  for(const run of this.runs)run.tick(now-run.began)
   this.runs=this.runs.filter(r=>now-r.began<r.plan.duration)
   if(!this.runs.length){this.clear();return}
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,this.canvas.width,this.canvas.height)

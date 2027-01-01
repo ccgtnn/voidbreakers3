@@ -2,7 +2,7 @@ import type { BattleEvent, Target } from '../../shared/contracts/battle.ts'
 import type { Catalog } from '../../shared/contracts/cards.ts'
 
 export const targetKey=(target:Target)=>target.kind==='hero'?'hero:'+target.side:target.kind==='unit'?target.side+':'+target.slot:target.side+':row:'+target.row
-export interface EventMark { id:string;kind:string;label:string }
+export interface EventMark { uid?:number;id:string;kind:string;label:string }
 const name=(catalog:Catalog,id:string)=>catalog[id]?.name??id
 function destination(t:Target){return t.kind==='hero'?(t.side===0?'ваш герой':'вражеский герой'):t.kind==='unit'?(t.side===0?'ваш':'вражеский')+' отряд '+(t.slot+1):'ряд '+(t.row+1)}
 const actual=(e:Extract<BattleEvent,{kind:'damage'|'heal'|'armor'}>)=>e.kind==='damage'?Math.max(0,e.before.health+e.before.armor-e.after.health-e.after.armor):e.kind==='heal'?e.after.health-e.before.health:e.after.armor-e.before.armor
@@ -34,10 +34,15 @@ export function eventFeedback(events:readonly BattleEvent[],catalog:Catalog){
   }
   if(message)log.push(message)
   if(mark&&'target' in e&&e.target){
+   if(e.target.kind==='unit')mark.uid=e.target.uid
    const key=targetKey(e.target)
    const list=marks.get(key)??[]
    list.push(mark);marks.set(key,list)
   }
  }
  return {marks,attackers,log}
+}
+
+export function visibleMarks(batch:readonly EventMark[] | undefined, occupant?:number){
+ return batch?.filter(m=>occupant===undefined||m.uid===occupant).slice(-3)??[]
 }

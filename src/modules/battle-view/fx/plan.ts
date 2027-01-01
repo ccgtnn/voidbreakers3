@@ -4,7 +4,7 @@ import { targetKey } from '../eventFeedback.ts'
 export type Tint='ice'|'flame'|'gold'|'grove'|'violet'|'blight'|'steel'
 export type CueKind='strike'|'bolt'|'impact'|'summon'|'death'|'heal'|'armor'|'wardBreak'|'ward'|'freeze'|'buff'
 export interface Cue { kind:CueKind; at:string; from?:string; uid?:number; tint:Tint; start:number; duration:number; seed:number }
-export interface FxPlan { cues:readonly Cue[]; delays:ReadonlyMap<string,number>; duration:number }
+export interface FxPlan { contact:number; cues:readonly Cue[]; delays:ReadonlyMap<string,number>; duration:number }
 const MAX_CUES=24
 export const PIXEL_BUDGET=900_000
 export function rasterSize(w:number,h:number,dpr:number){
@@ -47,5 +47,5 @@ export function planFeedback(events:readonly BattleEvent[]):FxPlan {
    push(e,{kind:e.kind,at:targetKey(e.target),tint:tintFor(e.kind),start:contact,duration:520})
   }
  }
- return {cues,delays,duration:Math.max(0,...cues.map(c=>c.start+c.duration))}
+ return {contact,cues,delays,duration:Math.max(0,...cues.map(c=>c.start+c.duration))}
 }
