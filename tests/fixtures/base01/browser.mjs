@@ -6,7 +6,8 @@ await server.listen()
 let browser
 try{
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium'})
- if(process.argv.includes('--rapid'))await rapidInput(browser,server.resolvedUrls.local[0])
+ if(process.argv.includes('--reset'))await rapidInput(browser,server.resolvedUrls.local[0],true)
+ else if(process.argv.includes('--rapid'))await rapidInput(browser,server.resolvedUrls.local[0])
  else for(const [width,height,touch] of [[390,844,true],[1280,800,false]]){
   const p=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch})
   p.setDefaultTimeout(4000)
@@ -66,7 +67,7 @@ try{
 }finally{await browser?.close();await server.close()}
 
 // Run separately with --rapid. Use the same legal play and single attack as line B.
-async function rapidInput(browser,base){
+async function rapidInput(browser,base,resetBeforeContact=false){
  const {position,match,apply}=await import('./scene.mjs')
  const initial=position(0),play=match(initial,'223:5:ar1')
  const deployed=apply(initial,play),attack=match(deployed,'hit:0:eh')
@@ -112,6 +113,41 @@ async function rapidInput(browser,base){
  assert.deepEqual(before.commands,[play])
  assert.equal(before.mana,start.mana-4)
  assert.deepEqual(before.hand,start.hand.filter(uid=>uid!==play.handUid))
+ if(resetBeforeContact){
+  const hint=()=>p.locator('.combat-toolbar p').textContent()
+  const ownHP=()=>p.locator('[data-hero="0"] .hero-health').textContent()
+  await click('[data-slot="0:0"]')
+  await click('[data-hero="1"]')
+  assert.equal(await hint(),'Действие принято')
+  assert.deepEqual(await read(),before)
+  await click('#reset')
+
+  // The new arena starts at the same revision and reuses the same unit IDs.
+  // Keep the old play in the emission log to catch even rejected late attacks.
+  const restored={commands:[play],revision:11,pending:false,running:false,
+   mana:4,hand:start.hand,shields:[],hp:initial.sides[1].health}
+  async function checkReset(){
+   assert.deepEqual(await read(),restored)
+   assert.equal(Number(await ownHP()),initial.sides[0].health)
+   assert.notEqual(await hint(),'Действие принято')
+  }
+  await checkReset()
+  await p.clock.runFor(1600)
+  await checkReset()
+
+  // Use a different attacker so a leaked attack cannot satisfy this check.
+  const fresh=match(initial,'hit:1:eh')
+  const result=apply(initial,fresh)
+  await click('[data-slot="0:1"]')
+  await click('[data-hero="1"]')
+  await p.clock.runFor(1200)
+  const done=await read()
+  assert.deepEqual(done,{...restored,commands:[play,fresh],revision:12,hp:result.sides[1].health})
+  assert.deepEqual(errors,[])
+  console.log('B01-05 OK',done)
+  await p.close()
+  return
+ }
  for(let i=0;i<2;i++){
   await click('[data-slot="0:0"]')
   await click('[data-hero="1"]')
