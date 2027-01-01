@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {pathToFileURL} from 'node:url'
 import {chromium} from 'playwright-core'
+import data from './data.json' with {type:'json'}
 
 const url=pathToFileURL('preview/VB3-Base01-PvE.html').href+'?seed=15'
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium'})
@@ -25,12 +26,35 @@ try{
  })
  const tap=s=>p.locator(s).tap()
  const hand=()=>p.locator('.hand-card').evaluateAll(cards=>cards.map(c=>c.dataset.cardId))
+ async function checkDeck(side){
+  const mode=await p.locator('#effects input:checked').inputValue()
+  await tap('#view-deck')
+  const dialog=p.locator('#deck-preview[open]')
+  assert.equal(await dialog.locator('h2').textContent(),['Орден Солнца','Коллегия стихий'][side])
+  const rows=await dialog.locator('li').evaluateAll(items=>items.map(item=>({
+   cost:Number(item.querySelector('.deck-cost').textContent),
+   name:item.querySelector('strong').textContent,
+   count:Number(item.querySelector('b').textContent.slice(1))
+  })))
+  const cards=data.decks[side].map(id=>data.cards.find(c=>c.id===id))
+  assert.deepEqual(rows.map(r=>r.cost),rows.map(r=>r.cost).sort((a,b)=>a-b))
+  assert.equal(rows.length,new Set(cards.map(c=>c.id)).size)
+  assert.deepEqual(rows.flatMap(r=>Array(r.count).fill(r.name)).sort(),cards.map(c=>c.name).sort())
+  assert.equal(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth),true)
+  await dialog.locator('li').last().scrollIntoViewIfNeeded()
+  if(side)await p.keyboard.press('Escape')
+  else await tap('#deck-preview button')
+  await dialog.waitFor({state:'hidden'})
+  assert.equal(await p.locator('.combat-shell').count(),0)
+  assert.equal(await p.locator('#effects input:checked').inputValue(),mode)
+  assert.equal(await p.locator('input[name=faction]:checked').inputValue(),String(side))
+ }
  // Seed 15 makes the bot play a unit on its first turn.
  // Follow the OS in either direction without restarting the current match.
  for(const startReduced of [true,false]){
   await p.emulateMedia({reducedMotion:startReduced?'reduce':'no-preference'})
   await p.goto(url)
-  await tap('#factions button')
+  await tap('#factions button[type=submit]')
   const shell=p.locator('.combat-shell')
   await shell.waitFor()
   const arena=await shell.elementHandle()
@@ -49,20 +73,21 @@ try{
  for(const reduced of [false,true]){
   await p.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'})
   await p.goto(url)
-  await p.locator('#factions button').waitFor()
+  await p.locator('#factions button[type=submit]').waitFor()
   assert.equal(await p.evaluate(()=>navigator.onLine),false)
   assert.equal(await p.locator('nav:visible,.combat-shell').count(),0)
   const selection=()=>p.locator('#effects input:checked').inputValue()
   assert.equal(await selection(),reduced?'reduced':'normal')
   const manual=reduced?'normal':'reduced'
   await tap('#effects input[value="'+manual+'"]')
+  if(reduced)await checkDeck(0)
   const checkMode=async()=>{
    await p.locator('[data-revision="0"]').waitFor()
    assert.equal(await p.locator('.combat-shell.reduced-fx').count(),Number(!reduced))
    assert.equal(await p.locator('.battle-fx').isVisible(),reduced)
    assert.equal(await p.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches),reduced)
   }
-  await tap('#factions button')
+  await tap('#factions button[type=submit]')
   await checkMode()
   const first=await hand()
   assert.equal(first.length,4)
@@ -116,7 +141,8 @@ try{
    assert.equal(await p.locator('.combat-shell').count(),0)
    assert.equal(await p.locator('input[name=faction]:checked').inputValue(),'0')
    await tap('input[name=faction][value="1"]')
-   await tap('#factions button')
+   await checkDeck(1)
+   await tap('#factions button[type=submit]')
    await checkMode()
    assert.deepEqual(await p.locator('.fighter-info strong').allTextContents(),['Орден Солнца','Коллегия стихий'])
    await p.locator('.player-hud .end-turn:enabled').waitFor()
@@ -126,7 +152,7 @@ try{
   await tap('.player-hud .end-turn')
   await tap(exit)
   await tap('button:text-is("Выйти к выбору фракции")')
-  await p.locator('#factions button').waitFor()
+  await p.locator('#factions button[type=submit]').waitFor()
   await p.waitForTimeout(500)
   assert.equal(await p.locator('.combat-shell').count(),0)
   assert.equal(await selection(),manual)
