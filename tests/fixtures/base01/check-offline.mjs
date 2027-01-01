@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict'
+import {pathToFileURL} from 'node:url'
+import {chromium} from 'playwright-core'
+
+const url=pathToFileURL('preview/VB3-Base01-PvE.html').href
+const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium'})
+try{
+ const p=await browser.newPage({offline:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+ const errors=[],external=[]
+ p.setDefaultTimeout(8000)
+ p.on('pageerror',e=>errors.push(e.message))
+ p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+ p.on('requestfailed',r=>errors.push(r.url().slice(0,120)))
+ p.on('request',r=>{
+  if(r.url()!==url&&!r.url().startsWith('data:'))external.push(r.url().slice(0,120))
+ })
+ await p.addInitScript(()=>{
+  window.loadFailures=[]
+  window.addEventListener('error',e=>{
+   if(e.target!==window)window.loadFailures.push(e.target.tagName)
+  },true)
+ })
+ const tap=s=>p.locator(s).tap()
+ const hand=()=>p.locator('.hand-card').evaluateAll(cards=>cards.map(c=>c.dataset.cardId))
+ await p.goto(url)
+ await p.locator('#factions button').waitFor()
+ assert.equal(await p.evaluate(()=>navigator.onLine),false)
+ assert.equal(await p.locator('nav:visible,.combat-shell').count(),0)
+ await tap('#factions button')
+ await p.locator('[data-revision="0"]').waitFor()
+ const first=await hand()
+ assert.equal(first.length,4)
+ await tap('.player-hud .end-turn')
+ await p.locator('[data-revision="1"][aria-busy="true"]').waitFor()
+ await p.locator('.player-active:not([data-revision="1"]) .player-hud .end-turn:enabled').waitFor()
+ for(const action of ['#repeat-deal','#new-deal']){
+  await tap('[aria-label="Журнал боя"]')
+  await tap('button:text-is("Сдаться")')
+  assert.equal(await p.locator('#winner').textContent(),'Победитель — Коллегия стихий')
+  await tap(action)
+  await p.locator('[data-revision="0"]').waitFor()
+  assert.equal((await hand()).length,4)
+  if(action==='#repeat-deal')assert.deepEqual(await hand(),first)
+ }
+ await p.evaluate(()=>Promise.all(Array.from(document.images,img=>img.decode())))
+ assert.deepEqual(await p.evaluate(()=>window.loadFailures),[])
+ assert.equal(await p.evaluate(()=>'__base01Deal' in window||'arenaCommands' in window),false)
+ assert.deepEqual(external,[])
+ assert.deepEqual(errors,[])
+ console.log('Offline file OK: faction picker, bot, surrender, repeat, new deal. No external requests or errors.')
+}finally{await browser.close()}
