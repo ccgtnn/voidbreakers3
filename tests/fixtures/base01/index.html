@@ -14,6 +14,16 @@
 #factions p{color:#bdc6d5;line-height:1.5}
 #factions label{display:flex;align-items:center;gap:14px;padding:12px;border:1px solid #50596b;background:#1b2130;border-radius:12px;margin:12px 0;cursor:pointer}
 #factions label:has(:checked){border-color:#ecbd74;background:#32291f;color:#ffe1a9}
+#factions .faction-choice{display:grid;grid-template-columns:56px 1fr 18px;gap:12px}
+.faction-choice strong{display:block;font-size:16px}
+.faction-choice small{display:block;margin-top:4px;color:#cbd1dc;font-size:14px;line-height:1.35}
+#factions .faction-choice:has(:checked) small{color:#e5d8c2}
+@media(max-width:360px),(max-height:640px){
+ #factions{padding:12px}
+ #factions .faction-choice{grid-template-columns:42px 1fr 18px;gap:8px;padding:9px;margin:9px 0}
+ #factions .faction-choice img{width:42px;height:42px}
+ #factions #effects{margin:12px 0}
+}
 #factions img{width:56px;height:56px;object-fit:cover;border-radius:50%}
 #factions input{margin-left:auto;accent-color:#ecbd74;width:18px;height:18px}
 #factions button{width:100%;padding:12px;background:#edc786;color:#211a12;border:0;border-radius:9px;cursor:pointer;font-weight:700}
@@ -94,6 +104,10 @@ const params=new URLSearchParams(location.search)
 const direct=params.get('pve')==='1'
 const select=document.querySelector('#position')
 const names=['Орден Солнца','Коллегия стихий']
+const tactics=[
+ 'Призовите солдат, затем усильте их «Победным парадом».',
+ 'Заморозьте вражеский ряд и бейте по герою заклинаниями.'
+]
 const art=['vb2-069','vb2-068']
 const picker=document.querySelector('#factions')
 const choose=document.querySelector('#choose')
@@ -129,7 +143,19 @@ names.forEach((name,i)=>{
  portrait.src=cardArtUrl(art[i])
  const radio=document.createElement('input')
  Object.assign(radio,{type:'radio',name:'faction',value:String(i),checked:i===0})
- label.append(portrait,name,radio)
+ if(direct){
+  label.className='faction-choice'
+  const copy=document.createElement('span')
+  const title=document.createElement('strong')
+  const tactic=document.createElement('small')
+  title.textContent=name
+  tactic.id='tactic-'+i
+  tactic.textContent=tactics[i]
+  radio.setAttribute('aria-label',name)
+  radio.setAttribute('aria-describedby',tactic.id)
+  copy.append(title,tactic)
+  label.append(portrait,copy,radio)
+ }else label.append(portrait,name,radio)
  picker.querySelector('#view-deck').before(label)
 })
 if(direct)setupDeckPreview(picker,names)
