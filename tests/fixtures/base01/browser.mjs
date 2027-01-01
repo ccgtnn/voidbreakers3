@@ -6,7 +6,8 @@ await server.listen()
 let browser
 try{
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium'})
- if(process.argv.includes('--full'))await playFullMatch(browser,server.resolvedUrls.local[0])
+ if(process.argv.includes('--direct'))await directPvE(browser,server.resolvedUrls.local[0])
+ else if(process.argv.includes('--full'))await playFullMatch(browser,server.resolvedUrls.local[0])
  else if(process.argv.includes('--touch-rows'))await touchRows(browser,server.resolvedUrls.local[0])
  else if(process.argv.includes('--reset'))await rapidInput(browser,server.resolvedUrls.local[0],true)
  else if(process.argv.includes('--rapid'))await rapidInput(browser,server.resolvedUrls.local[0])
@@ -267,8 +268,7 @@ async function playFullMatch(browser,base){
  const errors=[]
  p.on('pageerror',err=>errors.push(err.message))
  p.setDefaultTimeout(4000)
- let deal
- await p.exposeFunction('__base01Deal',(seed,sides)=>{deal={seed,sides}})
+ const observe=await observeDeals(p)
  await p.goto(base+'tests/fixtures/base01/?seed=15')
  await p.locator('[data-revision="11"]').waitFor()
  await p.selectOption('#position','full')
@@ -306,7 +306,7 @@ async function playFullMatch(browser,base){
  async function start(){
   assert.equal(await p.locator('.combat-shell').count(),0)
   assert.equal(await p.locator('#factions input:checked').inputValue(),String(faction))
-  await click('#factions button')
+  const deal=await observe(()=>click('#factions button'))
   const initial=fullMatch(faction,15)
   const reference=startBattle(catalog,{matchId:'reference',catalogVersion:'base01-test',
    decks:faction?[data.decks[1],data.decks[0]]:data.decks,seed:15,shuffle:true})
@@ -322,9 +322,9 @@ async function playFullMatch(browser,base){
   }
   assert.equal(await p.locator('#a:visible,#b:visible,#factions:visible').count(),0)
   await check(initial)
-  return initial
+  return {initial,deal}
  }
- const sun=await start()
+ const {initial:sun}=await start()
  await click('.player-hud .end-turn')
  const pending=apply(sun,match(sun,'end'))
  await check(pending)
@@ -333,13 +333,12 @@ async function playFullMatch(browser,base){
  await click('#choose')
  faction=1
  await click('#factions input[value="1"]')
- const initial=await start()
- const control=deal
+ const {initial,deal:control}=await start()
  await p.clock.runFor(2000)
  await check(initial)
  await click('.player-hud .end-turn')
  await check(apply(initial,match(initial,'end')))
- await click('#reset')
+ assert.deepEqual(await observe(()=>click('#reset')),control)
  await p.clock.runFor(2000)
  await check(initial)
  let state=initial,botSteps=0,returns=0
@@ -380,9 +379,8 @@ async function playFullMatch(browser,base){
  await check(state)
  assert.notEqual(state.winner,'draw')
  assert.equal(await p.locator('#winner').textContent(),'Победитель — '+names[state.winner===0?faction:1-faction])
- await click('#repeat-deal')
+ assert.deepEqual(await observe(()=>click('#repeat-deal')),control)
  await check(initial)
- assert.deepEqual(deal,control)
  await p.clock.runFor(2000)
  await check(initial)
  assert.equal(await p.locator('.result-overlay').count(),0)
@@ -390,18 +388,16 @@ async function playFullMatch(browser,base){
  // Finish the replay quickly and exercise the other result action.
  await click('[aria-label="Журнал боя"]')
  await click('button:text-is("Сдаться")')
- await click('#new-deal')
- const fresh=deal
+ const fresh=await observe(()=>click('#new-deal'))
  assert.notEqual(fresh.seed,control.seed)
  const next=fullMatch(faction,fresh.seed)
  await check(next)
  assert.deepEqual(fresh.sides,next.sides.map(({hand,deck})=>({hand,deck})))
  await click('.player-hud .end-turn')
  await check(apply(next,match(next,'end')))
- await click('#reset')
+ assert.deepEqual(await observe(()=>click('#reset')),fresh)
  await p.clock.runFor(2000)
  await check(next)
- assert.deepEqual(deal,fresh)
  for(const [index,revision] of [11,24,15].entries()){
   await p.selectOption('#position',{index})
   await p.locator('[data-revision="'+revision+'"]').waitFor()
@@ -409,5 +405,92 @@ async function playFullMatch(browser,base){
  }
  assert.deepEqual(errors,[])
  console.log('B01-11 OK',control.seed,fresh.seed,names[state.winner===0?faction:1-faction],state.turn,'turns',state.revision,'commands',{botSteps,returns})
+ await p.close()
+}
+
+// Arm a new observation before each action, even when the expected deal is identical.
+async function observeDeals(p){
+ let count=0,receive
+ await p.exposeFunction('__base01Deal',(seed,sides)=>{
+  count++
+  receive?.({seed,sides})
+ })
+ return async action=>{
+  const before=count
+  const snapshot=Promise.withResolvers()
+  receive=snapshot.resolve
+  const timeout=setTimeout(()=>snapshot.reject(Error('Missing fresh deal snapshot')),5000)
+  try{
+   const [,deal]=await Promise.all([action(),snapshot.promise])
+   assert.equal(count,before+1)
+   return deal
+  }finally{clearTimeout(timeout);receive=undefined}
+ }
+}
+
+async function directPvE(browser,base){
+ const url=base+'tests/fixtures/base01/'
+ for(const [width,height] of [[390,844],[1280,800]]){
+  const mobile=width===390
+  const p=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile})
+  p.setDefaultTimeout(6000)
+  const errors=[]
+  p.on('pageerror',e=>errors.push(e.message))
+  const press=selector=>mobile?p.locator(selector).tap():p.locator(selector).click()
+  let leaks=0
+  await p.exposeFunction('__base01Deal',()=>{leaks++})
+  await p.addInitScript(()=>{
+   window.sawBattle=false
+   new MutationObserver(()=>{
+    if(document.querySelector('.combat-shell'))window.sawBattle=true
+   }).observe(document,{childList:true,subtree:true})
+  })
+  await p.goto(url+'?pve=1'+(mobile?'':'&fx=normal'))
+  await p.locator('#factions button').waitFor()
+  assert.equal(await p.evaluate(()=>window.sawBattle),false)
+  assert.equal(await p.locator('nav:visible').count(),0)
+  await press('#factions button')
+  const shell=p.locator('.combat-shell')
+  await shell.waitFor()
+  assert.equal(await shell.evaluate(el=>el.offsetHeight),height)
+  assert.equal(await p.locator('nav:visible').count(),0)
+  assert.equal(await p.locator('.hand-card').count(),4)
+  await press('.hand-card:first-child')
+  await press('[aria-label="Отменить выбор"]')
+  await press('.player-hud .end-turn')
+  await p.locator('[data-revision="1"][aria-busy="true"]').waitFor()
+  await p.locator('.combat-shell.player-active:not([data-revision="1"])').waitFor()
+  if(mobile){
+   for(const action of ['#repeat-deal','#new-deal']){
+    await press('[aria-label="Журнал боя"]')
+    await press('button:text-is("Сдаться")')
+    await press(action)
+    await p.locator('[data-revision="0"]').waitFor()
+   }
+  }
+  await press('.player-hud .end-turn')
+  await press('[aria-label="Покинуть бой"]')
+  await p.locator('#factions button').waitFor()
+  await p.waitForTimeout(500)
+  assert.equal(await shell.count(),0)
+  assert.equal(await p.evaluate(()=>'arenaCommands' in window),false)
+  assert.equal(leaks,0)
+  assert.deepEqual(errors,[])
+  console.log('Direct PvE OK',width,height)
+  await p.close()
+ }
+ const p=await browser.newPage()
+ const observe=await observeDeals(p)
+ await p.goto(url+'?seed=15')
+ await p.locator('[data-revision="11"]').waitFor()
+ await p.selectOption('#position','full')
+ const click=s=>p.locator(s).click()
+ const first=await observe(()=>click('#factions button'))
+ assert.equal(first.seed,15)
+ await click('[aria-label="Журнал боя"]')
+ await click('button:text-is("Сдаться")')
+ assert.deepEqual(await observe(()=>click('#repeat-deal')),first)
+ assert.deepEqual(await observe(()=>click('#reset')),first)
+ console.log('Fresh snapshots OK: start, repeat, reset')
  await p.close()
 }

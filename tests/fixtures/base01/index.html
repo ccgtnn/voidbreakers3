@@ -4,10 +4,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>База 01 · Строй против стихий</title>
 <style>
-#demo nav{display:flex;justify-content:center;align-items:center;gap:4px;height:44px;background:#171b25}
+#demo nav:not([hidden]){display:flex;justify-content:center;align-items:center;gap:4px;height:44px;background:#171b25}
 #demo nav :is(button,select){height:36px;border-radius:6px;background:#262d3c;color:#ffe1a9;border:1px solid #806c48;padding:0 7px;font-size:13px}
-#demo .battle-screen{min-height:calc(100dvh - 44px)}
-#demo .combat-shell{height:calc(100dvh - 44px)}
+#demo:has(nav:not([hidden])) .battle-screen{min-height:calc(100dvh - 44px)}
+#demo:has(nav:not([hidden])) .combat-shell{height:calc(100dvh - 44px)}
 #demo .unit-portrait:not(:has(img))::before{content:attr(title);display:block;text-align:center;font-size:9px;line-height:1.05;overflow-wrap:anywhere;max-height:3.2em;overflow:hidden;margin:5px 1px 0}
 #factions{max-width:400px;margin:clamp(24px,12vh,120px) auto;padding:20px}
 #factions h1{font:28px Georgia,serif;color:#ffe1a9;margin:0}
@@ -19,7 +19,7 @@
 #factions button{width:100%;padding:12px;background:#edc786;color:#211a12;border:0;border-radius:9px;cursor:pointer;font-weight:700}
 </style>
 <div id="demo">
-<nav aria-label="Позиции из игровой пробы">
+<nav hidden aria-label="Позиции из игровой пробы">
 <select id="position" aria-label="Позиция">
 <option>1 · Проповедник</option><option>2 · Стихии</option><option>3 · Парад</option>
 <option value="full">Полная партия</option>
@@ -40,6 +40,8 @@ import '../../../src/style.css'
 import {BattleArena,opponentDelay} from '../../../src/modules/battle-view/index.ts'
 import {cardArtUrl} from '../../../src/modules/cards/index.ts'
 import {apply,botCommand,botTurn,isFull,catalog,facing,fullMatch,newSeed,position,positions,run} from './scene.mjs'
+const params=new URLSearchParams(location.search)
+const direct=params.get('pve')==='1'
 const select=document.querySelector('#position')
 const names=['Орден Солнца','Коллегия стихий']
 const art=['vb2-069','vb2-068']
@@ -48,7 +50,7 @@ const choose=document.querySelector('#choose')
 let faction=0
 // The engine advances its own seed while shuffling. Keep the original for replay.
 let dealSeed
-const control=new URLSearchParams(location.search).get('seed')==='15'
+const control=params.get('seed')==='15'
 function newDeal(){
  dealSeed=newSeed(dealSeed)
  reset()
@@ -64,9 +66,10 @@ names.forEach((name,i)=>{
  picker.querySelector('button').before(label)
 })
 const current=shallowRef()
-const motion=new URLSearchParams(location.search).get('fx')==='normal'
+const motion=params.get('fx')==='normal'
+const trace=motion&&!direct
 // Observe every emission before the fixture can discard stale commands.
-if(motion)window.arenaCommands=[]
+if(trace)window.arenaCommands=[]
 let generation=0,timer
 function advance(state,command){
  const next=apply(state,command)
@@ -95,10 +98,10 @@ function reset(line,picking=false){
   return
  }
  if(full)line=undefined
- if(motion&&(full||current.value?.matchId==='base01-full'))window.arenaCommands=[]
+ if(trace&&(full||current.value?.matchId==='base01-full'))window.arenaCommands=[]
  const state=full?fullMatch(faction,dealSeed):position(index)
  // Only the Chromium test installs this observer. Never pass private decks to the arena.
- if(full)window.__base01Deal?.(dealSeed,state.sides.map(({hand,deck})=>({hand,deck})))
+ if(full&&!direct)window.__base01Deal?.(dealSeed,state.sides.map(({hand,deck})=>({hand,deck})))
  current.value=line===undefined?state:run(state,positions[index].lines[line])
 }
 function showPicker(){reset(undefined,true)}
@@ -113,7 +116,13 @@ picker.onsubmit=event=>{
 document.querySelector('#reset').onclick=()=>reset()
 document.querySelector('#a').onclick=()=>reset(0)
 document.querySelector('#b').onclick=()=>reset(1)
-reset()
+if(direct){
+ select.value='full'
+ showPicker()
+}else{
+ document.querySelector('#demo nav').hidden=false
+ reset()
+}
 createApp({render(){
  const state=current.value
  if(!state)return null
@@ -124,7 +133,7 @@ createApp({render(){
   busy:botTurn(state),error:'',reducedMotion:!motion,onLeave:isFull(state)?showPicker:()=>reset(),onRestart:()=>reset(),
   onCommand:a=>{
    if(isFull(state)&&(state!==current.value||botTurn(state)))return
-   if(motion)window.arenaCommands.push(a)
+   if(trace)window.arenaCommands.push(a)
    const command=original(a)
    if(state===current.value&&command)advance(state,command)
   }},select.value==='full'?{
