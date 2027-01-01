@@ -130,3 +130,14 @@
 .turn-report strong,.turn-report span{overflow-wrap:anywhere}
 .turn-report span{font-variant-numeric:tabular-nums}
 .board-slot.attacking .unit-portrait{z-index:2;pointer-events:none}
+
+/* The entire legal row is one touch control, including the gutters. */
+.board-row.row-legal{position:relative;border-radius:12px;background:#94ebbb12;box-shadow:inset 0 0 0 2px #a6e8b3}
+.row-choice{position:absolute;inset:0;z-index:3;border:0;background:transparent;border-radius:inherit;cursor:crosshair;touch-action:none}
+.board-row.row-legal:is(.row-aim,:has(.row-choice:is(:hover,:active,:focus-visible))){
+ background:#ffcb5630;box-shadow:inset 0 0 0 2px #ffdc83,0 0 10px #ffbb4880
+}
+.row-legal:is(.row-aim,:has(.row-choice:is(:hover,:active,:focus-visible))) .board-slot .unit-portrait{
+ outline:2px solid #ffe197;box-shadow:0 0 12px #ffbe49
+}
+.drag-ghost.row-drag{opacity:.42}

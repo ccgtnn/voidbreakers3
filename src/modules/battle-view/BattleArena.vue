@@ -43,13 +43,32 @@ const placeable=(slot:Slot)=>plays.value.some(a=>a.slot===slot)
 const same=(a:Target|undefined,b:Target|undefined)=>!!a&&!!b&&a.kind===b.kind&&a.side===b.side&&(a.kind==='hero'||a.kind==='unit'&&b.kind==='unit'&&a.slot===b.slot&&a.uid===b.uid||a.kind==='row'&&b.kind==='row'&&a.row===b.row)
 function unitTarget(side:Side,slot:Slot):UnitTarget|undefined {const u=props.view.fighters[side].board[slot];return u?{kind:'unit',side,slot,uid:u.uid}:undefined}
 const targetable=(t:Target|undefined)=>targets.value.some(a=>same(a,t))
+// Keep the original legal command, including the placement for deploy effects.
+const rowPlays=computed(()=>{
+ const rows=new Map<string,Play>()
+ if(active.value)for(const a of plays.value){
+  const t=a.target
+  if(t?.kind==='row'&&a.slot===placement.value&&a.revision===props.view.revision)
+   rows.set(t.side+':row:'+t.row,a)
+ }
+ return rows
+})
+const aimedRow=ref<string>()
+function rowAt(x:number,y:number){
+ return document.elementFromPoint(x,y)?.closest<HTMLElement>('[data-row]')?.dataset.row
+}
+function move(e:PointerEvent){
+ moveGesture(e)
+ if(drag.value?.id===e.pointerId&&drag.value.moved&&rowPlays.value.size)
+  aimedRow.value=rowAt(e.clientX,e.clientY)
+}
 const ghost=ref<HTMLElement>()
 let dragged:DOMRect|undefined
 let submitted:{handUid:number;from:DOMRect}|undefined
-function clear(){dragged=undefined;handUid.value=undefined;placement.value=undefined;attacker.value=undefined;inspected.value=undefined}
+function clear(){aimedRow.value=undefined;dragged=undefined;handUid.value=undefined;placement.value=undefined;attacker.value=undefined;inspected.value=undefined}
 // Keep only the first intent while the previous hit still owns the board.
 function send(a:Command|undefined){
- if(!a||!active.value||queued.value)return
+ if(!a||!active.value||queued.value||a.revision!==props.view.revision)return
  submitted=a.kind==='play'&&a.slot!==undefined&&dragged?{handUid:a.handUid,from:dragged}:undefined
  clear()
  if(frame.value.pending)queued.value=a
@@ -108,6 +127,7 @@ const hint=computed(()=>{
     if(card.value?.kind==='unit'&&player.value.board.every(Boolean))return 'Нет места на поле'
     return 'Нет доступного розыгрыша'
    }
+   if(rowPlays.value.size)return rowPlays.value.values().next().value?.target?.side===1?'Выбери ряд противника':'Выбери свой ряд'
    if(card.value?.kind==='unit')return placement.value===undefined?'Выбери свободное место':'Выбери цель эффекта'
    if(cast.value)return 'Разыграй заклинание'
    return 'Выбери цель заклинания'
@@ -122,9 +142,15 @@ const marks=(side:Side,slot?:Slot)=>visibleMarks(
  feedback.value.marks.get(slot===undefined?'hero:'+side:side+':'+slot),
  slot===undefined?undefined:fighters.value[side].board[slot]?.uid)
 const attacking=(side:Side,slot:Slot)=>feedback.value.attackers.has(fighters.value[side].board[slot]?.uid??-1)
-const {drag,released,down:beginDrag,move,up,cancel,captureClick,resetClick,finishTouch}=useBattleGesture(
+const {drag,released,down:beginDrag,move:moveGesture,up,cancel,captureClick,resetClick,finishTouch}=useBattleGesture(
  origin=>origin.kind==='card'?selectHand(origin.value):selectUnit(0,origin.value as Slot),
  (origin,x,y)=>{
+  if(origin.kind==='card'&&rowPlays.value.size){
+   const command=rowPlays.value.get(rowAt(x,y)??'')
+   if(command)send(command)
+   else clear()
+   return
+  }
   const hit=document.elementFromPoint(x,y)?.closest<HTMLElement>('[data-slot], [data-hero], [data-field]')
   if(origin.kind==='card'){
    if(!hit || !hand.value || y>=hand.value.getBoundingClientRect().top){clear();return}
@@ -200,8 +226,9 @@ function concede(){send(props.legal.find(a=>a.kind==='concede'))}
    </div>
    <div class="combat-board" data-field :style="{backgroundImage:'url('+forge+')'}">
     <template v-for="side in ([1,0] as const)" :key="side">
-     <div v-for="(row,r) in ROWS" :key="side+':'+r" class="board-row" :data-row="side+':row:'+r" :class="[focus(side+':row:'+r),side===1?'foe-row':'own-row']">
-      <button v-for="slot in row" :key="slot" class="board-slot" :class="{...focus(side+':'+slot),occupied:!!fighters[side].board[slot],attacking:attacking(side,slot),ready:side===0&&ready(slot),placeable:side===0&&placeable(slot),targetable:targetable(unitTarget(side,slot)),chosen:side===0&&(attacker?.slot===slot||placement===slot)}" :data-slot="side+':'+slot" :data-unit-uid="fighters[side].board[slot]?.uid" :aria-label="(side===0?'Ваш':'Вражеский')+' слот '+(slot+1)+(fighters[side].board[slot]?' · '+catalog[fighters[side].board[slot]!.cardId]?.name:'')" @pointerdown="side===0&&down($event,'unit',slot)" @click="chooseSlot(side,slot)">
+     <div v-for="(row,r) in ROWS" :key="side+':'+r" class="board-row" :data-row="side+':row:'+r" :class="[focus(side+':row:'+r),side===1?'foe-row':'own-row',{'row-legal':rowPlays.has(side+':row:'+r),'row-aim':aimedRow===side+':row:'+r}]">
+      <button v-if="rowPlays.has(side+':row:'+r)" class="row-choice" :aria-label="(side===1?'Ряд противника ':'Ваш ряд ')+(Number(r)+1)" @click="send(rowPlays.get(side+':row:'+r))"></button>
+      <button v-for="slot in row" :key="slot" class="board-slot" :inert="rowPlays.size>0" :class="{...focus(side+':'+slot),occupied:!!fighters[side].board[slot],attacking:attacking(side,slot),ready:side===0&&ready(slot),placeable:side===0&&placeable(slot),targetable:targetable(unitTarget(side,slot)),chosen:side===0&&(attacker?.slot===slot||placement===slot)}" :data-slot="side+':'+slot" :data-unit-uid="fighters[side].board[slot]?.uid" :aria-label="(side===0?'Ваш':'Вражеский')+' слот '+(slot+1)+(fighters[side].board[slot]?' · '+catalog[fighters[side].board[slot]!.cardId]?.name:'')" @pointerdown="side===0&&down($event,'unit',slot)" @click="chooseSlot(side,slot)">
        <UnitToken v-if="fighters[side].board[slot]" :key="fighters[side].board[slot]!.uid" :unit="fighters[side].board[slot]!" :card="catalog[fighters[side].board[slot]!.cardId]!" :url="art(catalog[fighters[side].board[slot]!.cardId]!.artId)"/>
        <span v-else class="empty-slot"></span>
        <span v-for="(mark,i) in marks(side,slot)" :key="mark.id" class="event-float" :class="mark.kind" :style="markStyle(mark.id,i)">{{mark.label}}</span>
@@ -244,7 +271,7 @@ function concede(){send(props.legal.find(a=>a.kind==='concede'))}
    </div>
    <FxLayer :tick="tick" :plan="fxPlan" :reduced-motion="reducedMotion"/>
   </div>
-  <div ref="ghost" v-if="floating?.moved&&floating.kind==='card'&&card" class="drag-ghost" :style="{left:floating.x+'px',top:floating.y+'px'}"><CardFace :card="card" :url="art(card.artId)"/></div>
+  <div ref="ghost" v-if="floating?.moved&&floating.kind==='card'&&card" class="drag-ghost" :class="{'row-drag':rowPlays.size}" :style="{left:floating.x+'px',top:floating.y+'px'}"><CardFace :card="card" :url="art(card.artId)"/></div>
   <div v-if="historyOpen" class="combat-overlay" @click.self="historyOpen=false"><section role="dialog" aria-modal="true" class="combat-dialog"><button class="dialog-close" aria-label="Закрыть журнал" @click="historyOpen=false">×</button><h2>Журнал боя</h2><ol><li v-for="(line,i) in history.slice().reverse()" :key="i">{{line}}</li></ol><button class="dialog-secondary" @click="historyOpen=false">Вернуться в бой</button><button class="dialog-secondary" :disabled="busy" @click="historyOpen=false;concede()">Сдаться</button></section></div>
   <div v-if="view.winner!==null && !frame.pending" class="combat-overlay result-overlay"><section class="combat-dialog result" role="dialog" aria-modal="true"><img class="result-emblem" :src="art(playerArt)" alt=""><h2>{{winnerText}}</h2><p>{{Math.ceil(view.turn/2)}} раундов</p><slot name="resultActions"><button class="end-turn" @click="emit('restart')">Сыграть снова</button><button class="dialog-secondary" @click="leave">Выбор колоды</button><a class="dialog-secondary" href="#/">Главное меню</a></slot></section></div>
  </main>

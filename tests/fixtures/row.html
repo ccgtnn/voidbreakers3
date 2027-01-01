@@ -1,0 +1,50 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<div id="app"></div>
+<script type="module">
+import { createApp,h,shallowRef } from 'vue'
+import '../../src/style.css'
+import Arena from '../../src/modules/battle-view/BattleArena.vue'
+import { startBattle,dispatch,getLegalActions,project } from '../../src/modules/battle/index.ts'
+import { createCatalog } from '../../src/shared/contracts/catalog.ts'
+import { cardArtUrl } from '../../src/modules/cards/index.ts'
+
+const params=new URLSearchParams(location.search)
+const base={faction:'fixture',rarity:'common',cost:0,artId:'vb2-067',text:''}
+const unit={...base,id:'guard',name:'Страж',kind:'unit',attack:1,health:4,abilities:[]}
+const spell=(id,name,aim)=>({...base,id,name,kind:'spell',aim,cost:1,artId:'vb2-002',
+ text:'Наносит 2 урона '+(id==='hit'?'одной цели.':id==='ally'?'своему ряду.':'вражескому ряду.'),
+ effect:{kind:'damage',amount:2,scope:id==='hit'?'chosen':'chosenRow'}})
+const catalog=createCatalog([unit,spell('row','Залп','enemyRow'),spell('ally','Учения','allyRow'),spell('hit','Удар','enemyCharacter')])
+const deck=Array(15).fill('guard')
+let state=startBattle(catalog,{matchId:'row-test',catalogVersion:'fixture',decks:[['row','ally','hit',...deck],deck],seed:42,shuffle:false})
+const legal=()=>getLegalActions(catalog,state,state.active)
+function apply(command){
+ const result=dispatch(catalog,state,command)
+ if(!result.ok)throw Error(result.reason)
+ state=result.state
+}
+const end=()=>apply(legal().find(a=>a.kind==='end'))
+// Build both boards through legal plays. Draw enough guards for full rows.
+for(let i=0;i<3;i++){end();end()}
+for(let side=0;side<2;side++){
+ for(let i=0;i<Number(params.get('count')??2);i++)
+  apply(legal().find(a=>a.kind==='play'&&a.slot===i+4*Number(params.get('row'))))
+ end()
+}
+const snapshot=()=>({revision:state.revision,mana:state.sides[0].mana,hand:state.sides[0].hand,
+ boards:state.sides.map(s=>s.board.map(u=>u?.health??null))})
+const commands=[]
+const props=shallowRef()
+function refresh(){
+ const view=project(state,0)
+ props.value={view,legal:legal().filter(a=>a.target?.kind!=='row'||String(a.target.row)!==params.get('exclude'))}
+ window.report={commands,state:snapshot(),events:view.events}
+}
+window.advance=()=>{end();end();refresh()}
+refresh()
+window.before={state:snapshot(),rows:props.value.legal.filter(a=>a.target?.kind==='row')}
+createApp({render:()=>h(Arena,{...props.value,catalog,art:cardArtUrl,playerName:'Игрок',enemyName:'Соперник',
+ playerArt:'vb2-067',enemyArt:'vb2-002',busy:false,error:'',reducedMotion:true,
+ onCommand:a=>{commands.push(a);apply(a);refresh()}})}).mount('#app')
+</script>
