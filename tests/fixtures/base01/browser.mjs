@@ -6,7 +6,8 @@ await server.listen()
 let browser
 try{
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium'})
- if(process.argv.includes('--reset'))await rapidInput(browser,server.resolvedUrls.local[0],true)
+ if(process.argv.includes('--touch-rows'))await touchRows(browser,server.resolvedUrls.local[0])
+ else if(process.argv.includes('--reset'))await rapidInput(browser,server.resolvedUrls.local[0],true)
  else if(process.argv.includes('--rapid'))await rapidInput(browser,server.resolvedUrls.local[0])
  else for(const [width,height,touch] of [[390,844,true],[1280,800,false]]){
   const p=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch})
@@ -172,5 +173,85 @@ async function rapidInput(browser,base,resetBeforeContact=false){
  assert.deepEqual(await read(),done)
  assert.deepEqual(errors,[])
  console.log('B01-04 OK',done)
+ await p.close()
+}
+
+// --touch-rows: the arena always displays the active player at side 0.
+// Compare emissions with that view and map them back to legal engine commands.
+async function touchRows(browser,base){
+ const {position,match,apply,facing}=await import('./scene.mjs')
+ const start=position(1)
+ const ice=match(start,'24::er1'),frozen=apply(start,ice)
+ const fire=match(frozen,'34::er0'),burned=apply(frozen,fire)
+ const end=match(burned,'end'),passed=apply(burned,end)
+ const steps=[[start,ice],[frozen,fire],[burned,end]]
+ const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'no-preference'})
+ const errors=[]
+ p.on('pageerror',e=>errors.push(e.message))
+ p.setDefaultTimeout(4000)
+ await p.goto(base+'tests/fixtures/base01/?fx=normal')
+ await p.locator('[data-revision="11"]').waitFor()
+ await p.selectOption('#position',{index:1})
+ await p.locator('[data-revision="24"]').waitFor()
+ const time=await p.evaluate(()=>Date.now())
+ await p.clock.install({time:new Date(time)})
+ await p.clock.pauseAt(new Date(time+1000))
+ async function tap(selector){
+  await p.clock.runFor(1)
+  const box=await p.locator(selector).boundingBox()
+  assert.ok(box,selector)
+  await p.touchscreen.tap(box.x+box.width/2,box.y+box.height/2)
+ }
+ async function check(state,count,mana){
+  const actual=await p.evaluate(()=>({
+   commands:window.arenaCommands,
+   revision:Number(document.querySelector('.combat-shell').dataset.revision),
+   mana:parseInt(document.querySelector('.player-mana b').textContent,10),
+   hand:Array.from(document.querySelectorAll('.hand-card'),el=>Number(el.dataset.handUid))
+  }))
+  assert.equal(actual.commands.length,count)
+  actual.commands.forEach((cmd,i)=>{
+   const [prior,expected]=steps[i],ui=facing(prior)
+   const legal=ui.legal.find(a=>a.kind===cmd.kind&&a.handUid===cmd.handUid&&a.target?.row===cmd.target?.row)
+   assert.deepEqual(cmd,legal)
+   assert.deepEqual(ui.original(legal),expected)
+  })
+  assert.equal(actual.revision,24+count)
+  assert.equal(actual.mana,mana)
+  assert.deepEqual(actual.hand,state.sides[state.active].hand.map(h=>h.uid))
+ }
+ async function board(state,side){
+  const slots=await p.locator('.board-slot.occupied').evaluateAll(list=>list.map(el=>[
+   el.dataset.slot,Number(el.querySelector('.unit-hp').textContent),!!el.querySelector('.frost')
+  ]))
+  assert.deepEqual(slots,state.sides[0].board.flatMap((u,i)=>u?[[side+':'+i,u.health,!!u.frozenUntil]]:[]))
+ }
+ await check(start,0,6)
+ await board(start,1)
+ await tap('[data-card-id="VB2-024"]')
+ await tap('[data-row="1:row:1"] .row-choice')
+ await p.clock.runFor(60)
+ await tap('[data-card-id="VB2-034"]')
+ await tap('[data-row="1:row:0"] .row-choice')
+ assert.equal(await p.locator('.combat-toolbar p').textContent(),'Действие принято')
+ assert.equal(await p.locator('.battle-fx').getAttribute('data-running'),'true')
+ await check(frozen,1,3)
+ // Between the two contacts, all four soldiers still stand.
+ await p.clock.runFor(240)
+ await check(burned,2,0)
+ await board(frozen,1)
+ assert.deepEqual(frozen.sides[0].board.flatMap((u,i)=>u?.frozenUntil?[i]:[]),[4,5])
+ assert.deepEqual(burned.events.filter(e=>e.kind==='damage').map(e=>e.target.slot),[0,1,2,3])
+ await p.clock.runFor(1200)
+ await check(burned,2,0)
+ await board(burned,1)
+ await tap('.player-hud .end-turn')
+ await check(passed,3,passed.sides[0].mana)
+ await p.clock.runFor(1400)
+ await check(passed,3,passed.sides[0].mana)
+ await board(passed,0)
+ assert.equal(await p.locator('.own-row .frost').count(),2)
+ assert.deepEqual(errors,[])
+ console.log('B01-06 OK: 24 → 25 queued → 26 → 27',ice,fire)
  await p.close()
 }
