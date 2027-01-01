@@ -13,11 +13,13 @@ import { presentImpact, type Display } from './fx/impact'
 import { planFeedback } from './fx/plan'
 import { useBattleGesture } from './useBattleGesture'
 import './arena.css'
+import './hand.css'
 const props=defineProps<{view:BattleView;legal:readonly Command[];catalog:Catalog;art:(id:ArtId)=>string|undefined;playerName:string;enemyName:string;playerArt:ArtId;enemyArt:ArtId;busy:boolean;error:string;reducedMotion:boolean}>()
 const emit=defineEmits<{command:[Command];restart:[];leave:[]}>()
 const forge=new URL('./art/forge.webp',import.meta.url).href
 type Play=Extract<Command,{kind:'play'}>
 type Attack=Extract<Command,{kind:'attack'}>
+const hand=ref<HTMLElement>()
 const handUid=ref<number>(),placement=ref<Slot>(),attacker=ref<UnitTarget>(),inspected=ref<string>()
 const historyOpen=ref(false)
 const history=ref<string[]>([])
@@ -61,7 +63,6 @@ function leave(){
 }
 function selectHand(uid:number){
  if(queued.value)return
- if(!active.value){clear();inspected.value=props.view.hand.find(h=>h.uid===uid)?.cardId;return}
  if(handUid.value!==uid){clear();handUid.value=uid}
 }
 function selectUnit(side:Side,slot:Slot){
@@ -97,7 +98,11 @@ const hint=computed(()=>{
  if(!active.value)return action.value?.play?'Противник разыгрывает карту':action.value?'Атака противника':'Противник делает ход…'
  if(attacker.value)return 'Выбери цель атаки'
  if(selected.value){
-   if(!plays.value.length)return 'Недостаточно маны или нет допустимой цели'
+   if(!plays.value.length){
+    if(card.value && card.value.cost>player.value.mana)return 'Не хватает маны'
+    if(card.value?.kind==='unit'&&player.value.board.every(Boolean))return 'Нет места на поле'
+    return 'Нет доступного розыгрыша'
+   }
    if(card.value?.kind==='unit')return placement.value===undefined?'Выбери свободное место':'Выбери цель эффекта'
    if(cast.value)return 'Разыграй заклинание'
    return 'Выбери цель заклинания'
@@ -116,15 +121,22 @@ const {drag,down:beginDrag,move,up,cancel,captureClick,resetClick,finishTouch}=u
  origin=>origin.kind==='card'?selectHand(origin.value):selectUnit(0,origin.value as Slot),
  (origin,x,y)=>{
   const hit=document.elementFromPoint(x,y)?.closest<HTMLElement>('[data-slot], [data-hero], [data-field]')
-  if(!hit)return
-  if(origin.kind==='card'&&cast.value&&hit.closest('[data-field]')){send(cast.value);return}
-  if(hit.hasAttribute('data-slot')){
+  if(origin.kind==='card'){
+   if(!hit || !hand.value || y>=hand.value.getBoundingClientRect().top){clear();return}
+   if(cast.value&&hit.closest('[data-field]')){send(cast.value);return}
+  }
+  if(hit?.hasAttribute('data-slot')){
    const [side,slot]=(hit.dataset.slot??'').split(':').map(Number)
-   if((side===0||side===1)&&slot!==undefined&&slot>=0&&slot<8)chooseSlot(side,slot as Slot)
-  }else if(hit.hasAttribute('data-hero')){
+   if((side===0||side===1)&&slot!==undefined&&slot>=0&&slot<8){
+    chooseSlot(side,slot as Slot)
+    // A legal deployment may still need a target.
+    if(origin.kind==='card'&&side===0&&placement.value===slot&&placeable(slot as Slot))return
+   }
+  }else if(hit?.hasAttribute('data-hero')){
    const side=Number(hit.dataset.hero);if(side===0||side===1)chooseTarget({kind:'hero',side})
-  }else if(origin.kind==='card'&&cast.value)send(cast.value)
- }
+  }
+  if(origin.kind==='card')clear()
+ },clear
 )
 function down(e:PointerEvent,kind:'card'|'unit',value:number){
  if(!active.value||queued.value)return
@@ -194,15 +206,26 @@ function concede(){send(props.legal.find(a=>a.kind==='concede'))}
     <button class="end-turn" :disabled="!active || !!queued" @click="end">{{active?'Конец хода':'Ожидание'}}</button>
    </div>
    <div class="card-detail" aria-live="polite">
-    <template v-if="card"><div><strong>{{card.name}} <small>· {{card.cost}} маны<template v-if="card.kind==='unit'"> · {{card.attack}}/{{card.health}}</template></small></strong><span>{{card.text}}</span></div><button v-if="cast" class="cast-button" @click="send(cast)">Разыграть</button><button class="dismiss-button" aria-label="Отменить выбор" @click="clear">×</button></template>
+    <template v-if="card">
+     <div class="hand-preview" :style="{'--preview-art':'url('+art(card.artId)+')'}">
+      <strong><b class="preview-price" :aria-label="card.cost+' маны'">{{card.cost}}</b>{{card.name}}
+       <small v-if="card.kind==='unit'" aria-label="Атака и здоровье">{{card.attack}} / {{card.health}}</small>
+      </strong>
+      <span>{{card.text}}</span>
+     </div>
+     <aside class="preview-controls">
+      <button class="dismiss-button" aria-label="Отменить выбор" @click="clear">×</button>
+      <button v-if="cast" class="cast-button" @click="send(cast)">Разыграть</button>
+     </aside>
+    </template>
     <div v-else-if="action || summary.cards || summary.changes" class="turn-report">
      <strong>{{action?.line || ('Ваш ход · ' + (summary.cards || 'Итог атаки'))}}</strong>
      <span>{{summary.changes || (active ? 'Карты противника за ход' : 'Ход противника')}}</span>
     </div>
     <div v-else><strong>{{active?'Ваш ход':'Ход противника'}} · {{Math.ceil(view.turn/2)}}</strong><span>Нажми карту или перетащи её на поле.</span></div>
    </div>
-   <div class="combat-hand" :class="{'crowded':view.hand.length>5}" aria-label="Ваша рука">
-    <button v-for="h in view.hand" :key="h.uid" class="hand-card" :class="{selected:h.uid===handUid,unaffordable:!hasAction(h.uid)}" :aria-label="catalog[h.cardId]?.name" @pointerdown="down($event,'card',h.uid)" @click="selectHand(h.uid)" :data-hand-uid="h.uid" :data-card-id="h.cardId">
+   <div ref="hand" class="combat-hand" :class="{'crowded':view.hand.length>5}" aria-label="Ваша рука">
+    <button v-for="h in view.hand" :key="h.uid" class="hand-card" :class="{selected:h.uid===handUid,playable:hasAction(h.uid)}" :aria-pressed="h.uid===handUid" :aria-label="catalog[h.cardId]?.name" @pointerdown="down($event,'card',h.uid)" @click="selectHand(h.uid)" :data-hand-uid="h.uid" :data-card-id="h.cardId">
      <CardFace :card="catalog[h.cardId]!" :url="art(catalog[h.cardId]!.artId)"/>
     </button>
    </div>

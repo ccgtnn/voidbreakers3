@@ -1,5 +1,6 @@
 // Real UI integration: the browser receives only a deterministic random seed.
 // An independent engine instance is the oracle, never a hook into the Vue match.
+import { handInput } from './hand-smoke.mjs'
 import { rapidInput } from './rapid-input.mjs'
 import assert from 'node:assert/strict'
 import path from 'node:path'
@@ -232,7 +233,7 @@ async function fullMatch(browser,base,config){
 
 async function crowdedHandAndTimers(browser,base){
  // Both reduced-motion and regular animation paths, and a full ten-card hand.
- const config={width:320,height:740,touch:true,seed:1,deck:0,reducedMotion:true}
+ const config={width:320,height:568,touch:true,seed:1,deck:0,reducedMotion:true}
  const {p,context,errors}=await setupPage(browser,base,config)
  try{
   let s=stateFor(config.seed,config.deck)
@@ -251,15 +252,20 @@ async function crowdedHandAndTimers(browser,base){
   await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
   await p.waitForFunction(()=>document.querySelector('.combat-hand').scrollLeft>0)
   await check(p,s)
-  const last=p.locator('.hand-card').last()
-  await last.scrollIntoViewIfNeeded()
-  await click(p,last,true)
-  assert.ok(await scroller.evaluate(el=>el.scrollLeft>0))
-  assert.ok(await p.locator('.card-detail strong').isVisible())
-  await geometry(p)
+  for(const [width,height] of [[320,568],[390,844]]){
+   if(width!==320)await p.setViewportSize({width,height})
+   for(const index of [9,0]){
+    const h=p.locator('.hand-card').nth(index)
+    await h.tap()
+    assert.equal(await h.getAttribute('aria-pressed'),'true')
+    assert.equal(await p.locator('.hand-preview span').innerText(),catalog[project(s,0).hand[index].cardId].text)
+    assert.equal(await p.locator(shell).getAttribute('data-revision'),String(s.revision))
+    await geometry(p)
+   }
+   await screenshot(p,'battle-ten-cards-'+width)
+  }
   assert.equal(await p.locator('.battle-fx').getAttribute('data-running'),'false')
   assert.equal(await p.locator('.battle-fx').evaluate(el=>el.width*el.height),1)
-  await screenshot(p,'battle-ten-cards-320')
   await click(p,p.getByRole('button',{name:'Журнал боя'}),true)
   await click(p,p.getByRole('button',{name:'Сдаться'}),true)
   await p.getByRole('heading',{name:'Поражение'}).waitFor()
@@ -331,6 +337,7 @@ async function crowdedHandAndTimers(browser,base){
  }finally{await normal.context.close()}
 }
 export async function runBattleSmoke(browser,base){
+ for(const [w,h] of [[320,568],[390,844]])await handInput(browser,base,{setupPage,geometry,drag,touchSession},w,h)
  for(const mode of ['end','reuse','leave','fast'])await rapidInput(setupPage,browser,base,mode)
  const story=await fullMatch(browser,base,{width:320,height:740,touch:true,seed:19,deck:0,campaign:true})
  assert.equal(story.winner,0,'first chapter victory')

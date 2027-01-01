@@ -5,7 +5,7 @@ type Gesture=Origin & {id:number;type:string;startX:number;startY:number;x:numbe
 type Tap={id:number;target:HTMLElement;x:number;y:number;moved:boolean}
 
 /** Pointer input only. The arena resolves drops against its current legal commands. */
-export function useBattleGesture(begin:(origin:Origin)=>void,drop:(origin:Origin,x:number,y:number)=>void){
+export function useBattleGesture(begin:(origin:Origin)=>void,drop:(origin:Origin,x:number,y:number)=>void,abort:()=>void){
  const drag=ref<Gesture>()
  let tap:Tap|undefined,pendingTap:HTMLElement|undefined,suppressClick=false,pendingDrop:number|undefined
  function resetClick(e:PointerEvent){
@@ -67,7 +67,12 @@ export function useBattleGesture(begin:(origin:Origin)=>void,drop:(origin:Origin
   if(target?.isConnected)target.click()
  }
  function cancel(e?:PointerEvent){
-  if(!e||drag.value?.id===e.pointerId)drag.value=undefined
+  const d=drag.value
+  if(e&&d?.id===e.pointerId&&d.moved){
+   suppressClick=true
+   abort()
+  }
+  if(!e||d?.id===e.pointerId)drag.value=undefined
   if(!e||tap?.id===e.pointerId)tap=undefined
   if(!e)pendingTap=undefined
   if(!e&&pendingDrop!==undefined){cancelAnimationFrame(pendingDrop);pendingDrop=undefined}
