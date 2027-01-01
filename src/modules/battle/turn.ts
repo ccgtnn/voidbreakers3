@@ -35,7 +35,7 @@ export function begin(c:Catalog,b:BattleState,side:Side,budget:Resolution){
   b.active=side;b.playedThisTurn=false;b.turn++;const f=b.sides[side]
   f.turns++;f.maxMana=Math.min(b.rules.maxMana,f.maxMana+1);f.mana=f.maxMana
   for(const u of f.board)if(u){u.canAttack=true;u.heroRestricted=false}
-  emit(b,{kind:'turn',side,turn:b.turn,mana:f.mana});draw(b,side);sweep(c,b,budget)
+  emit(b,{kind:'turn',side,turn:b.turn,mana:f.mana});draw(c,b,side);sweep(c,b,budget)
   if(b.winner===null)listeners(c,b,side,budget,'turnStart')
 }
 export function end(c:Catalog,b:BattleState,side:Side,budget:Resolution){

@@ -2,7 +2,7 @@ import type { CharacterTarget, Side, Target, UnitTarget } from '../../shared/con
 import { other } from '../../shared/contracts/battle.ts'
 import type { Catalog, Effect, EffectScope, Trigger } from '../../shared/contracts/cards.ts'
 import { emit, ResolutionLimit, unitView } from './events.ts'
-import { armor, damage, draw, heal, summon } from './mutations.ts'
+import { armor, buffStats, damage, draw, heal, summon } from './mutations.ts'
 import { hero, rowUnits, unitAt, units, vacant } from './targets.ts'
 import type { BattleState } from './state.ts'
 export interface Resolution { steps:number }
@@ -24,12 +24,12 @@ function resolveTargets(ctx:EffectContext,scope:EffectScope):CharacterTarget[]{
 type Handler<K extends Effect['kind']>=(ctx:EffectContext,e:Extract<Effect,{kind:K}> extends never ? Effect & {kind:K} : Extract<Effect,{kind:K}>)=>void
 // Separate data vocabulary from resolution; exact handler coverage checked by TS.
 const handlers = {
-  damage:(ctx:EffectContext,e:Extract<Effect,{scope:EffectScope;amount:number}>)=>{for(const t of resolveTargets(ctx,e.scope))damage(ctx.state,t,e.amount,ctx.source)},
+  damage:(ctx:EffectContext,e:Extract<Effect,{scope:EffectScope;amount:number}>)=>{for(const t of resolveTargets(ctx,e.scope))damage(ctx.catalog,ctx.state,t,e.amount,ctx.source)},
   heal:(ctx:EffectContext,e:Extract<Effect,{scope:EffectScope;amount:number}>)=>{for(const t of resolveTargets(ctx,e.scope))heal(ctx.catalog,ctx.state,t,e.amount,ctx.source)},
   armor:(ctx:EffectContext,e:Extract<Effect,{scope:EffectScope;amount:number}>)=>{for(const t of resolveTargets(ctx,e.scope))armor(ctx.state,t,e.amount,ctx.source)},
   woundedDamage:(ctx:EffectContext,e:Extract<Effect,{kind:'woundedDamage'}>)=>{
     for(const t of resolveTargets(ctx,e.scope)){const u=t.kind==='hero'?ctx.state.sides[t.side]:unitAt(ctx.state,t)
-      if(u)damage(ctx.state,t,u.health<u.maxHealth?e.woundedAmount:e.amount,ctx.source)}
+      if(u)damage(ctx.catalog,ctx.state,t,u.health<u.maxHealth?e.woundedAmount:e.amount,ctx.source)}
   },
   consumeTokens:(ctx:EffectContext,e:Extract<Effect,{kind:'consumeTokens'}>)=>{
     const {state,side,source}=ctx
@@ -43,9 +43,7 @@ const handlers = {
       attack:e.attack*victims.length,health:e.health*victims.length})
   },
   buffStats:(ctx:EffectContext,e:Extract<Effect,{kind:'buffStats'}>)=>{
-    for(const t of resolveTargets(ctx,e.scope)){if(t.kind!=='unit')continue;const u=unitAt(ctx.state,t);if(!u||u.health<=0)continue
-      const before=unitView(u);u.attack+=e.attack;u.health+=e.health;u.maxHealth+=e.health
-      emit(ctx.state,{kind:'buff',side:t.side,source:ctx.source,target:t,before,after:unitView(u)})}
+    for(const t of resolveTargets(ctx,e.scope))if(t.kind==='unit')buffStats(ctx.state,t,e.attack,e.health,ctx.source)
   },
   freeze:(ctx:EffectContext,e:Effect & {kind:'freeze';scope:EffectScope})=>{
     for(const t of resolveTargets(ctx,e.scope)){if(t.kind!=='unit')continue;const u=unitAt(ctx.state,t);if(!u||u.health<=0)continue
@@ -56,7 +54,7 @@ const handlers = {
     for(const t of resolveTargets(ctx,e.scope)){if(t.kind!=='unit')continue;const u=unitAt(ctx.state,t);if(!u||u.health<=0||u.ward)continue
       const before=unitView(u);u.ward=true;emit(ctx.state,{kind:'ward',side:t.side,source:ctx.source,target:t,before,after:unitView(u)})}
   },
-  draw:(ctx:EffectContext,e:Extract<Effect,{kind:'draw'}>)=>{for(let i=0;i<e.count;i++)draw(ctx.state,ctx.side)},
+  draw:(ctx:EffectContext,e:Extract<Effect,{kind:'draw'}>)=>{for(let i=0;i<e.count;i++)draw(ctx.catalog,ctx.state,ctx.side)},
   summon:(ctx:EffectContext,e:Extract<Effect,{kind:'summon'}>)=>{for(let i=0;i<e.count;i++){const slot=vacant(ctx.state,ctx.side)[0];if(slot===undefined)break;summon(ctx.catalog,ctx.state,ctx.side,e.cardId,slot)}},
   combo:(ctx:EffectContext,e:Extract<Effect,{kind:'combo'}>)=>{
     const effect=ctx.state.playedThisTurn?e.bonus:e.base

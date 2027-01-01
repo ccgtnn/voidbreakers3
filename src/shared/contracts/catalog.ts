@@ -63,6 +63,8 @@ export function createCatalog(input: readonly unknown[]): Catalog {
     requireValue(!Object.hasOwn(out,raw.id),'duplicate '+raw.id)
     requireValue(typeof raw.name==='string'&&raw.name.trim()&&typeof raw.text==='string'&&rarities.has(String(raw.rarity))&&integer(raw.cost,0,10),'metadata '+raw.id)
     requireValue(raw.aim===undefined||aims.has(String(raw.aim)),'aim '+raw.id)
+    requireValue(raw.onOwnTurnHeroLoss===undefined||raw.kind==='unit'&&
+      (raw.onOwnTurnHeroLoss==='growSelf'||raw.onOwnTurnHeroLoss==='reflectLoss'),'own-turn hero loss reaction')
     if(raw.kind==='unit'){
       requireValue(integer(raw.attack,0,1000)&&integer(raw.health,1,1000)&&Array.isArray(raw.abilities)&&raw.abilities.length<=16,'unit '+raw.id)
       requireValue(raw.token===undefined||raw.token===true,'token')

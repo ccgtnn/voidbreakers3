@@ -14,7 +14,7 @@ export function startBattle(c:Catalog,config:BattleSetup):BattleState{
   const rules=validateSetup(c,config)
   const b:BattleState={matchId:config.matchId,catalogVersion:config.catalogVersion,rules,seed:config.seed>>>0,nextUid:1,revision:0,playedThisTurn:false,turn:0,active:0,winner:null,events:[],sides:[fresh(config.decks[0],rules.heroHealth),fresh(config.decks[1],rules.heroHealth)]}
   if(config.shuffle!==false)for(const f of b.sides)shuffleDeck(b,f.deck)
-  for(const side of [0,1] as const)for(let i=0;i<rules.openingHand&&b.sides[side].deck.length;i++)draw(b,side)
+  for(const side of [0,1] as const)for(let i=0;i<rules.openingHand&&b.sides[side].deck.length;i++)draw(c,b,side)
   begin(c,b,0,{steps:0});return b
 }
 export function dispatch(c:Catalog,b:BattleState,command:Command):Result{
@@ -44,8 +44,8 @@ export function dispatch(c:Catalog,b:BattleState,command:Command):Result{
         const defender=unitAt(n,a.target),retaliation=defender?.attack??0
         source.canAttack=false
         emit(n,{kind:'attack',side:a.side,source:a.source,target:a.target})
-        damage(n,a.target,source.attack,a.source)
-        if(defender)damage(n,a.source,retaliation,a.target.kind==='unit'?a.target:undefined)
+        damage(c,n,a.target,source.attack,a.source)
+        if(defender)damage(c,n,a.source,retaliation,a.target.kind==='unit'?a.target:undefined)
         sweep(c,n,budget);break
       }
     }

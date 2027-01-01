@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>База 01 · Шесть фракций</title>
+<title>База 01 · Семь фракций</title>
 <style>
 #demo nav:not([hidden]){display:flex;justify-content:center;align-items:center;gap:4px;height:44px;background:#171b25}
 #demo nav :is(button,select){height:36px;border-radius:6px;background:#262d3c;color:#ffe1a9;border:1px solid #806c48;padding:0 7px;font-size:13px}
@@ -57,16 +57,16 @@
 }
 @media(max-height:920px){
  #factions .faction-choice:not(:has(:checked)) small{display:none}
- #factions .faction-choice:not(:has(:checked)) img{width:44px;height:44px;justify-self:center}
+ #factions .faction-choice:not(:has(:checked)) img{width:40px;height:40px;justify-self:center}
 }
 @media(max-width:360px),(max-height:640px){
  #factions{padding:6px 8px}
  #factions h1{font-size:23px}
  #factions .faction-choice small{font-size:12px;line-height:1.2}
  #opponent-row{margin:8px 0}
- #factions .faction-choice{grid-template-columns:42px 1fr 18px;gap:8px;padding:3px 7px;margin:4px 0}
+ #factions .faction-choice{grid-template-columns:42px 1fr 18px;gap:8px;padding:3px 7px;margin:3px 0}
  #factions .faction-choice img{width:42px;height:42px}
- #factions .faction-choice:not(:has(:checked)) img{width:34px;height:34px}
+ #factions .faction-choice:not(:has(:checked)) img{width:30px;height:30px}
  #factions #effects{margin:6px 0}
  #factions #effects legend{margin-bottom:4px}
  #factions #effects label{padding:6px;min-height:36px}
@@ -128,7 +128,8 @@ const factions=[
  {name:'Вольные легионы',art:'vb2-004',deck:'Абордаж под бронёй',tip:'Призывайте пиратов с натиском и копите броню.'},
  {name:'Поросль',art:'vb2-growth-14',deck:'Споровый рой',tip:'Атакуйте Спорами, усильте весь рой или скормите Споры Поглотителю.'},
  {name:'Арканум',art:'vb2-052',deck:'Генезис',tip:'Лечите раненых при Элиане, чтобы увеличить их запас здоровья.'},
- {name:'Мираж',art:'vb2-mirage-03',deck:'Песчаные клинки',tip:'Приберегите дешёвую карту, чтобы начать серию на следующем ходу.'}
+ {name:'Мираж',art:'vb2-mirage-03',deck:'Песчаные клинки',tip:'Приберегите дешёвую карту, чтобы начать серию на следующем ходу.'},
+ {name:'Культ Бездны',art:'vb2-cult-16',deck:'Кровавый ритуал',tip:'Сначала выставьте Фанатика. Урон своему герою усилит его, но может вас убить.'}
 ]
 const names=factions.map(f=>f.name)
 const extraArt=import.meta.glob('./art/*.webp',{eager:true,query:'?url',import:'default'})

@@ -4,8 +4,10 @@ import {chromium} from 'playwright-core'
 import {catalog} from './scene.mjs'
 import data from './data.json' with {type:'json'}
 
-const url=pathToFileURL('preview/VB3-Base01-6F-PvE.html').href+'?seed=15'
+const url=pathToFileURL('preview/VB3-Base01-7F-PvE.html').href+'?seed=15'
 const comboUrl=url.replace("?seed=15","?seed=762")
+const cultUrl=url.replace('?seed=15','?seed=4')
+const cultOnly=process.argv.includes('--cult')
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium'})
 try{
  const errors=[],external=[]
@@ -17,7 +19,7 @@ try{
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   p.on('requestfailed',r=>errors.push(r.url().slice(0,120)))
   p.on('request',r=>{
-   if(r.url()!==url&&r.url()!==comboUrl&&!r.url().startsWith('data:'))external.push(r.url().slice(0,120))
+   if(r.url()!==url&&r.url()!==comboUrl&&r.url()!==cultUrl&&!r.url().startsWith('data:'))external.push(r.url().slice(0,120))
   })
   await p.addInitScript(()=>{
    Object.defineProperty(window,'matchMedia',{
@@ -36,12 +38,13 @@ try{
   const mode=await p.locator('#effects input:checked').inputValue()
   await tap('#view-deck')
   const dialog=p.locator('#deck-preview[open]')
-  assert.equal(await dialog.locator('h2').textContent(),['Орден Солнца','Коллегия стихий','Вольные легионы','Поросль','Арканум','Мираж'][side])
+  assert.equal(await dialog.locator('h2').textContent(),['Орден Солнца','Коллегия стихий','Вольные легионы','Поросль','Арканум','Мираж','Культ Бездны'][side])
   const rows=await dialog.locator('li').evaluateAll(items=>items.map(item=>({
    cost:Number(item.querySelector('.deck-cost').textContent),
    name:item.querySelector('strong').textContent,
    count:Number(item.querySelector('b').textContent.slice(1))
   })))
+  if(side===6)assert.match(await dialog.locator('header p').textContent(),/Кровавый ритуал.*Карт 20/)
   if(side===4){
    assert.match(await dialog.locator('header p').textContent(),/Генезис.*Карт 20/)
    assert.equal(rows.length,11)
@@ -60,24 +63,58 @@ try{
   assert.equal(await p.locator('#effects input:checked').inputValue(),mode)
   assert.equal(await p.locator('input[name=faction]:checked').inputValue(),String(side))
  }
+ const pick=async(player,enemy)=>{
+  await tap('input[name=faction][value="'+player+'"]')
+  await p.selectOption('#opponent',String(enemy))
+  if(player===6){
+   assert.ok(await p.locator('#tactic-6').isVisible())
+   assert.match(await p.locator('#tactic-6').textContent(),/урон своему герою/i)
+   assert.equal(await p.locator('#opponent option[value="6"]').count(),0)
+  }
+  if(player>=5)await checkDeck(player)
+  await tap(start)
+  await p.locator('[data-revision="0"]').waitFor()
+ }
+ const pass=async()=>{
+  const revision=await p.locator('.combat-shell').getAttribute('data-revision')
+  await tap('.player-hud .end-turn')
+  await p.locator('.player-active:not([data-revision="'+revision+'"]) .player-hud .end-turn:enabled').waitFor()
+ }
+ const surrender=async winner=>{
+  await tap('[aria-label="Журнал боя"]')
+  await tap('button:text-is("Сдаться")')
+  await tap('button:text-is("Подтвердить сдачу")')
+  assert.equal(await p.locator('#winner').textContent(),'Победитель — '+winner)
+ }
+ async function checkCult(width){
+  await pick(6,0)
+  const first=await hand()
+  const play=async(id,slot)=>{
+   await tap('.hand-card[data-card-id="VB2-'+id+'"]')
+   await tap('[data-slot="0:'+slot+'"]')
+   await p.locator('[data-slot="0:'+slot+'"] .unit-portrait img').evaluate(img=>img.decode())
+  }
+  for(const reverse of [false,true]){
+   assert.deepEqual(await hand(),first)
+   await pass()
+   await pass()
+   await play(reverse?169:171,0)
+   await play(reverse?171:169,1)
+   const fanatic=p.locator('.unit-portrait[title="Фанатик боли"]')
+   await fanatic.locator('.unit-hp:text-is("'+(reverse?3:4)+'")').waitFor()
+   assert.deepEqual(await fanatic.locator('b').allTextContents(),reverse?['2','3']:['3','4'])
+   await surrender('Орден Солнца')
+   await tap(reverse?'#change-faction':'#repeat-deal')
+   if(!reverse)await p.locator('[data-revision="0"]').waitFor()
+  }
+  await pick(0,6)
+  assert.equal(await p.locator('.foe-hud strong').textContent(),'Культ Бездны')
+  await pass()
+  await surrender('Культ Бездны')
+  assert.deepEqual(await p.evaluate(()=>window.loadFailures),[])
+  console.log('Cult: both orders, both sides, deck, hint and repeat OK',width)
+ }
  async function checkMirage(width){
-  const pick=async(player,enemy)=>{
-   await tap('input[name=faction][value="'+player+'"]')
-   await p.selectOption('#opponent',String(enemy))
-   if(player===5)await checkDeck(5)
-   await tap(start)
-   await p.locator('[data-revision="0"]').waitFor()
-  }
-  const pass=async()=>{
-   await tap('.player-hud .end-turn')
-   await p.locator('.player-active:not([data-revision="0"]) .player-hud .end-turn:enabled').waitFor()
-  }
-  const surrender=async winner=>{
-   await tap('[aria-label="Журнал боя"]')
-   await tap('button:text-is("Сдаться")')
-   await tap('button:text-is("Подтвердить сдачу")')
-   assert.equal(await p.locator('#winner').textContent(),'Победитель — '+winner)
-  }
   await pick(5,4)
   const first=await hand()
   await pass()
@@ -123,13 +160,13 @@ try{
  }
  for(const [width,height] of [[320,590],[1280,800],[390,844]]){
   await openPage(width,height)
-  await p.goto(comboUrl)
+  await p.goto(cultUrl)
   await p.locator(start).waitFor()
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   const box=await p.locator(start).boundingBox()
   assert.ok(box.y>=0&&box.y+box.height<=height)
   if(width===320){
-   await tap('input[name=faction][value="5"]')
+   await tap('input[name=faction][value="6"]')
    const button=await p.locator(start).boundingBox()
    assert.ok(button.y+button.height<=height)
    await tap(start)
@@ -137,10 +174,13 @@ try{
    await p.close()
    continue
   }
+  if(!process.argv.includes('--mirage'))await checkCult(width)
+  if(cultOnly){await p.close();continue}
+  await p.goto(comboUrl)
   await checkMirage(width)
   if(process.argv.includes('--mirage')){await p.close();continue}
   await p.goto(url)
-  const names=['Орден Солнца','Коллегия стихий','Вольные легионы','Поросль','Арканум','Мираж']
+  const names=['Орден Солнца','Коллегия стихий','Вольные легионы','Поросль','Арканум','Мираж','Культ Бездны']
   const rival=p.locator('#opponent')
   assert.equal(await rival.inputValue(),'1')
   for(const [player,enemy,preferred] of [[4,2,1],[2,4,0],[2,1,4],[1,2,0],[3,1,2],[2,3,1]]){
@@ -239,7 +279,7 @@ try{
   console.log('Arcanum, Growth and Legions on both sides OK',width,height)
   if(width>500)await p.close()
  }
- if(process.argv.includes('--mirage')){
+ if(cultOnly||process.argv.includes('--mirage')){
   assert.deepEqual(external,[])
   assert.deepEqual(errors,[])
  }else{

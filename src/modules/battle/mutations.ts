@@ -4,7 +4,14 @@ import type { CardId, Catalog } from '../../shared/contracts/cards.ts'
 import { characterView, emit, unitView } from './events.ts'
 import { hero, unitAt, unitRef, units } from './targets.ts'
 import type { BattleState } from './state.ts'
-export function damage(b:BattleState,t:CharacterTarget,amount:number,source?:UnitTarget):void{
+export function buffStats(b:BattleState,t:UnitTarget,attack:number,health:number,source?:UnitTarget):void{
+  const u=unitAt(b,t)
+  if(!u||u.health<=0)return
+  const before=unitView(u)
+  u.attack+=attack;u.health+=health;u.maxHealth+=health
+  emit(b,{kind:'buff',side:t.side,source,target:t,before,after:unitView(u)})
+}
+export function damage(c:Catalog,b:BattleState,t:CharacterTarget,amount:number,source?:UnitTarget):void{
   const u=t.kind==='hero'?b.sides[t.side]:unitAt(b,t)
   if(!u||u.health<=0||amount<=0)return
   if(t.kind==='unit'){const unit=unitAt(b,t);if(unit?.ward){
@@ -13,6 +20,18 @@ export function damage(b:BattleState,t:CharacterTarget,amount:number,source?:Uni
   const before=characterView(u),absorbed=Math.min(u.armor,amount)
   u.armor-=absorbed;u.health-=amount-absorbed
   emit(b,{kind:'damage',side:t.side,source,target:t,amount,before,after:characterView(u)})
+  if(t.kind!=='hero'||t.side!==b.active)return
+  const lost=before.health-Math.max(0,u.health)
+  if(lost<=0)return
+  // Living allies resolve in slot order before the sweep. Reflection hits the inactive side.
+  for(const ally of units(b,t.side)){
+    const card=c[unitAt(b,ally)!.cardId]
+    if(card?.kind!=='unit')continue
+    switch(card.onOwnTurnHeroLoss){
+      case 'growSelf':buffStats(b,ally,1,1,ally);break
+      case 'reflectLoss':damage(c,b,hero(other(t.side)),lost,ally);break
+    }
+  }
 }
 export function heal(c:Catalog,b:BattleState,t:CharacterTarget,amount:number,source?:UnitTarget):void{
   const u=t.kind==='hero'?b.sides[t.side]:unitAt(b,t);if(!u||u.health<=0)return
@@ -36,9 +55,9 @@ export function armor(b:BattleState,t:CharacterTarget,amount:number,source?:Unit
   const before=characterView(u);u.armor+=amount
   emit(b,{kind:'armor',side:t.side,source,target:t,amount,before,after:characterView(u)})
 }
-export function draw(b:BattleState,side:Side):void{
+export function draw(c:Catalog,b:BattleState,side:Side):void{
   const f=b.sides[side],cardId=f.deck.shift()
-  if(cardId===undefined){emit(b,{kind:'fatigue',side,amount:++f.fatigue});damage(b,hero(side),f.fatigue);return}
+  if(cardId===undefined){emit(b,{kind:'fatigue',side,amount:++f.fatigue});damage(c,b,hero(side),f.fatigue);return}
   if(f.hand.length>=b.rules.handLimit){emit(b,{kind:'burn',side});return}
   const uid=b.nextUid++;f.hand.push({uid,cardId});emit(b,{kind:'draw',side,cardId,handUid:uid})
 }

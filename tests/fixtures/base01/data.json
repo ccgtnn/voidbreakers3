@@ -569,6 +569,105 @@
           }
         ]
       }
+    },
+    {
+      "id": "VB2-169",
+      "name": "Кровопускатель",
+      "faction": "cult",
+      "artId": "vb2-cult-09",
+      "rarity": "common",
+      "kind": "unit",
+      "cost": 1,
+      "text": "При выходе нанесите вашему герою 2 урона.",
+      "attack": 3,
+      "health": 2,
+      "abilities": [
+        {
+          "on": "deploy",
+          "effect": {
+            "kind": "damage",
+            "scope": "ownHero",
+            "amount": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "VB2-171",
+      "name": "Фанатик боли",
+      "faction": "cult",
+      "artId": "vb2-cult-11",
+      "rarity": "rare",
+      "kind": "unit",
+      "cost": 2,
+      "text": "В ваш ход после каждого урона вашему герою получает +1/+1.",
+      "attack": 2,
+      "health": 3,
+      "abilities": [],
+      "onOwnTurnHeroLoss": "growSelf"
+    },
+    {
+      "id": "VB2-172",
+      "name": "Кровавая сделка",
+      "faction": "cult",
+      "artId": "vb2-cult-12",
+      "rarity": "rare",
+      "kind": "spell",
+      "cost": 2,
+      "text": "Нанесите вашему герою 3 урона. Дайте союзному существу +3/+3.",
+      "aim": "allyUnit",
+      "effect": {
+        "kind": "sequence",
+        "effects": [
+          {
+            "kind": "damage",
+            "scope": "ownHero",
+            "amount": 3
+          },
+          {
+            "kind": "buffStats",
+            "scope": "chosen",
+            "attack": 3,
+            "health": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "VB2-175",
+      "name": "Багровый колосс",
+      "faction": "cult",
+      "artId": "vb2-cult-15",
+      "rarity": "epic",
+      "kind": "unit",
+      "cost": 5,
+      "text": "При выходе нанесите вашему герою 5 урона.",
+      "attack": 8,
+      "health": 8,
+      "abilities": [
+        {
+          "on": "deploy",
+          "effect": {
+            "kind": "damage",
+            "scope": "ownHero",
+            "amount": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "VB2-176",
+      "name": "Мал'Зар, Разделяющий боль",
+      "faction": "cult",
+      "artId": "vb2-cult-16",
+      "rarity": "legendary",
+      "kind": "unit",
+      "cost": 6,
+      "text": "В ваш ход, когда ваш герой теряет ОЗ от урона, нанесите столько же урона вражескому герою.",
+      "attack": 5,
+      "health": 6,
+      "abilities": [],
+      "onOwnTurnHeroLoss": "reflectLoss"
     }
   ],
   "decks": [
@@ -702,6 +801,28 @@
       "VB2-076",
       "VB2-076",
       "VB2-237",
+      "VB2-237"
+    ],
+    [
+      "VB2-169",
+      "VB2-169",
+      "VB2-171",
+      "VB2-171",
+      "VB2-172",
+      "VB2-172",
+      "VB2-175",
+      "VB2-175",
+      "VB2-176",
+      "VB2-068",
+      "VB2-068",
+      "VB2-069",
+      "VB2-069",
+      "VB2-075",
+      "VB2-075",
+      "VB2-077",
+      "VB2-077",
+      "VB2-085",
+      "VB2-085",
       "VB2-237"
     ]
   ],
