@@ -17,6 +17,16 @@
 #factions img{width:56px;height:56px;object-fit:cover;border-radius:50%}
 #factions input{margin-left:auto;accent-color:#ecbd74;width:18px;height:18px}
 #factions button{width:100%;padding:12px;background:#edc786;color:#211a12;border:0;border-radius:9px;cursor:pointer;font-weight:700}
+#effects{border:0;padding:0;margin:20px 0}
+#effects legend{color:#ffe1a9;padding:0;margin-bottom:8px}
+#effects div{display:flex;gap:8px}
+#factions #effects label{margin:0;flex:1;gap:6px;padding:10px 8px;min-height:44px;font-size:14px;cursor:pointer}
+#effects input{flex-shrink:0}
+@media(prefers-reduced-motion:reduce){
+ #demo.normal .battle-fx,#demo.normal .event-float{display:block}
+ #demo.normal .event-float{animation-name:combat-float!important;animation-duration:.8s!important;animation-timing-function:ease-out!important;animation-fill-mode:both!important;animation-delay:calc(var(--event-delay,0ms) + var(--event-index,0) * 50ms)!important}
+ #demo.normal .event-float.summon{animation-name:combat-summon!important;animation-duration:.65s!important}
+}
 </style>
 <div id="demo">
 <nav hidden aria-label="Позиции из игровой пробы">
@@ -30,12 +40,19 @@
 <form id="factions" hidden aria-labelledby="pick-title">
 <h1 id="pick-title">Выберите фракцию</h1>
 <p>Вы ходите первым. Второй фракцией управляет бот.</p>
+<fieldset id="effects" hidden>
+<legend>Эффекты боя</legend>
+<div>
+<label>Обычные<input type="radio" name="effects" value="normal"></label>
+<label>Сокращённые<input type="radio" name="effects" value="reduced"></label>
+</div>
+</fieldset>
 <button type="submit">Начать партию</button>
 </form>
 <div id="arena"></div>
 </div>
 <script type="module">
-import {createApp,h,shallowRef} from 'vue'
+import {createApp,h,shallowRef,nextTick} from 'vue'
 import '../../../src/style.css'
 import {BattleArena,opponentDelay} from '../../../src/modules/battle-view/index.ts'
 import {cardArtUrl} from '../../../src/modules/cards/index.ts'
@@ -55,6 +72,12 @@ function newDeal(){
  dealSeed=newSeed(dealSeed)
  reset()
 }
+const effects=document.querySelector('#effects')
+const preference='(prefers-reduced-motion: reduce)'
+if(direct){
+ effects.hidden=false
+ picker.elements.effects.value=params.get('fx')==='normal'||!matchMedia(preference).matches?'normal':'reduced'
+}
 names.forEach((name,i)=>{
  const label=document.createElement('label')
  const portrait=new Image()
@@ -63,11 +86,11 @@ names.forEach((name,i)=>{
  const radio=document.createElement('input')
  Object.assign(radio,{type:'radio',name:'faction',value:String(i),checked:i===0})
  label.append(portrait,name,radio)
- picker.querySelector('button').before(label)
+ effects.before(label)
 })
 const current=shallowRef()
-const motion=params.get('fx')==='normal'
-const trace=motion&&!direct
+let motion=params.get('fx')==='normal'
+const trace=!direct&&motion
 // Observe every emission before the fixture can discard stale commands.
 if(trace)window.arenaCommands=[]
 let generation=0,timer
@@ -81,6 +104,18 @@ function advance(state,command){
   timer=undefined
   advance(next,botCommand(next))
  },opponentDelay(next.events,false))
+}
+// FxLayer also reads the OS setting on mount. Scope an explicit opt-in to
+// this mount only, restoring the browser API before any subsequent input.
+function mountMatch(state){
+ if(!direct||!motion||!matchMedia(preference).matches){
+  current.value=state
+  return
+ }
+ const native=window.matchMedia
+ window.matchMedia=query=>native.call(window,query===preference?'not all':query)
+ current.value=state
+ nextTick().finally(()=>{window.matchMedia=native})
 }
 function reset(line,picking=false){
  clearTimeout(timer)
@@ -102,13 +137,17 @@ function reset(line,picking=false){
  const state=full?fullMatch(faction,dealSeed):position(index)
  // Only the Chromium test installs this observer. Never pass private decks to the arena.
  if(full&&!direct)window.__base01Deal?.(dealSeed,state.sides.map(({hand,deck})=>({hand,deck})))
- current.value=line===undefined?state:run(state,positions[index].lines[line])
+ mountMatch(line===undefined?state:run(state,positions[index].lines[line]))
 }
 function showPicker(){reset(undefined,true)}
 select.onchange=()=>select.value==='full'?showPicker():reset()
 choose.onclick=showPicker
 picker.onsubmit=event=>{
  event.preventDefault()
+ if(direct){
+  motion=picker.elements.effects.value==='normal'
+  document.querySelector('#demo').classList.toggle('normal',motion)
+ }
  faction=Number(picker.elements.faction.value)
  dealSeed=control?15:newSeed(dealSeed)
  reset()
