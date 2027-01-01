@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { flyToken, LANDING_MS } from './landing'
+import { meleeMotion } from './melee'
 import { FxPlayer } from './player'
 import type { FxPlan } from './plan'
 import type { Point } from './light'
@@ -34,6 +35,7 @@ function refresh(){
  if(reduced()||document.hidden){finish();return}
  const {plan,tick}=props
  if(root&&plan.landing)flight=flyToken(root,plan.landing)
+ const motion=root&&meleeMotion(root,plan,next.anchors)
  player?.play(plan,next.anchors,images,next.width,next.height,elapsed=>{
   if(plan!==props.plan)return
   if(flight){
@@ -41,7 +43,7 @@ function refresh(){
    if(elapsed>=LANDING_MS)flight=undefined
   }
   tick(elapsed)
- })
+ },motion)
 }
 function preference(){if(reduced())finish()}
 function visibility(){if(document.hidden)finish()}

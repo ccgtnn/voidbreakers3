@@ -91,8 +91,6 @@
 .result-emblem{width:92px;height:92px;object-fit:cover;justify-self:center;border-radius:50%;border:3px double #eac185;box-shadow:0 0 25px #bd8c4344}
 .event-float{top:calc(32% - var(--event-index,0) * 13px);animation-delay:calc(var(--event-index,0) * 80ms);animation-fill-mode:both}
 .event-float.buff,.event-float.ward,.event-float.freeze{font-size:13px;color:#d2eaff;text-shadow:0 1px 2px #000,0 0 8px #72b5ee}
-.board-slot.attacking .unit-portrait{animation:attack-pulse .25s ease-out}
-@keyframes attack-pulse{0%{transform:scale(1)}32%{transform:translateY(-6px) scale(1.1);filter:brightness(1.25)}100%{transform:scale(1)}}
 /* Explicit tap controls prevent double-tap zoom/delayed synthetic clicks on touch screens.
    Hand still scrolls horizontally and the board still supports direct dragging. */
 .combat-icon,.hero-portrait,.end-turn,.cast-button,.dismiss-button,.dialog-secondary,.dialog-close{touch-action:manipulation}
@@ -118,13 +116,10 @@
 .event-float{animation-delay:calc(var(--event-delay,0ms) + var(--event-index,0) * 50ms)}
 .event-float.armor{color:#b7ddff;text-shadow:0 1px 2px #000,0 0 8px #65a4f0}
 .event-float.damage{font-size:clamp(22px,6.5cqw,30px);color:#ffe1bf;text-shadow:0 2px 1px #651323,0 0 7px #fb5429,0 0 15px #ef3416}
-.board-slot.attacking .unit-portrait{animation:attack-echo .34s ease-out}
-@keyframes attack-echo{0%,100%{opacity:1}35%,58%{opacity:.4;filter:brightness(1.45)}}
 .result{border:3px double #caab76;background:radial-gradient(ellipse at 50% 9%,#75533965,transparent 46%),linear-gradient(145deg,#302a2c,#161c23 70%)}
 .result h2{color:#ffe5b3;text-shadow:0 2px 8px #0009}
 .reduced-fx .event-float,.reduced-fx .battle-fx{display:none}
-.reduced-fx .board-slot.attacking .unit-portrait{animation:none}
-@media(prefers-reduced-motion:reduce){.board-slot.attacking .unit-portrait{animation:none}.battle-fx{display:none}}
+@media(prefers-reduced-motion:reduce){.battle-fx{display:none}}
 /* Let the lethal contact read before the visual-only result fade; actions are already committed. */
 .battle-screen:has(.combat-shell:not(.reduced-fx)) .result-overlay{animation:result-arrival .32s .23s ease-out both}
 @keyframes result-arrival{from{opacity:0}to{opacity:1}}
@@ -134,3 +129,4 @@
 .combat-shell .hero-portrait:is(.move-source,.move-target){border-radius:50%}
 .turn-report strong,.turn-report span{overflow-wrap:anywhere}
 .turn-report span{font-variant-numeric:tabular-nums}
+.board-slot.attacking .unit-portrait{z-index:2;pointer-events:none}

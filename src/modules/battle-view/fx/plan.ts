@@ -4,8 +4,9 @@ import { targetKey } from '../eventFeedback.ts'
 
 export type Tint='ice'|'flame'|'gold'|'grove'|'violet'|'blight'|'steel'
 export type CueKind='strike'|'bolt'|'impact'|'summon'|'death'|'heal'|'armor'|'wardBreak'|'ward'|'freeze'|'buff'
-export interface Cue { kind:CueKind; at:string; from?:string; uid?:number; tint:Tint; start:number; duration:number; seed:number }
+export interface Cue { kind:CueKind; at:string; from?:string; uid?:number; targetUid?:number; tint:Tint; start:number; duration:number; seed:number }
 export interface FxPlan { landing?:Landing; contact:number; cues:readonly Cue[]; delays:ReadonlyMap<string,number>; duration:number }
+export const DEATH_DELAY=65
 const MAX_CUES=24
 export const PIXEL_BUDGET=900_000
 export function rasterSize(w:number,h:number,dpr:number){
@@ -25,7 +26,7 @@ export function planFeedback(events:readonly BattleEvent[],landing?:Landing):FxP
  for(const e of events){
   if(e.kind==='attack'){
    contact=175
-   push(e,{kind:'strike',from:targetKey(e.source),at:targetKey(e.target),uid:e.source.uid,tint:'gold',start:0,duration:340})
+   push(e,{kind:'strike',from:targetKey(e.source),at:targetKey(e.target),uid:e.source.uid,targetUid:e.target.kind==='unit'?e.target.uid:undefined,tint:'gold',start:0,duration:340})
   }else if(e.kind==='play'&&e.target){
    const effect=events.find(x=>x.kind==='damage'||x.kind==='heal'||x.kind==='armor'||x.kind==='freeze'||x.kind==='ward'||x.kind==='buff')
    const start=e.slot===undefined?0:arrival||105
@@ -36,7 +37,7 @@ export function planFeedback(events:readonly BattleEvent[],landing?:Landing):FxP
    delays.set(e.id,start)
    push(e,{kind:'summon',at:targetKey(e.target),uid:e.target.uid,tint:'gold',start,duration:600})
   }else if(e.kind==='death'){
-   const start=contact+65
+   const start=contact+DEATH_DELAY
    delays.set(e.id,start)
    push(e,{kind:'death',at:targetKey(e.target),uid:e.target.uid,tint:'flame',start,duration:440})
   }else if(e.kind==='damage'||e.kind==='heal'||e.kind==='armor'){

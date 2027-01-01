@@ -22,19 +22,22 @@ function trail(s:Scene,from:Point,to:Point,t:number,tint:Cue['tint'],arc:number)
  }
  g.globalAlpha=1;glow(s,tint,head.x,head.y,23,1);star(g,head.x,head.y,5,hi)
 }
-export function paint(s:Scene,c:Cue,t:number,anchors:Anchors,images:Portraits){
+export function paint(s:Scene,c:Cue,t:number,anchors:Anchors,images:Portraits,contact:number){
  const p=anchors.get(c.at)
  if(!p)return
  const {g}=s,from=c.from?anchors.get(c.from):undefined,r=p.r,[,mid,hi]=colors[c.tint]
  g.save()
  if(c.kind==='strike'&&from){
-  const travel=t<.52?ease(t/.52):1-ease((t-.52)/.48)
-  const dx=p.x-from.x,dy=p.y-from.y,d=Math.max(1,Math.hypot(dx,dy))
-  const edge=Math.max(0,d-r*.5),k=travel*edge/d
-  const pos={x:from.x+dx*k,y:from.y+dy*k,r:from.r*(1+.17*travel)}
-  const alpha=envelope(t,.09,.2)
+  const home=anchors.get('strike-origin')
+  if(!home){g.restore();return}
+  const elapsed=t*c.duration
+  const dx=p.x-home.x,dy=p.y-home.y,d=Math.max(1,Math.hypot(dx,dy))
+  const pos=from
+  const k=((pos.x-home.x)*dx+(pos.y-home.y)*dy)/(d*d)
+  const travel=clamp(k)
+  const alpha=1-ease((elapsed-contact)/80)
   // Tapered layered wake rather than a solid bar; thin hot core and soft atmospheric fringe.
-  const tail={x:from.x+dx*k*.42,y:from.y+dy*k*.42},nx=-dy/d,ny=dx/d
+  const tail={x:home.x+dx*k*.42,y:home.y+dy*k*.42},nx=-dy/d,ny=dx/d
   const mx=(tail.x+pos.x)/2,my=(tail.y+pos.y)/2
   for(const [width,opacity,ink] of [[from.r*.55,.22,'#d88a3a'],[from.r*.22,.46,'#f9c66e'],[from.r*.07,.72,'#fff1bd']] as const){
    g.globalAlpha=alpha*opacity*travel
@@ -51,10 +54,9 @@ export function paint(s:Scene,c:Cue,t:number,anchors:Anchors,images:Portraits){
    const x=tail.x+(pos.x-tail.x)*v+nx*w,y=tail.y+(pos.y-tail.y)*v+ny*w
    g.globalAlpha=alpha*v*travel;star(g,x,y,1+2*n(c.seed+i+11),hi)
   }
-  g.globalAlpha=alpha;glow(s,'gold',pos.x,pos.y,pos.r*1.8,.8);portrait(s,pos,c.uid===undefined?undefined:images.get(c.uid),1)
-  const hit=clamp((t-.38)/.34)
-  if(hit>0&&hit<1){
-   g.globalAlpha=envelope(hit,.15,.6);g.save();g.translate(p.x,p.y);g.rotate(Math.atan2(dy,dx)+.6)
+  const hit=(elapsed-contact)/110
+  if(hit>=0&&hit<1){
+   g.globalAlpha=1-ease(hit);g.save();g.translate(p.x,p.y);g.rotate(Math.atan2(dy,dx)+.6)
    // Broad tapered curved cut with a narrow incandescent centre.
    g.beginPath();g.moveTo(-r*1.75,-r*.7);g.quadraticCurveTo(r*.2,-r*1.4,r*1.65,r*.8);g.quadraticCurveTo(r*.2,-r*.7,-r*1.75,-r*.7);g.fillStyle=mid;g.fill()
    g.beginPath();g.moveTo(-r*1.65,-r*.7);g.quadraticCurveTo(r*.2,-r*1.12,r*1.65,r*.8);g.strokeStyle=hi;g.lineWidth=2;g.stroke();g.restore()

@@ -1,10 +1,11 @@
+import { center, dist, observePortraits } from './melee-smoke.mjs'
 import assert from 'node:assert/strict'
 
 // Seed 2, Mammoths. Only the clock and public DOM are used. The player
 // trades UID 10 for UID 12, then immediately reuses slot 4 or ends the turn.
 export async function rapidInput(setupPage,browser,base,mode){
  const fast=mode==='fast'
- const {p,context,errors}=await setupPage(browser,base,{width:320,height:720,touch:true,
+ const {p,context,errors}=await setupPage(browser,base,{width:fast?390:320,height:fast?844:720,touch:true,
   seed:2,deck:1,reducedMotion:fast,fromMenu:false})
  try{
   const end='.player-hud .end-turn',own='[data-slot="0:4"]',foe='[data-slot="1:0"]'
@@ -22,8 +23,16 @@ export async function rapidInput(setupPage,browser,base,mode){
   const time=new Date('2027-01-01T12:00:00Z')
   await p.clock.install({time})
   await p.clock.pauseAt(new Date(time.getTime()+1000))
+  const attacker=p.locator(own+' .unit-portrait'),victim=p.locator(foe+' .unit-portrait')
+  const start=await center(attacker)
+  await observePortraits(p)
   await press(own)
   await press(foe)
+  if(fast){
+   assert.equal(await p.locator('.unit-portrait[style*="translate"]').count(),0)
+   assert.deepEqual(await hp(),[])
+   assert.equal(await p.locator('.battle-fx').getAttribute('data-running'),'false')
+  }
   assert.equal(await rev(),'7')
   if(!fast)await p.clock.runFor(100)
   if(mode==='reuse'){
@@ -62,7 +71,19 @@ export async function rapidInput(setupPage,browser,base,mode){
    await p.clock.runFor(55)
    assert.deepEqual(await hp(),['0','0'])
    assert.equal(await rev(),'7')
+   const hit=await center(attacker),recoiled=await center(victim)
+   assert.ok(dist(start,hit)>50)
+   assert.deepEqual(await p.evaluate(()=>window.portraits),[])
    await p.clock.runFor(45)
+   const shards=await p.evaluate(()=>window.portraits)
+   for(const point of [hit,recoiled])assert.ok(shards.some(pos=>dist(pos,point)<5),'both portraits enter decay in place')
+   assert.ok(shards.every(pos=>dist(pos,start)>50),'no return after death')
+   if(mode==='reuse'){
+    await p.evaluate(()=>window.portraits=[])
+    await p.clock.runFor(32)
+    const continuing=await p.evaluate(()=>window.portraits)
+    for(const point of [hit,recoiled])assert.ok(continuing.some(pos=>dist(pos,point)<6),'reuse cut off decay')
+   }
   }
   assert.equal(await rev(),'8')
   if(mode==='reuse'){
