@@ -6,7 +6,8 @@ await server.listen()
 let browser
 try{
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium'})
- for(const [width,height,touch] of [[390,844,true],[1280,800,false]]){
+ if(process.argv.includes('--rapid'))await rapidInput(browser,server.resolvedUrls.local[0])
+ else for(const [width,height,touch] of [[390,844,true],[1280,800,false]]){
   const p=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch})
   p.setDefaultTimeout(4000)
   const errors=[]
@@ -63,3 +64,77 @@ try{
   await p.close()
  }
 }finally{await browser?.close();await server.close()}
+
+// Run separately with --rapid. Use the same legal play and single attack as line B.
+async function rapidInput(browser,base){
+ const {position,match,apply}=await import('./scene.mjs')
+ const initial=position(0),play=match(initial,'223:5:ar1')
+ const deployed=apply(initial,play),attack=match(deployed,'hit:0:eh')
+ const expected=apply(deployed,attack)
+ const p=await browser.newPage({viewport:{width:1280,height:800},reducedMotion:'no-preference'})
+ const errors=[]
+ p.on('pageerror',e=>errors.push(e.message))
+ p.setDefaultTimeout(4000)
+ await p.goto(base+'tests/fixtures/base01/?fx=normal')
+ await p.locator('[data-revision="11"]').waitFor()
+ const time=await p.evaluate(()=>Date.now())
+ await p.clock.install({time:new Date(time)})
+ await p.clock.pauseAt(new Date(time+1000))
+ // Use real pointer events without waiting for animation frames between clicks.
+ async function click(selector){
+  const box=await p.locator(selector).boundingBox()
+  assert.ok(box,selector)
+  // A newly mounted Vue listener ignores events timestamped at its mount time.
+  await p.clock.runFor(1)
+  await p.mouse.click(box.x+box.width/2,box.y+box.height/2)
+ }
+ const read=()=>p.evaluate(()=>({
+  commands:window.arenaCommands,
+  revision:Number(document.querySelector('.combat-shell').dataset.revision),
+  pending:document.querySelector('.combat-shell').getAttribute('aria-busy')==='true',
+  running:document.querySelector('.battle-fx').dataset.running==='true',
+  mana:parseInt(document.querySelector('.player-mana b').textContent,10),
+  hand:Array.from(document.querySelectorAll('.hand-card'),el=>Number(el.dataset.handUid)),
+  shields:Array.from(document.querySelectorAll('.board-slot .shield'),el=>el.closest('[data-slot]').dataset.slot),
+  hp:Number(document.querySelector('[data-hero="1"] .hero-health').textContent)
+ }))
+ const start=await read()
+ assert.equal(start.mana,4)
+ assert.deepEqual(start.hand,initial.sides[0].hand.map(h=>h.uid))
+ await click('[data-card-id="VB2-223"]')
+ await click('[data-slot="0:5"]')
+ assert.deepEqual(await read(),start)
+ await click('[data-row="0:row:1"] .row-choice')
+ await p.clock.runFor(80)
+ const before=await read()
+ assert.equal(before.revision,12)
+ assert.ok(before.pending&&before.running)
+ assert.deepEqual(before.commands,[play])
+ assert.equal(before.mana,start.mana-4)
+ assert.deepEqual(before.hand,start.hand.filter(uid=>uid!==play.handUid))
+ for(let i=0;i<2;i++){
+  await click('[data-slot="0:0"]')
+  await click('[data-hero="1"]')
+  assert.deepEqual(await read(),before)
+ }
+ // 240 ms landing + 220 ms row effect. Bracket contact with a frame margin.
+ await p.clock.runFor(340)
+ const waiting=await read()
+ assert.ok(waiting.pending)
+ assert.equal(waiting.revision,12)
+ assert.deepEqual(waiting.commands,[play])
+ await p.clock.runFor(100)
+ const contact=await read()
+ assert.equal(contact.revision,13)
+ assert.deepEqual(contact.commands,[play,attack])
+ assert.equal(contact.hp,start.hp)
+ await p.clock.runFor(1200)
+ const done=await read()
+ assert.deepEqual(done,{commands:[play,attack],revision:13,pending:false,running:false,
+  mana:before.mana,hand:before.hand,shields:['0:4','0:5'],hp:expected.sides[1].health})
+ await p.clock.runFor(500)
+ assert.deepEqual(await read(),done)
+ assert.deepEqual(errors,[])
+ console.log('B01-04 OK',done)
+ await p.close()
+}

@@ -29,6 +29,9 @@ const select=document.querySelector('#position')
 const names=['Орден Солнца','Коллегия стихий']
 const art=['vb2-069','vb2-068']
 const current=shallowRef()
+const motion=new URLSearchParams(location.search).get('fx')==='normal'
+// Observe every emission before the fixture can discard stale commands.
+if(motion)window.arenaCommands=[]
 let generation=0
 function reset(line){
  const index=select.selectedIndex
@@ -46,8 +49,9 @@ createApp({render(){
  const {view,legal,original}=facing(state)
  return h(BattleArena,{key:generation+'-'+side,view,legal,catalog,art:cardArtUrl,
   playerName:names[side],enemyName:names[enemy],playerArt:art[side],enemyArt:art[enemy],
-  busy:false,error:'',reducedMotion:true,onLeave:()=>reset(),onRestart:()=>reset(),
+  busy:false,error:'',reducedMotion:!motion,onLeave:()=>reset(),onRestart:()=>reset(),
   onCommand:a=>{
+   if(motion)window.arenaCommands.push(a)
    if(state===current.value&&original(a))current.value=apply(state,original(a))
   }})
 }}).mount('#arena')
