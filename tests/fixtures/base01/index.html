@@ -73,16 +73,21 @@ function newDeal(){
  reset()
 }
 const effects=document.querySelector('#effects')
-let reduceChoice=params.get('fx')==='normal'?false:undefined
+const reducedMotion=shallowRef(params.get('fx')!=='normal')
+let reduceChoice=reducedMotion.value?undefined:false
 if(direct){
  effects.hidden=false
  const system=matchMedia('(prefers-reduced-motion: reduce)')
  function syncChoice(){
-  picker.elements.effects.value=(reduceChoice??system.matches)?'reduced':'normal'
+  reducedMotion.value=reduceChoice??system.matches
+  picker.elements.effects.value=reducedMotion.value?'reduced':'normal'
  }
  syncChoice()
  system.addEventListener('change',syncChoice)
- effects.addEventListener('change',()=>{reduceChoice=picker.elements.effects.value==='reduced'})
+ effects.addEventListener('change',()=>{
+  reduceChoice=picker.elements.effects.value==='reduced'
+  syncChoice()
+ })
 }
 names.forEach((name,i)=>{
  const label=document.createElement('label')
@@ -95,8 +100,7 @@ names.forEach((name,i)=>{
  effects.before(label)
 })
 const current=shallowRef()
-let motion=params.get('fx')==='normal'
-const trace=!direct&&motion
+const trace=!direct&&!reducedMotion.value
 // Observe every emission before the fixture can discard stale commands.
 if(trace)window.arenaCommands=[]
 let generation=0,timer
@@ -139,7 +143,6 @@ choose.onclick=showPicker
 picker.onsubmit=event=>{
  event.preventDefault()
  if(direct){
-  motion=picker.elements.effects.value==='normal'
   document.querySelector('#demo').classList.toggle('normal',reduceChoice===false)
  }
  faction=Number(picker.elements.faction.value)
@@ -163,7 +166,7 @@ const app=createApp({render(){
  const {view,legal,original}=facing(state)
  return h(BattleArena,{key:generation+'-'+side,view,legal,catalog,art:cardArtUrl,
   playerName:names[side],enemyName:names[enemy],playerArt:art[side],enemyArt:art[enemy],
-  busy:botTurn(state),error:'',reducedMotion:!motion,onLeave:isFull(state)?showPicker:()=>reset(),onRestart:()=>reset(),
+  busy:botTurn(state),error:'',reducedMotion:reducedMotion.value,onLeave:isFull(state)?showPicker:()=>reset(),onRestart:()=>reset(),
   onCommand:a=>{
    if(isFull(state)&&(state!==current.value||botTurn(state)))return
    if(trace)window.arenaCommands.push(a)

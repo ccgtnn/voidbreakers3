@@ -26,17 +26,26 @@ try{
  const tap=s=>p.locator(s).tap()
  const hand=()=>p.locator('.hand-card').evaluateAll(cards=>cards.map(c=>c.dataset.cardId))
  // Seed 15 makes the bot play a unit on its first turn.
- // Without a manual choice, a system change after mount must still suppress FX.
- await p.emulateMedia({reducedMotion:'no-preference'})
- await p.goto(url)
- await tap('#factions button')
- await p.locator('.combat-shell:not(.reduced-fx)').waitFor()
- await p.emulateMedia({reducedMotion:'reduce'})
- await tap('.player-hud .end-turn')
- await p.locator('[data-revision="2"] .battle-fx[data-running="false"]').waitFor({state:'attached'})
- await p.locator('.player-active .player-hud .end-turn:enabled').waitFor()
- assert.deepEqual(await p.evaluate(()=>window.loadFailures),[])
- console.log('System change without explicit choice OK')
+ // Follow the OS in either direction without restarting the current match.
+ for(const startReduced of [true,false]){
+  await p.emulateMedia({reducedMotion:startReduced?'reduce':'no-preference'})
+  await p.goto(url)
+  await tap('#factions button')
+  const shell=p.locator('.combat-shell')
+  await shell.waitFor()
+  const arena=await shell.elementHandle()
+  const initial=await hand()
+  assert.equal(await shell.evaluate(el=>el.classList.contains('reduced-fx')),startReduced)
+  await p.emulateMedia({reducedMotion:startReduced?'no-preference':'reduce'})
+  await p.locator(startReduced?'.combat-shell:not(.reduced-fx)':'.combat-shell.reduced-fx').waitFor()
+  assert.equal(await arena.evaluate(el=>el.isConnected&&el.dataset.revision==='0'),true)
+  assert.deepEqual(await hand(),initial)
+  await tap('.player-hud .end-turn')
+  await p.locator('[data-revision="2"] .battle-fx[data-running="'+startReduced+'"]').waitFor({state:'attached'})
+  await p.locator('.player-active .player-hud .end-turn:enabled').waitFor()
+  assert.deepEqual(await p.evaluate(()=>window.loadFailures),[])
+  console.log('System change OK, initially reduced:',startReduced)
+ }
  for(const reduced of [false,true]){
   await p.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'})
   await p.goto(url)
