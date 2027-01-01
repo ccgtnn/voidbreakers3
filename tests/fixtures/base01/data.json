@@ -1,0 +1,503 @@
+{
+  "cards": [
+    {
+      "id": "VB2-067",
+      "faction": "neutral",
+      "name": "Детёныш скалозуба",
+      "artId": "vb2-067",
+      "rarity": "common",
+      "cost": 1,
+      "text": "Без способности.",
+      "kind": "unit",
+      "attack": 1,
+      "health": 3,
+      "abilities": []
+    },
+    {
+      "id": "VB2-068",
+      "faction": "neutral",
+      "name": "Карманный медбот",
+      "artId": "vb2-068",
+      "rarity": "rare",
+      "cost": 1,
+      "text": "После гибели восстанавливает вашему герою 3 здоровья.",
+      "kind": "unit",
+      "attack": 1,
+      "health": 2,
+      "abilities": [
+        {
+          "on": "death",
+          "effect": {
+            "kind": "heal",
+            "scope": "ownHero",
+            "amount": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "VB2-069",
+      "faction": "neutral",
+      "name": "Охранник станции",
+      "artId": "vb2-069",
+      "rarity": "common",
+      "cost": 2,
+      "text": "Провокация.",
+      "kind": "unit",
+      "attack": 2,
+      "health": 3,
+      "abilities": [],
+      "keywords": [
+        "taunt"
+      ]
+    },
+    {
+      "id": "VB2-071",
+      "faction": "neutral",
+      "name": "Наёмный стрелок",
+      "artId": "vb2-071",
+      "rarity": "common",
+      "cost": 2,
+      "text": "При выходе наносит существу 1 урон.",
+      "kind": "unit",
+      "attack": 2,
+      "health": 2,
+      "abilities": [
+        {
+          "on": "deploy",
+          "effect": {
+            "kind": "damage",
+            "scope": "chosen",
+            "amount": 1
+          }
+        }
+      ],
+      "aim": "anyUnit"
+    },
+    {
+      "id": "VB2-075",
+      "faction": "neutral",
+      "name": "Межзвёздный курьер",
+      "artId": "vb2-075",
+      "rarity": "common",
+      "cost": 3,
+      "text": "После гибели возьмите карту.",
+      "kind": "unit",
+      "attack": 2,
+      "health": 3,
+      "abilities": [
+        {
+          "on": "death",
+          "effect": {
+            "kind": "draw",
+            "count": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "VB2-076",
+      "faction": "neutral",
+      "name": "Панцирный краб",
+      "artId": "vb2-076",
+      "rarity": "common",
+      "cost": 3,
+      "text": "Без способности.",
+      "kind": "unit",
+      "attack": 3,
+      "health": 4,
+      "abilities": []
+    },
+    {
+      "id": "VB2-077",
+      "faction": "neutral",
+      "name": "Полевой хирург",
+      "artId": "vb2-077",
+      "rarity": "common",
+      "cost": 3,
+      "text": "При выходе восстановите 3 здоровья.",
+      "kind": "unit",
+      "attack": 3,
+      "health": 3,
+      "abilities": [
+        {
+          "on": "deploy",
+          "effect": {
+            "kind": "heal",
+            "scope": "chosen",
+            "amount": 3
+          }
+        }
+      ],
+      "aim": "anyCharacter"
+    },
+    {
+      "id": "VB2-085",
+      "faction": "neutral",
+      "name": "Бронированный варан",
+      "artId": "vb2-085",
+      "rarity": "common",
+      "cost": 5,
+      "text": "Без способности.",
+      "kind": "unit",
+      "attack": 5,
+      "health": 6,
+      "abilities": []
+    },
+    {
+      "id": "VB2-087",
+      "faction": "neutral",
+      "name": "Титан пустошей",
+      "artId": "vb2-087",
+      "rarity": "common",
+      "cost": 6,
+      "text": "Без способности.",
+      "kind": "unit",
+      "attack": 6,
+      "health": 7,
+      "abilities": []
+    },
+    {
+      "id": "VB2-041",
+      "faction": "college",
+      "name": "Магический разряд",
+      "artId": "vb2-041",
+      "rarity": "common",
+      "cost": 2,
+      "text": "Нанесите 3 урона любой цели.",
+      "kind": "spell",
+      "aim": "anyCharacter",
+      "effect": {
+        "kind": "damage",
+        "scope": "chosen",
+        "amount": 3
+      }
+    },
+    {
+      "id": "VB2-042",
+      "faction": "college",
+      "name": "Огненная сфера",
+      "artId": "vb2-042",
+      "rarity": "common",
+      "cost": 4,
+      "text": "Нанесите 6 урона любой цели.",
+      "kind": "spell",
+      "aim": "anyCharacter",
+      "effect": {
+        "kind": "damage",
+        "scope": "chosen",
+        "amount": 6
+      }
+    },
+    {
+      "id": "VB2-205",
+      "faction": "college",
+      "name": "Ледяной фамильяр",
+      "artId": "vb2-r1-005",
+      "rarity": "common",
+      "cost": 3,
+      "text": "При выходе заморозьте вражеское существо.",
+      "kind": "unit",
+      "attack": 3,
+      "health": 3,
+      "aim": "enemyUnit",
+      "abilities": [
+        {
+          "on": "deploy",
+          "effect": {
+            "kind": "freeze",
+            "scope": "chosen"
+          }
+        }
+      ]
+    },
+    {
+      "id": "VB2-TOKEN-IMPERIAL-SOLDIER",
+      "faction": "sun",
+      "name": "Солдат Империи",
+      "artId": "vb2-sun-23",
+      "rarity": "common",
+      "cost": 1,
+      "text": "Без способности.",
+      "kind": "unit",
+      "attack": 1,
+      "health": 1,
+      "abilities": [],
+      "token": true
+    },
+    {
+      "id": "VB2-024",
+      "faction": "college",
+      "name": "Полярная ночь",
+      "artId": "vb2-024",
+      "rarity": "common",
+      "cost": 3,
+      "text": "Заморозьте всех существ выбранного вражеского ряда.",
+      "kind": "spell",
+      "aim": "enemyRow",
+      "effect": {
+        "kind": "freeze",
+        "scope": "chosenRow"
+      }
+    },
+    {
+      "id": "VB2-034",
+      "faction": "college",
+      "name": "Пламенный вихрь",
+      "artId": "vb2-034",
+      "rarity": "epic",
+      "cost": 3,
+      "text": "Нанесите 2 урона каждому существу выбранного вражеского ряда.",
+      "kind": "spell",
+      "aim": "enemyRow",
+      "effect": {
+        "kind": "damage",
+        "scope": "chosenRow",
+        "amount": 2
+      }
+    },
+    {
+      "id": "VB2-101",
+      "faction": "sun",
+      "name": "Образцовый призывник",
+      "artId": "vb2-sun-01",
+      "rarity": "common",
+      "cost": 1,
+      "text": "После гибели призовите Солдата Империи 1/1.",
+      "kind": "unit",
+      "attack": 1,
+      "health": 2,
+      "abilities": [
+        {
+          "on": "death",
+          "effect": {
+            "kind": "summon",
+            "cardId": "VB2-TOKEN-IMPERIAL-SOLDIER",
+            "count": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "VB2-102",
+      "faction": "sun",
+      "name": "Срочный призыв",
+      "artId": "vb2-sun-02",
+      "rarity": "common",
+      "cost": 2,
+      "text": "Призовите двух Солдат Империи 1/1.",
+      "kind": "spell",
+      "effect": {
+        "kind": "summon",
+        "cardId": "VB2-TOKEN-IMPERIAL-SOLDIER",
+        "count": 2
+      }
+    },
+    {
+      "id": "VB2-106",
+      "faction": "sun",
+      "name": "Победный парад",
+      "artId": "vb2-sun-06",
+      "rarity": "rare",
+      "cost": 5,
+      "text": "Дайте вашим существам +1/+1, затем призовите трёх Солдат Империи 1/1.",
+      "kind": "spell",
+      "effect": {
+        "kind": "sequence",
+        "effects": [
+          {
+            "kind": "buffStats",
+            "scope": "allyUnits",
+            "attack": 1,
+            "health": 1
+          },
+          {
+            "kind": "summon",
+            "cardId": "VB2-TOKEN-IMPERIAL-SOLDIER",
+            "count": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "VB2-107",
+      "faction": "sun",
+      "name": "Мобильный военкомат",
+      "artId": "vb2-sun-07",
+      "rarity": "epic",
+      "cost": 5,
+      "text": "В конце вашего хода призовите двух Солдат Империи 1/1.",
+      "kind": "unit",
+      "attack": 4,
+      "health": 5,
+      "abilities": [
+        {
+          "on": "turnEnd",
+          "effect": {
+            "kind": "summon",
+            "cardId": "VB2-TOKEN-IMPERIAL-SOLDIER",
+            "count": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "VB2-223",
+      "faction": "sun",
+      "name": "Походный проповедник",
+      "artId": "vb2-r1-023",
+      "rarity": "rare",
+      "cost": 4,
+      "text": "При выходе дайте щит всем существам выбранного союзного ряда.",
+      "kind": "unit",
+      "aim": "allyRow",
+      "attack": 3,
+      "health": 3,
+      "abilities": [
+        {
+          "on": "deploy",
+          "effect": {
+            "kind": "grantWard",
+            "scope": "chosenRow"
+          }
+        }
+      ]
+    }
+  ],
+  "decks": [
+    [
+      "VB2-101",
+      "VB2-101",
+      "VB2-102",
+      "VB2-102",
+      "VB2-106",
+      "VB2-106",
+      "VB2-107",
+      "VB2-107",
+      "VB2-223",
+      "VB2-223",
+      "VB2-067",
+      "VB2-067",
+      "VB2-069",
+      "VB2-069",
+      "VB2-071",
+      "VB2-071",
+      "VB2-076",
+      "VB2-076",
+      "VB2-085",
+      "VB2-085"
+    ],
+    [
+      "VB2-024",
+      "VB2-024",
+      "VB2-034",
+      "VB2-034",
+      "VB2-041",
+      "VB2-041",
+      "VB2-042",
+      "VB2-042",
+      "VB2-205",
+      "VB2-205",
+      "VB2-068",
+      "VB2-068",
+      "VB2-069",
+      "VB2-069",
+      "VB2-075",
+      "VB2-075",
+      "VB2-077",
+      "VB2-077",
+      "VB2-087",
+      "VB2-087"
+    ]
+  ],
+  "positions": [
+    {
+      "top": [
+        [
+          101,
+          102,
+          69,
+          223,
+          106,
+          71,
+          85
+        ],
+        [
+          68,
+          34,
+          205,
+          42,
+          75,
+          69,
+          68
+        ]
+      ],
+      "prefix": "101:0 end 68:6 end 102 end end 69:4 end 205:4:e4 end",
+      "lines": [
+        "223:5:ar0 hit:0:eh hit:1:eh hit:2:eh end 34::er1 68:7 hit:6:e4 hit:4:eh",
+        "223:5:ar1 hit:0:eh hit:1:eh hit:2:eh end 34::er0 68:7 hit:6:e4 hit:4:e4"
+      ]
+    },
+    {
+      "top": [
+        [
+          67,
+          69,
+          102,
+          107,
+          85,
+          106,
+          71,
+          223,
+          76,
+          101
+        ],
+        [
+          68,
+          41,
+          34,
+          24,
+          34,
+          42,
+          69,
+          205,
+          75
+        ]
+      ],
+      "prefix": "67:0 end 68:0 end 69:1 hit:0:e0 end 41::e1 end hit:0:e0 102 end 34::er0 end end end 107:4 end end 85:5 hit:4:eh hit:0:eh hit:1:eh end",
+      "lines": [
+        "24::er1 34::er0 end 106",
+        "42::e4 69:4 end 106 hit:0:e4 hit:1:e4 hit:2:eh hit:3:eh hit:5:eh"
+      ]
+    },
+    {
+      "top": [
+        [
+          101,
+          102,
+          76,
+          69,
+          67,
+          106,
+          85,
+          223
+        ],
+        [
+          69,
+          75,
+          34,
+          42,
+          24,
+          205,
+          77,
+          68
+        ]
+      ],
+      "prefix": "101:0 end end 102 end 69:4 end 76:4 end 75:0 end 69:5 67:6 end end",
+      "lines": [
+        "106 hit:4:e4 hit:1:e0 hit:2:e0 hit:0:eh hit:5:eh hit:6:eh end 34::er0 68:6",
+        "hit:4:e4 hit:1:e0 hit:2:e0 hit:0:e0 106 hit:5:eh hit:6:eh end 34::er0 68:6"
+      ]
+    }
+  ]
+}

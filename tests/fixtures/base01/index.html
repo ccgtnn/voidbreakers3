@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>База 01 · Строй против стихий</title>
+<style>
+#demo nav{display:flex;justify-content:center;align-items:center;gap:4px;height:44px;background:#171b25}
+#demo nav :is(button,select){height:36px;border-radius:6px;background:#262d3c;color:#ffe1a9;border:1px solid #806c48;padding:0 7px;font-size:13px}
+#demo .battle-screen{min-height:calc(100dvh - 44px)}
+#demo .combat-shell{height:calc(100dvh - 44px)}
+#demo .unit-portrait:not(:has(img))::before{content:attr(title);display:block;text-align:center;font-size:9px;line-height:1.05;overflow-wrap:anywhere;max-height:3.2em;overflow:hidden;margin:5px 1px 0}
+</style>
+<div id="demo">
+<nav aria-label="Позиции из игровой пробы">
+<select id="position" aria-label="Позиция">
+<option>1 · Проповедник</option><option>2 · Стихии</option><option>3 · Парад</option>
+</select>
+<button id="reset">Сброс</button><button id="a">Линия А</button><button id="b">Б</button>
+</nav>
+<div id="arena"></div>
+</div>
+<script type="module">
+import {createApp,h,shallowRef} from 'vue'
+import '../../../src/style.css'
+import {BattleArena} from '../../../src/modules/battle-view/index.ts'
+import {cardArtUrl} from '../../../src/modules/cards/index.ts'
+import {apply,catalog,facing,position,positions,run} from './scene.mjs'
+const select=document.querySelector('#position')
+const names=['Орден Солнца','Коллегия стихий']
+const art=['vb2-069','vb2-068']
+const current=shallowRef()
+let generation=0
+function reset(line){
+ const index=select.selectedIndex
+ const state=position(index)
+ generation++
+ current.value=line===undefined?state:run(state,positions[index].lines[line])
+}
+select.onchange=()=>reset()
+document.querySelector('#reset').onclick=()=>reset()
+document.querySelector('#a').onclick=()=>reset(0)
+document.querySelector('#b').onclick=()=>reset(1)
+reset()
+createApp({render(){
+ const state=current.value,side=state.active,enemy=1-side
+ const {view,legal,original}=facing(state)
+ return h(BattleArena,{key:generation+'-'+side,view,legal,catalog,art:cardArtUrl,
+  playerName:names[side],enemyName:names[enemy],playerArt:art[side],enemyArt:art[enemy],
+  busy:false,error:'',reducedMotion:true,onLeave:()=>reset(),onRestart:()=>reset(),
+  onCommand:a=>{
+   if(state===current.value&&original(a))current.value=apply(state,original(a))
+  }})
+}}).mount('#arena')
+</script>
+</html>
