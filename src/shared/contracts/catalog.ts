@@ -10,7 +10,7 @@ const id = (x: unknown): x is string => typeof x==='string' && /^[a-zA-Z0-9][a-z
 function requireValue(ok: unknown, label: string): asserts ok {
   if (!ok) throw new Error('Invalid catalog: '+label)
 }
-function checkEffect(e: unknown, refs: Set<string>, context: {aim?: unknown; source: boolean}, budget: {nodes:number}, depth=0): void {
+function checkEffect(e: unknown, refs: {units:Set<string>;tokens:Set<string>}, context: {aim?: unknown; source: boolean; deploy?:boolean}, budget: {nodes:number}, depth=0): void {
   requireValue(depth<=8 && ++budget.nodes<=128 && record(e), 'effect limit/shape')
   const scope=e.scope
   const scoped=['damage','heal','armor','woundedDamage','buffStats','freeze','grantWard'].includes(String(e.kind))
@@ -28,10 +28,15 @@ function checkEffect(e: unknown, refs: Set<string>, context: {aim?: unknown; sou
     case 'damage': case 'heal': case 'armor':
       requireValue(integer(e.amount,1,1000),'amount');break
     case 'woundedDamage': requireValue(integer(e.amount,1,1000)&&integer(e.woundedAmount,1,1000),'wounded damage');break
+    case 'consumeTokens':
+      requireValue(context.deploy&&!context.aim&&id(e.cardId),'consume requires untargeted deploy and token ID')
+      refs.tokens.add(e.cardId)
+      requireValue(integer(e.attack,0,100)&&integer(e.health,0,100)&&(e.attack!==0||e.health!==0),'consume bonus')
+      break
     case 'buffStats': requireValue(integer(e.attack,0,100)&&integer(e.health,0,100)&&(e.attack!==0||e.health!==0),'buff');break
     case 'freeze': case 'grantWard': break
     case 'draw': requireValue(integer(e.count,1,10),'draw count');break
-    case 'summon': requireValue(id(e.cardId)&&integer(e.count,1,8),'summon');refs.add(e.cardId);break
+    case 'summon': requireValue(id(e.cardId)&&integer(e.count,1,8),'summon');refs.units.add(e.cardId);break
     case 'sequence':
       requireValue(Array.isArray(e.effects)&&e.effects.length>0&&e.effects.length<=16,'sequence')
       for(const nested of e.effects)checkEffect(nested,refs,context,budget,depth+1)
@@ -45,7 +50,7 @@ function deepFreeze<T>(x:T):T {
 }
 // Normalize and validate external JSON once; details are deliberately not read from card text.
 export function createCatalog(input: readonly unknown[]): Catalog {
-  const out: Record<string,CardDefinition>=Object.create(null), refs=new Set<string>()
+  const out: Record<string,CardDefinition>=Object.create(null), refs={units:new Set<string>(),tokens:new Set<string>()}
   requireValue(Array.isArray(input) && input.length>0,'empty')
   for(const raw of input){
     requireValue(record(raw)&&id(raw.id)&&id(raw.faction)&&id(raw.artId),'identity')
@@ -59,13 +64,14 @@ export function createCatalog(input: readonly unknown[]): Catalog {
       const budget={nodes:0}
       for(const ability of raw.abilities){
         requireValue(record(ability)&&triggers.has(String(ability.on)),'trigger')
-        checkEffect(ability.effect,refs,{aim:ability.on==='deploy'?raw.aim:undefined,source:true},budget)
+        checkEffect(ability.effect,refs,{aim:ability.on==='deploy'?raw.aim:undefined,source:true,deploy:ability.on==='deploy'},budget)
       }
     }else if(raw.kind==='spell'){
       checkEffect(raw.effect,refs,{aim:raw.aim,source:false},{nodes:0})
     }else throw new Error('Invalid catalog: unsupported card kind '+String(raw.kind))
     out[raw.id]=deepFreeze(structuredClone(raw) as unknown as CardDefinition)
   }
-  for(const ref of refs)requireValue(out[ref]?.kind==='unit','unknown summon '+ref)
+  for(const ref of refs.tokens)requireValue(out[ref]?.kind==='unit'&&out[ref].token,'unknown token '+ref)
+  for(const ref of refs.units)requireValue(out[ref]?.kind==='unit','unknown summon '+ref)
   return Object.freeze(out)
 }

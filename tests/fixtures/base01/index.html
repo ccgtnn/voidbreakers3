@@ -1,15 +1,16 @@
 <!doctype html>
 <html lang="ru">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>База 01 · Три фракции</title>
+<title>База 01 · Четыре фракции</title>
 <style>
 #demo nav:not([hidden]){display:flex;justify-content:center;align-items:center;gap:4px;height:44px;background:#171b25}
 #demo nav :is(button,select){height:36px;border-radius:6px;background:#262d3c;color:#ffe1a9;border:1px solid #806c48;padding:0 7px;font-size:13px}
 #demo:has(nav:not([hidden])) .battle-screen{min-height:calc(100dvh - 44px)}
 #demo:has(nav:not([hidden])) .combat-shell{height:calc(100dvh - 44px)}
 #demo .unit-portrait:not(:has(img))::before{content:attr(title);display:block;text-align:center;font-size:9px;line-height:1.05;overflow-wrap:anywhere;max-height:3.2em;overflow:hidden;margin:5px 1px 0}
-#factions{max-width:400px;margin:clamp(0px,calc(50dvh - 340px),120px) auto;padding:20px}
+#factions{max-width:400px;margin:clamp(0px,calc(50dvh - 390px),120px) auto;padding:20px}
 #factions h1{font:28px Georgia,serif;color:#ffe1a9;margin:0}
 #opponent-row{display:flex;align-items:center;gap:12px;margin:12px 0}
 #opponent{flex:1;min-width:0;padding:8px;background:#202838;color:#ffe1a9;border:1px solid #8c7957;border-radius:8px;font:inherit}
@@ -25,7 +26,7 @@
  #factions h1{font-size:23px}
  #factions .faction-choice small{font-size:12px;line-height:1.2}
  #opponent-row{margin:8px 0}
- #factions .faction-choice{grid-template-columns:42px 1fr 18px;gap:8px;padding:9px;margin:9px 0}
+ #factions .faction-choice{grid-template-columns:42px 1fr 18px;gap:8px;padding:5px 8px;margin:5px 0}
  #factions .faction-choice img{width:42px;height:42px}
  #factions #effects{margin:12px 0}
 }
@@ -64,6 +65,7 @@
  #demo.normal .event-float.summon{animation-name:combat-summon!important;animation-duration:.65s!important}
 }
 </style>
+</head>
 <div id="demo">
 <nav hidden aria-label="Позиции из игровой пробы">
 <select id="position" aria-label="Позиция">
@@ -109,13 +111,15 @@ import {apply,botCommand,botTurn,isFull,catalog,facing,fullMatch,newSeed,positio
 const params=new URLSearchParams(location.search)
 const direct=params.get('pve')==='1'
 const select=document.querySelector('#position')
-const names=['Орден Солнца','Коллегия стихий','Вольные легионы']
-const tactics=[
- 'Призовите солдат, затем усильте их «Победным парадом».',
- 'Заморозьте вражеский ряд и бейте по герою заклинаниями.',
- 'Призывайте пиратов с натиском и копите броню.'
+const factions=[
+ {name:'Орден Солнца',art:'vb2-069',tip:'Призовите солдат, затем усильте их «Победным парадом».'},
+ {name:'Коллегия стихий',art:'vb2-068',tip:'Заморозьте вражеский ряд и бейте по герою заклинаниями.'},
+ {name:'Вольные легионы',art:'vb2-004',deck:'Абордаж под бронёй',tip:'Призывайте пиратов с натиском и копите броню.'},
+ {name:'Поросль',art:'vb2-growth-14',deck:'Споровый рой',tip:'Атакуйте Спорами, усильте весь рой или скормите Споры Поглотителю.'}
 ]
-const art=['vb2-069','vb2-068','vb2-004']
+const names=factions.map(f=>f.name)
+const extraArt=import.meta.glob('./art/*.webp',{eager:true,query:'?url',import:'default'})
+const sceneArt=id=>extraArt['./art/'+id+'.webp']??cardArtUrl(id)
 const picker=document.querySelector('#factions')
 const choose=document.querySelector('#choose')
 let faction=0,opponent=1
@@ -156,7 +160,7 @@ names.forEach((name,i)=>{
  const label=document.createElement('label')
  const portrait=new Image()
  portrait.alt=''
- portrait.src=cardArtUrl(art[i])
+ portrait.src=sceneArt(factions[i].art)
  const radio=document.createElement('input')
  Object.assign(radio,{type:'radio',name:'faction',value:String(i),checked:i===0})
  if(direct){
@@ -166,7 +170,7 @@ names.forEach((name,i)=>{
   const tactic=document.createElement('small')
   title.textContent=name
   tactic.id='tactic-'+i
-  tactic.textContent=tactics[i]
+  tactic.textContent=factions[i].tip
   radio.setAttribute('aria-label',name)
   radio.setAttribute('aria-describedby',tactic.id)
   copy.append(title,tactic)
@@ -174,7 +178,7 @@ names.forEach((name,i)=>{
  }else label.append(portrait,name,radio)
  picker.querySelector('#view-deck').before(label)
 })
-if(direct)setupDeckPreview(picker,names)
+if(direct)setupDeckPreview(picker,factions)
 const current=shallowRef()
 const trace=!direct&&!reducedMotion.value
 // Observe every emission before the fixture can discard stale commands.
@@ -283,8 +287,8 @@ const app=createApp({render(){
  if(!state)return null
  const [side,enemy]=isFull(state)?[faction,opponent]:[state.active,1-state.active]
  const {view,legal,original}=facing(state)
- return h(BattleArena,{key:generation+'-'+side,view,legal,catalog,art:cardArtUrl,
-  playerName:names[side],enemyName:names[enemy],playerArt:art[side],enemyArt:art[enemy],
+ return h(BattleArena,{key:generation+'-'+side,view,legal,catalog,art:sceneArt,
+  playerName:names[side],enemyName:names[enemy],playerArt:factions[side].art,enemyArt:factions[enemy].art,
   busy:botTurn(state),error:'',reducedMotion:reducedMotion.value,onLeave:isFull(state)?requestLeave:()=>reset(),onRestart:()=>reset(),
   confirmConcede:direct?confirmConcede:undefined,
   onCommand:a=>{

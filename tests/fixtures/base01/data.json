@@ -205,6 +205,143 @@
           }
         }
       ]
+    },
+    {
+      "id": "VB2-TOKEN-SPORE",
+      "faction": "growth",
+      "name": "Спора",
+      "artId": "vb2-growth-23",
+      "rarity": "common",
+      "cost": 0,
+      "text": "Без способности.",
+      "kind": "unit",
+      "attack": 1,
+      "health": 1,
+      "abilities": [],
+      "token": true
+    },
+    {
+      "id": "VB2-129",
+      "faction": "growth",
+      "name": "Плодородный гриб",
+      "artId": "vb2-growth-09",
+      "rarity": "common",
+      "cost": 1,
+      "text": "После гибели призовите Спору 1/1.",
+      "kind": "unit",
+      "attack": 1,
+      "health": 1,
+      "abilities": [
+        {
+          "on": "death",
+          "effect": {
+            "kind": "summon",
+            "cardId": "VB2-TOKEN-SPORE",
+            "count": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "VB2-131",
+      "faction": "growth",
+      "name": "Жук-опылитель",
+      "artId": "vb2-growth-11",
+      "rarity": "common",
+      "cost": 2,
+      "text": "При выходе дайте другому союзному существу +1/+1.",
+      "kind": "unit",
+      "aim": "allyUnit",
+      "attack": 2,
+      "health": 2,
+      "abilities": [
+        {
+          "on": "deploy",
+          "effect": {
+            "kind": "buffStats",
+            "scope": "chosen",
+            "attack": 1,
+            "health": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "VB2-134",
+      "faction": "growth",
+      "name": "Споровая матка",
+      "artId": "vb2-growth-14",
+      "rarity": "rare",
+      "cost": 4,
+      "text": "В конце вашего хода призовите две Споры 1/1.",
+      "kind": "unit",
+      "attack": 2,
+      "health": 5,
+      "abilities": [
+        {
+          "on": "turnEnd",
+          "effect": {
+            "kind": "summon",
+            "cardId": "VB2-TOKEN-SPORE",
+            "count": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "VB2-135",
+      "faction": "growth",
+      "name": "Естественный отбор",
+      "artId": "vb2-growth-15",
+      "rarity": "rare",
+      "cost": 5,
+      "text": "Дайте всем вашим существам +2/+2.",
+      "kind": "spell",
+      "effect": {
+        "kind": "buffStats",
+        "scope": "allyUnits",
+        "attack": 2,
+        "health": 2
+      }
+    },
+    {
+      "id": "VB2-237",
+      "faction": "neutral",
+      "name": "Реактивный десантник",
+      "artId": "vb2-r1-037",
+      "rarity": "common",
+      "cost": 2,
+      "text": "Натиск.",
+      "kind": "unit",
+      "attack": 3,
+      "health": 1,
+      "abilities": [],
+      "keywords": [
+        "rush"
+      ]
+    },
+    {
+      "id": "VB2-228",
+      "name": "Поглотитель спор",
+      "faction": "growth",
+      "rarity": "epic",
+      "kind": "unit",
+      "cost": 4,
+      "attack": 3,
+      "health": 4,
+      "artId": "vb2-r1-028",
+      "text": "При выходе уничтожьте все ваши Споры. Получите +2/+2 за каждую уничтоженную Спору.",
+      "abilities": [
+        {
+          "on": "deploy",
+          "effect": {
+            "kind": "consumeTokens",
+            "cardId": "VB2-TOKEN-SPORE",
+            "attack": 2,
+            "health": 2
+          }
+        }
+      ]
     }
   ],
   "decks": [
@@ -273,6 +410,28 @@
       "VB2-075",
       "VB2-085",
       "VB2-085"
+    ],
+    [
+      "VB2-129",
+      "VB2-129",
+      "VB2-131",
+      "VB2-131",
+      "VB2-134",
+      "VB2-134",
+      "VB2-135",
+      "VB2-135",
+      "VB2-228",
+      "VB2-228",
+      "VB2-067",
+      "VB2-067",
+      "VB2-068",
+      "VB2-068",
+      "VB2-075",
+      "VB2-075",
+      "VB2-076",
+      "VB2-076",
+      "VB2-237",
+      "VB2-237"
     ]
   ],
   "positions": [

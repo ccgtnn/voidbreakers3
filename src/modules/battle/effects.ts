@@ -31,6 +31,17 @@ const handlers = {
     for(const t of resolveTargets(ctx,e.scope)){const u=t.kind==='hero'?ctx.state.sides[t.side]:unitAt(ctx.state,t)
       if(u)damage(ctx.state,t,u.health<u.maxHealth?e.woundedAmount:e.amount,ctx.source)}
   },
+  consumeTokens:(ctx:EffectContext,e:Extract<Effect,{kind:'consumeTokens'}>)=>{
+    const {state,side,source}=ctx
+    if(!source||!unitAt(state,source))return
+    // Snapshot living allies once. The normal post-deploy sweep resolves deaths.
+    const victims=units(state,side).map(t=>unitAt(state,t)!)
+      .filter(u=>u.uid!==source.uid&&u.cardId===e.cardId)
+    if(!victims.length)return
+    for(const u of victims)u.health=0
+    handlers.buffStats(ctx,{kind:'buffStats',scope:'source',
+      attack:e.attack*victims.length,health:e.health*victims.length})
+  },
   buffStats:(ctx:EffectContext,e:Extract<Effect,{kind:'buffStats'}>)=>{
     for(const t of resolveTargets(ctx,e.scope)){if(t.kind!=='unit')continue;const u=unitAt(ctx.state,t);if(!u||u.health<=0)continue
       const before=unitView(u);u.attack+=e.attack;u.health+=e.health;u.maxHealth+=e.health

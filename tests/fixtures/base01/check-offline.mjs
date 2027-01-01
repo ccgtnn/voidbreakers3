@@ -4,7 +4,7 @@ import {chromium} from 'playwright-core'
 import {catalog} from './scene.mjs'
 import data from './data.json' with {type:'json'}
 
-const url=pathToFileURL('preview/VB3-Base01-3F-PvE.html').href+'?seed=15'
+const url=pathToFileURL('preview/VB3-Base01-4F-PvE.html').href+'?seed=15'
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium'})
 try{
  const errors=[],external=[]
@@ -35,7 +35,7 @@ try{
   const mode=await p.locator('#effects input:checked').inputValue()
   await tap('#view-deck')
   const dialog=p.locator('#deck-preview[open]')
-  assert.equal(await dialog.locator('h2').textContent(),['Орден Солнца','Коллегия стихий','Вольные легионы'][side])
+  assert.equal(await dialog.locator('h2').textContent(),['Орден Солнца','Коллегия стихий','Вольные легионы','Поросль'][side])
   const rows=await dialog.locator('li').evaluateAll(items=>items.map(item=>({
    cost:Number(item.querySelector('.deck-cost').textContent),
    name:item.querySelector('strong').textContent,
@@ -62,15 +62,15 @@ try{
   const box=await p.locator(start).boundingBox()
   assert.ok(box.y>=0&&box.y+box.height<=height)
   if(width===320){await p.close();continue}
-  const names=['Орден Солнца','Коллегия стихий','Вольные легионы']
+  const names=['Орден Солнца','Коллегия стихий','Вольные легионы','Поросль']
   const rival=p.locator('#opponent')
   assert.equal(await rival.inputValue(),'1')
-  for(const [player,enemy] of [[2,1],[1,2]]){
+  for(const [player,enemy,preferred] of [[2,1,1],[1,2,0],[3,1,2],[2,3,1]]){
    await tap('input[name=faction][value="'+player+'"]')
-   assert.equal(await rival.inputValue(),player===2?'1':'0')
+   assert.equal(await rival.inputValue(),String(preferred))
    assert.deepEqual(await rival.locator('option').allTextContents(),names.filter((_,i)=>i!==player))
    await rival.selectOption(String(enemy))
-   if(player===2)await checkDeck(2)
+   if(player>=2)await checkDeck(player)
    await tap(start)
    const fighters=()=>p.locator('.fighter-info strong').allTextContents()
    await p.locator('[data-revision="0"]').waitFor()
@@ -78,6 +78,30 @@ try{
    assert.deepEqual(await fighters(),[names[enemy],names[player]])
    await tap('.player-hud .end-turn')
    await p.locator('.player-active:not([data-revision="0"]) .player-hud .end-turn:enabled').waitFor()
+   if(player===3&&width===390){
+    const pass=async()=>{
+     const revision=await p.locator('.combat-shell').getAttribute('data-revision')
+     await tap('.player-hud .end-turn')
+     await p.locator('.player-active:not([data-revision="'+revision+'"]) .end-turn:enabled').first().waitFor()
+    }
+    await pass()
+    await pass()
+    await tap('.hand-card[data-card-id="VB2-134"]')
+    await tap('[data-slot="0:4"]')
+    await pass()
+    const portrait=name=>p.locator('.unit-portrait[title="'+name+'"]')
+    const spore=portrait('Спора')
+    await spore.locator('img').evaluate(img=>img.decode())
+    assert.ok((await hand()).includes('VB2-135'))
+    await p.locator('.hand-card[data-card-id="VB2-228"]').first().tap()
+    await tap('[data-slot="0:5"]')
+    const eater=portrait('Поглотитель спор')
+    await eater.locator('img').evaluate(img=>img.decode())
+    assert.deepEqual(await eater.locator('b').allTextContents(),['5','6'])
+    await spore.waitFor({state:"detached"}) // Allow the death animation to finish.
+    assert.equal(await spore.count(),0)
+    console.log('Spore and consumer rendered, 5/6')
+   }
    await tap('[aria-label="Журнал боя"]')
    await tap('button:text-is("Сдаться")')
    await tap('button:text-is("Подтвердить сдачу")')
@@ -96,7 +120,7 @@ try{
    await tap('#confirm-action')
   }
   assert.deepEqual(await p.evaluate(()=>window.loadFailures),[])
-  console.log('Legions on both sides OK',width,height)
+  console.log('Growth and Legions on both sides OK',width,height)
   if(width>500)await p.close()
  }
  // Seed 15 makes the bot play a unit on its first turn.

@@ -29,7 +29,7 @@ function row({card,count}){
  return item
 }
 
-export function setupDeckPreview(picker,names){
+export function setupDeckPreview(picker,factions){
  const trigger=picker.querySelector('#view-deck')
  const dialog=document.querySelector('#deck-preview')
  const list=dialog.querySelector('ul')
@@ -39,8 +39,9 @@ export function setupDeckPreview(picker,names){
   const deck=data.decks[side]
   const entries=composition(deck)
   const units=entries.reduce((sum,{card,count})=>sum+(card.kind==='unit'?count:0),0)
-  dialog.querySelector('h2').textContent=names[side]
-  dialog.querySelector('header p').textContent=(side===2?'«Абордаж под бронёй» · ':'')+'Карт '+deck.length+' · Существ '+units+' · Заклинаний '+(deck.length-units)
+  dialog.querySelector('h2').textContent=factions[side].name
+  const title=factions[side].deck
+  dialog.querySelector('header p').textContent=(title?'«'+title+'» · ':'')+'Карт '+deck.length+' · Существ '+units+' · Заклинаний '+(deck.length-units)
   list.replaceChildren(...entries.map(row))
   dialog.showModal()
   list.scrollTop=0

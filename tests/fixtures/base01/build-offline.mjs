@@ -33,7 +33,7 @@ for(const asset of output){
  html=html.replace(links[0],()=>inline)
 }
 assert.ok(!html.match(/<script\b[^>]*\bsrc=|<link\b[^>]*\bhref=|__base01Deal|arenaCommands/i),'External dependencies or debug hooks remain')
-const target='preview/VB3-Base01-3F-PvE.html'
+const target='preview/VB3-Base01-4F-PvE.html'
 await mkdir('preview',{recursive:true})
 await writeFile(target,html)
 console.log(target,Buffer.byteLength(html),'bytes')

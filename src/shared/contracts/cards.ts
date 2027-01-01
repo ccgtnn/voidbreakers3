@@ -12,6 +12,7 @@ export type Effect =
   | { readonly kind: 'buffStats'; readonly scope: EffectScope; readonly attack: number; readonly health: number }
   | { readonly kind: 'freeze' | 'grantWard'; readonly scope: EffectScope }
   | { readonly kind: 'draw'; readonly count: number }
+  | { readonly kind: 'consumeTokens'; readonly cardId: CardId; readonly attack: number; readonly health: number }
   | { readonly kind: 'summon'; readonly cardId: CardId; readonly count: number }
   | { readonly kind: 'sequence'; readonly effects: readonly Effect[] }
 export type Trigger = 'deploy' | 'death' | 'turnStart' | 'turnEnd'
