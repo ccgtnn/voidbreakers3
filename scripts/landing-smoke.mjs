@@ -29,8 +29,17 @@ export async function landingSmoke(browser,base,setupPage,touchSession,mode){
    await point('touchStart',start.x,start.y)
    await point('touchMove',start.x,start.y-45)
    await point('touchMove',end.x,end.y)
-   await p.clock.runFor(32)
-   start=await center(p.locator('.drag-ghost'))
+   // CDP may acknowledge touchMove before Chromium delivers the coalesced
+   // pointermove. Wait for the rendered drag to reach the release coordinates.
+   const ghost=p.locator('.drag-ghost')
+   for(let i=0;i<60;i++){
+    await p.clock.runFor(16)
+    if(await ghost.count() && await ghost.evaluate((el,pos)=>
+     Math.abs(parseFloat(el.style.left)-pos.x)<2 && Math.abs(parseFloat(el.style.top)-pos.y)<2,end))break
+    await p.waitForTimeout(16)
+   }
+   start=await center(ghost)
+   assert.ok(Math.abs(start.x-end.x)<2 && start.y<end.y)
    await point('touchEnd')
    await p.clock.runFor(16)
   }else{
