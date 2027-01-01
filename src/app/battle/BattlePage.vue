@@ -4,14 +4,18 @@ import { startBattle, dispatch, project, getLegalActions } from '../../modules/b
 import type { BattleState } from '../../modules/battle'
 import { CARD_CATALOG_VERSION, cardArtUrl, starterCatalog, starterDecks } from '../../modules/cards'
 import { BattleArena } from '../../modules/battle-view'
-import type { Command } from '../../shared/contracts/battle'
+import type { BattleView, Command } from '../../shared/contracts/battle'
 import { chooseOpponent } from './opponent'
-const props=defineProps<{ reducedMotion:boolean }>()
+import type { CampaignFight } from './campaignFlow'
+const props=defineProps<{ reducedMotion:boolean; fight?:CampaignFight }>()
+const emit=defineEmits<{ finish:[BattleView]; leave:[string, boolean]; restart:[string] }>()
+const fight=props.fight // keyed by matchId for the lifetime of this page
+const portrait=(id:string)=>id==='hounds'?'vb2-004':'vb2-015'
 const state=shallowRef<BattleState>()
 const selectedDeck=ref(0),busy=ref(false),error=ref('')
 let timer:ReturnType<typeof setTimeout>|undefined,serial=0,botSteps=0
-const playerDeck=computed(()=>starterDecks[selectedDeck.value]!)
-const enemyDeck=computed(()=>starterDecks[1-selectedDeck.value]!)
+const playerDeck=computed(()=>fight?.player ?? starterDecks[selectedDeck.value]!)
+const enemyDeck=computed(()=>fight?.enemy ?? starterDecks[1-selectedDeck.value]!)
 const view=computed(()=>state.value?project(state.value,0):undefined)
 const actions=computed(()=>state.value&&!busy.value?getLegalActions(starterCatalog,state.value,0):[])
 function clearTimer(){if(timer!==undefined)clearTimeout(timer);timer=undefined;serial++;busy.value=false}
@@ -20,12 +24,17 @@ function start(index=selectedDeck.value){
  const seed=crypto.getRandomValues(new Uint32Array(1))[0]!
  state.value=startBattle(starterCatalog,{matchId:'match-'+Date.now()+'-'+seed,catalogVersion:CARD_CATALOG_VERSION,seed,decks:[playerDeck.value.cards,enemyDeck.value.cards]})
 }
-function stop(){clearTimer();state.value=undefined;error.value=''}
+if(fight) state.value=startBattle(starterCatalog,fight.setup)
+function stop(){
+ if(fight){emit('leave',fight.setup.matchId,view.value?.winner!==null);return}
+ clearTimer();state.value=undefined;error.value=''}
 function deliver(command:Command){
  if(!state.value)return false
  const result=dispatch(starterCatalog,state.value,command)
  if(!result.ok){error.value='Действие недоступно. Выбери другую цель.';return false}
- error.value='';state.value=result.state;return true
+ error.value='';state.value=result.state
+ if(fight && view.value && view.value.winner!==null) emit('finish',view.value)
+ return true
 }
 function scheduleBot(){
  if(!state.value||state.value.active!==1||state.value.winner!==null){busy.value=false;return}
@@ -47,7 +56,12 @@ function command(cmd:Command){
 onUnmounted(clearTimer)
 </script>
 <template>
- <BattleArena v-if="view" :key="view.matchId" :view="view" :legal="actions" :catalog="starterCatalog" :art="cardArtUrl" :player-name="playerDeck.name" :enemy-name="enemyDeck.name" :player-art="selectedDeck===0?'vb2-004':'vb2-015'" :enemy-art="selectedDeck===0?'vb2-015':'vb2-004'" :busy="busy" :error="error" :reduced-motion="props.reducedMotion" @command="command" @restart="start()" @leave="stop"/>
+ <BattleArena v-if="view" :key="view.matchId" :view="view" :legal="actions" :catalog="starterCatalog" :art="cardArtUrl" :player-name="playerDeck.name" :enemy-name="enemyDeck.name" :player-art="portrait(playerDeck.id)" :enemy-art="portrait(enemyDeck.id)" :busy="busy" :error="error" :reduced-motion="props.reducedMotion" @command="command" @restart="!fight && start()" @leave="stop">
+  <template v-if="fight" #resultActions>
+   <button class="end-turn" @click="stop">Вернуться в кампанию</button>
+   <button class="dialog-secondary" @click="emit('restart',fight.setup.matchId)">Сыграть снова</button>
+  </template>
+ </BattleArena>
  <main v-else class="battle-select">
   <a class="pick-back" href="#/">← Главное меню</a>
   <h1>Сражение</h1><p class="pick-subtitle">Выбери колоду</p>

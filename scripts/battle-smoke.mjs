@@ -91,7 +91,7 @@ async function geometry(p){
  assert.ok(g.slots,JSON.stringify(g))
  return g
 }
-async function setupPage(browser,base,{width,height,touch,seed,deck,reducedMotion=true,fromMenu=true,dpr=1}){
+async function setupPage(browser,base,{width,height,touch,seed,deck,reducedMotion=true,fromMenu=true,dpr=1,campaign=false}){
  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:dpr,isMobile:touch,hasTouch:touch})
  const p=await context.newPage()
  p.setDefaultTimeout(6000)
@@ -120,10 +120,15 @@ async function setupPage(browser,base,{width,height,touch,seed,deck,reducedMotio
   await p.waitForLoadState('networkidle')
   assert.equal(requests.filter(x=>x.includes('.webp')).length,3)
   assert.ok(!requests.some(x=>/BattlePage|forge-|vb2-004-/.test(x)),'menu loaded battle assets')
-  await click(p,p.locator('.hero'),touch)
+  await click(p,campaign?p.getByRole('link',{name:/Кампании/}):p.locator('.hero'),touch)
  }
- await p.getByRole('heading',{name:'Сражение',exact:true}).waitFor()
- await click(p,p.locator('.deck-choice').nth(deck),touch)
+ if(campaign){
+  await p.getByRole('button',{name:/Начать · Глава 1/}).tap()
+  await p.getByRole('button',{name:'Начать бой'}).tap()
+ }else{
+  await p.getByRole('heading',{name:'Сражение',exact:true}).waitFor()
+  await click(p,p.locator('.deck-choice').nth(deck),touch)
+ }
  await p.locator(shell).waitFor()
  await p.waitForLoadState('networkidle')
  assert.ok(await p.evaluate(()=>[...document.images].every(i=>i.complete&&i.naturalWidth>0)))
@@ -204,6 +209,17 @@ async function fullMatch(browser,base,config){
   await click(p,p.getByRole('button',{name:'Сыграть снова'}),touch)
   await check(p,stateFor(seed,deck))
   await click(p,p.getByRole('button',{name:'Покинуть бой'}),touch)
+  if(config.campaign){
+   await p.getByText('Развязка главы').waitFor()
+   await p.getByRole('button',{name:/Продолжить · Глава 2/}).tap()
+   await p.getByText('Золотое перо',{exact:true}).waitFor()
+   await p.getByRole('button',{name:'Все главы'}).tap()
+   await p.getByRole('button',{name:'Главное меню'}).tap()
+   await p.getByRole('link',{name:/Кампании/}).tap()
+   await p.getByText('Пройдено 1 / 3').waitFor()
+   assert.deepEqual(errors,[])
+   return {coverage,winner:s.winner}
+  }
   try{await p.locator('.deck-choice').first().waitFor();await p.waitForTimeout(200);assert.ok(await p.locator('.deck-choice').first().isVisible(),'ghost navigation after exit')}catch(error){await screenshot(p,'battle-failed-leave-'+width);throw error}
   await click(p,p.getByRole('link',{name:'Главное меню'}),touch)
   await p.locator('.hero').waitFor()
@@ -314,6 +330,8 @@ async function crowdedHandAndTimers(browser,base){
  }finally{await normal.context.close()}
 }
 export async function runBattleSmoke(browser,base){
+ const story=await fullMatch(browser,base,{width:320,height:740,touch:true,seed:19,deck:0,campaign:true})
+ assert.equal(story.winner,0,'first chapter victory')
  const desktop=await fullMatch(browser,base,{width:1280,height:800,touch:false,seed:19,deck:0})
  const mobile=await fullMatch(browser,base,{width:390,height:844,touch:true,seed:1,deck:0})
  assert.equal(desktop.winner,0,'expected victory scenario')
