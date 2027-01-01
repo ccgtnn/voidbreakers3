@@ -1,5 +1,6 @@
 // Real UI integration: the browser receives only a deterministic random seed.
 // An independent engine instance is the oracle, never a hook into the Vue match.
+import { rapidInput } from './rapid-input.mjs'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { startBattle, dispatch, project, getLegalActions } from '../src/modules/battle/index.ts'
@@ -330,6 +331,7 @@ async function crowdedHandAndTimers(browser,base){
  }finally{await normal.context.close()}
 }
 export async function runBattleSmoke(browser,base){
+ for(const mode of ['end','reuse','leave','fast'])await rapidInput(setupPage,browser,base,mode)
  const story=await fullMatch(browser,base,{width:320,height:740,touch:true,seed:19,deck:0,campaign:true})
  assert.equal(story.winner,0,'first chapter victory')
  const desktop=await fullMatch(browser,base,{width:1280,height:800,touch:false,seed:19,deck:0})

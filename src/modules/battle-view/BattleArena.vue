@@ -24,6 +24,7 @@ const history=ref<string[]>([])
 const frame=shallowRef<Display>({fighters:props.view.fighters,pending:false,landed:true})
 const fighters=computed(()=>frame.value.fighters)
 const player=computed(()=>fighters.value[0]),enemy=computed(()=>fighters.value[1])
+const queued=shallowRef<Command>()
 const active=computed(()=>props.view.active===0&&!props.busy&&props.view.winner===null)
 const selected=computed(()=>props.view.hand.find(h=>h.uid===handUid.value))
 const card=computed(()=>props.catalog[selected.value?.cardId??inspected.value??''])
@@ -40,8 +41,26 @@ const same=(a:Target|undefined,b:Target|undefined)=>!!a&&!!b&&a.kind===b.kind&&a
 function unitTarget(side:Side,slot:Slot):UnitTarget|undefined {const u=props.view.fighters[side].board[slot];return u?{kind:'unit',side,slot,uid:u.uid}:undefined}
 const targetable=(t:Target|undefined)=>targets.value.some(a=>same(a,t))
 function clear(){handUid.value=undefined;placement.value=undefined;attacker.value=undefined;inspected.value=undefined}
-function send(a:Command|undefined){if(!a||!active.value)return;clear();emit('command',a)}
+// Keep only the first intent while the previous hit still owns the board.
+function send(a:Command|undefined){
+ if(!a||!active.value||queued.value)return
+ clear()
+ if(frame.value.pending)queued.value=a
+ else emit('command',a)
+}
+watch(()=>frame.value.pending,pending=>{
+ const a=queued.value
+ if(pending||!a)return
+ queued.value=undefined
+ // BattlePage caches the legal list for this revision. Never replay a stale intent.
+ if(active.value&&a.revision===props.view.revision&&props.legal.includes(a))emit('command',a)
+},{flush:'post'})
+function leave(){
+ queued.value=undefined
+ emit('leave')
+}
 function selectHand(uid:number){
+ if(queued.value)return
  if(!active.value){clear();inspected.value=props.view.hand.find(h=>h.uid===uid)?.cardId;return}
  if(handUid.value!==uid){clear();handUid.value=uid}
 }
@@ -60,6 +79,7 @@ function chooseTarget(t:CharacterTarget){
  if(attacker.value)send(attacks.value.find(a=>same(a.target,t)))
 }
 function chooseSlot(side:Side,slot:Slot){
+ if(queued.value)return
  const t=unitTarget(side,slot)
  if(t&&targetable(t)){chooseTarget(t);return}
  if(side===0&&handUid.value!==undefined&&placeable(slot)&&!t){
@@ -72,6 +92,7 @@ function chooseSlot(side:Side,slot:Slot){
 const hasAction=(uid:number)=>props.legal.some(a=>a.kind==='play'&&a.handUid===uid)
 const hint=computed(()=>{
  if(props.error)return props.error
+ if(queued.value)return queued.value.kind==='end'?'Завершаем ход…':'Действие принято'
  if(props.view.winner!==null)return 'Бой завершён'
  if(!active.value)return action.value?.play?'Противник разыгрывает карту':action.value?'Атака противника':'Противник делает ход…'
  if(attacker.value)return 'Выбери цель атаки'
@@ -106,7 +127,7 @@ const {drag,down:beginDrag,move,up,cancel,captureClick,resetClick,finishTouch}=u
  }
 )
 function down(e:PointerEvent,kind:'card'|'unit',value:number){
- if(!active.value)return
+ if(!active.value||queued.value)return
  if(kind==='card'?!hasAction(value):handUid.value!==undefined||!ready(value as Slot))return
  beginDrag(e,kind,value)
 }
@@ -128,7 +149,7 @@ watch(()=>props.view,(view,before,onCleanup)=>{
   if(value.landed)summary.value=nextSummary
  })
  tick=impact.tick
- onCleanup(impact.cancel)
+ onCleanup(()=>{impact.cancel();queued.value=undefined})
  clear();cancel()
  if(props.view.winner!==null)historyOpen.value=false
  history.value=[...history.value,...feedback.value.log].slice(-60)
@@ -140,7 +161,7 @@ function concede(){send(props.legal.find(a=>a.kind==='concede'))}
  <main class="battle-screen" :style="{'--arena-art':'url('+forge+')'}" @pointerdown.capture="resetClick" @click.capture="captureClick" @pointermove="move" @pointerup="up" @pointercancel="cancel" @lostpointercapture="cancel" @touchend="finishTouch">
   <div class="combat-shell" :aria-busy="busy || frame.pending" :data-revision="view.revision" :class="{'player-active':active,'reduced-fx':reducedMotion}">
    <header class="combat-toolbar">
-    <button class="combat-icon" aria-label="Покинуть бой" @click="emit('leave')">‹</button>
+    <button class="combat-icon" aria-label="Покинуть бой" @click="leave">‹</button>
     <div><h1>Кузня разлома</h1><p>{{hint}}</p></div>
     <button class="combat-icon" aria-label="Журнал боя" @click="historyOpen=true">☰</button>
    </header>
@@ -170,7 +191,7 @@ function concede(){send(props.legal.find(a=>a.kind==='concede'))}
      <img :src="art(playerArt)" alt="" draggable="false"><b class="hero-health">{{Math.max(0,player.health)}}</b><b v-if="player.armor" class="hero-armor">{{player.armor}}</b>
      <span v-for="(mark,i) in marks(0)" :key="mark.id" class="event-float" :class="mark.kind" :style="markStyle(mark.id,i)">{{mark.label}}</span>
     </button>
-    <button class="end-turn" :disabled="!active" @click="end">{{active?'Конец хода':'Ожидание'}}</button>
+    <button class="end-turn" :disabled="!active || !!queued" @click="end">{{active?'Конец хода':'Ожидание'}}</button>
    </div>
    <div class="card-detail" aria-live="polite">
     <template v-if="card"><div><strong>{{card.name}} <small>· {{card.cost}} маны<template v-if="card.kind==='unit'"> · {{card.attack}}/{{card.health}}</template></small></strong><span>{{card.text}}</span></div><button v-if="cast" class="cast-button" @click="send(cast)">Разыграть</button><button class="dismiss-button" aria-label="Отменить выбор" @click="clear">×</button></template>
@@ -189,6 +210,6 @@ function concede(){send(props.legal.find(a=>a.kind==='concede'))}
   </div>
   <div v-if="drag?.moved&&drag.kind==='card'&&card" class="drag-ghost" :style="{left:drag.x+'px',top:drag.y+'px'}"><CardFace :card="card" :url="art(card.artId)"/></div>
   <div v-if="historyOpen" class="combat-overlay" @click.self="historyOpen=false"><section role="dialog" aria-modal="true" class="combat-dialog"><button class="dialog-close" aria-label="Закрыть журнал" @click="historyOpen=false">×</button><h2>Журнал боя</h2><ol><li v-for="(line,i) in history.slice().reverse()" :key="i">{{line}}</li></ol><button class="dialog-secondary" @click="historyOpen=false">Вернуться в бой</button><button class="dialog-secondary" :disabled="busy" @click="historyOpen=false;concede()">Сдаться</button></section></div>
-  <div v-if="view.winner!==null && !frame.pending" class="combat-overlay result-overlay"><section class="combat-dialog result" role="dialog" aria-modal="true"><img class="result-emblem" :src="art(playerArt)" alt=""><h2>{{winnerText}}</h2><p>{{Math.ceil(view.turn/2)}} раундов</p><slot name="resultActions"><button class="end-turn" @click="emit('restart')">Сыграть снова</button><button class="dialog-secondary" @click="emit('leave')">Выбор колоды</button><a class="dialog-secondary" href="#/">Главное меню</a></slot></section></div>
+  <div v-if="view.winner!==null && !frame.pending" class="combat-overlay result-overlay"><section class="combat-dialog result" role="dialog" aria-modal="true"><img class="result-emblem" :src="art(playerArt)" alt=""><h2>{{winnerText}}</h2><p>{{Math.ceil(view.turn/2)}} раундов</p><slot name="resultActions"><button class="end-turn" @click="emit('restart')">Сыграть снова</button><button class="dialog-secondary" @click="leave">Выбор колоды</button><a class="dialog-secondary" href="#/">Главное меню</a></slot></section></div>
  </main>
 </template>

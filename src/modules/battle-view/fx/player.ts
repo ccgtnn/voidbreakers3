@@ -29,7 +29,16 @@ export class FxPlayer {
   }
   // Never paint a previous occupant over a new summon.
   const occupied=new Set(plan.cues.filter(c=>c.kind==='summon').map(c=>c.at))
-  this.runs=this.runs.filter(r=>!r.plan.cues.some(c=>occupied.has(c.at)||(c.from&&occupied.has(c.from))))
+  let repaint=false
+  if(occupied.size)for(const run of this.runs){
+   const cues=run.plan.cues.filter(c=>!occupied.has(c.at)&&!(c.from&&occupied.has(c.from)))
+   if(cues.length===run.plan.cues.length)continue
+   run.plan={...run.plan,cues}
+   repaint=true
+  }
+  // A queued summon can mount after draw() but before the browser paints.
+  // Erase stale pixels now, preserving the other half of a simultaneous KO.
+  if(repaint&&this.atlas)this.render(performance.now(),this.pen,this.atlas)
   this.runs.push({tick,plan,anchors,images,began:performance.now()})
   if(this.runs.length>MAX_RUNS)this.runs.shift()
   this.canvas.dataset.running='true'
@@ -42,6 +51,10 @@ export class FxPlayer {
   for(const run of this.runs)run.tick(now-run.began)
   this.runs=this.runs.filter(r=>now-r.began<r.plan.duration)
   if(!this.runs.length){this.clear();return}
+  this.render(now,g,atlas)
+  this.frame=requestAnimationFrame(this.draw)
+ }
+ private render(now:number,g:CanvasRenderingContext2D,atlas:HTMLCanvasElement){
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,this.canvas.width,this.canvas.height)
   g.setTransform(this.scale,0,0,this.scale,0,0)
   for(const run of this.runs){
@@ -51,7 +64,6 @@ export class FxPlayer {
     if(t>=0&&t<1)paint({g,atlas,seed:cue.seed,light:this.w<=360||this.runs.length>1},cue,t,run.anchors,run.images)
    }
   }
-  this.frame=requestAnimationFrame(this.draw)
  }
  clear(){
   if(this.frame)cancelAnimationFrame(this.frame)
