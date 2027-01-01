@@ -10,6 +10,6 @@ function publicEvent(e:BattleEvent,viewer:Side):BattleEvent{
 }
 export function project(b:BattleState,viewer:Side):BattleView{
   if(viewer!==0&&viewer!==1)throw Error('Invalid viewer')
-  return {matchId:b.matchId,catalogVersion:b.catalogVersion,rules:{...b.rules},viewer,revision:b.revision,turn:b.turn,active:b.active,winner:b.winner,
+  return {playedThisTurn:b.playedThisTurn,matchId:b.matchId,catalogVersion:b.catalogVersion,rules:{...b.rules},viewer,revision:b.revision,turn:b.turn,active:b.active,winner:b.winner,
     fighters:[fighter(b.sides[0]),fighter(b.sides[1])],hand:b.sides[viewer].hand.map(h=>({...h})),events:b.events.map(e=>publicEvent(e,viewer))}
 }

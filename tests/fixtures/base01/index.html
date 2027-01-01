@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>База 01 · Пять фракций</title>
+<title>База 01 · Шесть фракций</title>
 <style>
 #demo nav:not([hidden]){display:flex;justify-content:center;align-items:center;gap:4px;height:44px;background:#171b25}
 #demo nav :is(button,select){height:36px;border-radius:6px;background:#262d3c;color:#ffe1a9;border:1px solid #806c48;padding:0 7px;font-size:13px}
@@ -55,6 +55,10 @@
  #demo.normal .event-float{animation-name:combat-float!important;animation-duration:.8s!important;animation-timing-function:ease-out!important;animation-fill-mode:both!important;animation-delay:calc(var(--event-delay,0ms) + var(--event-index,0) * 50ms)!important}
  #demo.normal .event-float.summon{animation-name:combat-summon!important;animation-duration:.65s!important}
 }
+@media(max-height:920px){
+ #factions .faction-choice:not(:has(:checked)) small{display:none}
+ #factions .faction-choice:not(:has(:checked)) img{width:44px;height:44px;justify-self:center}
+}
 @media(max-width:360px),(max-height:640px){
  #factions{padding:6px 8px}
  #factions h1{font-size:23px}
@@ -62,6 +66,7 @@
  #opponent-row{margin:8px 0}
  #factions .faction-choice{grid-template-columns:42px 1fr 18px;gap:8px;padding:3px 7px;margin:4px 0}
  #factions .faction-choice img{width:42px;height:42px}
+ #factions .faction-choice:not(:has(:checked)) img{width:34px;height:34px}
  #factions #effects{margin:6px 0}
  #factions #effects legend{margin-bottom:4px}
  #factions #effects label{padding:6px;min-height:36px}
@@ -122,7 +127,8 @@ const factions=[
  {name:'Коллегия стихий',art:'vb2-068',tip:'Заморозьте вражеский ряд и бейте по герою заклинаниями.'},
  {name:'Вольные легионы',art:'vb2-004',deck:'Абордаж под бронёй',tip:'Призывайте пиратов с натиском и копите броню.'},
  {name:'Поросль',art:'vb2-growth-14',deck:'Споровый рой',tip:'Атакуйте Спорами, усильте весь рой или скормите Споры Поглотителю.'},
- {name:'Арканум',art:'vb2-052',deck:'Генезис',tip:'Лечите раненых при Элиане, чтобы увеличить их запас здоровья.'}
+ {name:'Арканум',art:'vb2-052',deck:'Генезис',tip:'Лечите раненых при Элиане, чтобы увеличить их запас здоровья.'},
+ {name:'Мираж',art:'vb2-mirage-03',deck:'Песчаные клинки',tip:'Приберегите дешёвую карту, чтобы начать серию на следующем ходу.'}
 ]
 const names=factions.map(f=>f.name)
 const extraArt=import.meta.glob('./art/*.webp',{eager:true,query:'?url',import:'default'})
@@ -141,7 +147,8 @@ picker.addEventListener('change',event=>{
 })
 // The engine advances its own seed while shuffling. Keep the original for replay.
 let dealSeed
-const control=params.get('seed')==='15'
+const seedParam=params.get('seed')??''
+const control=/^\d+$/.test(seedParam)&&Number(seedParam)<=0xffffffff?Number(seedParam):undefined
 function newDeal(){
  dealSeed=newSeed(dealSeed)
  reset()
@@ -276,7 +283,7 @@ picker.onsubmit=event=>{
  }
  faction=Number(picker.elements.faction.value)
  opponent=Number(rival.value)
- dealSeed=control?15:newSeed(dealSeed)
+ dealSeed=control??newSeed(dealSeed)
  reset()
 }
 document.querySelector('#reset').onclick=()=>reset()

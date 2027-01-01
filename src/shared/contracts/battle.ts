@@ -66,6 +66,7 @@ export type EventBody =
   | { readonly kind: 'finish'; readonly side: Side; readonly winner: Winner; readonly reason: 'lethal' | 'concede' }
 export type BattleEvent = EventBase & EventBody
 export interface BattleView {
+  readonly playedThisTurn: boolean
   readonly matchId: string; readonly catalogVersion: string; readonly rules: BattleRules
   readonly viewer: Side; readonly revision: number; readonly turn: number; readonly active: Side
   readonly winner: Winner | null

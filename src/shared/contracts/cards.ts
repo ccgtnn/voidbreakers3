@@ -4,7 +4,7 @@ export type CardId = string
 export type FactionId = string
 export type ArtId = string
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary'
-export type Aim = 'enemyUnit' | 'enemyCharacter' | 'enemyRow' | 'allyUnit' | 'allyCharacter' | 'allyRow' | 'anyUnit' | 'anyCharacter'
+export type Aim = 'fullHealthEnemyUnit' | 'enemyUnit' | 'enemyCharacter' | 'enemyRow' | 'allyUnit' | 'allyCharacter' | 'allyRow' | 'anyUnit' | 'anyCharacter'
 export type EffectScope = 'chosen' | 'source' | 'ownHero' | 'enemyHero' | 'allyUnits' | 'enemyUnits' | 'chosenRow'
 export type Effect =
   | { readonly kind: 'damage' | 'heal' | 'armor'; readonly scope: EffectScope; readonly amount: number }
@@ -14,6 +14,7 @@ export type Effect =
   | { readonly kind: 'draw'; readonly count: number }
   | { readonly kind: 'consumeTokens'; readonly cardId: CardId; readonly attack: number; readonly health: number }
   | { readonly kind: 'summon'; readonly cardId: CardId; readonly count: number }
+  | { readonly kind: 'combo'; readonly bonus: Effect; readonly base?: Effect; readonly activeText: string }
   | { readonly kind: 'sequence'; readonly effects: readonly Effect[] }
 export type Trigger = 'deploy' | 'death' | 'turnStart' | 'turnEnd'
 export interface Ability { readonly on: Trigger; readonly effect: Effect }

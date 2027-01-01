@@ -12,7 +12,7 @@ import { begin, end, sweep } from './turn.ts'
 export type Result={readonly ok:true;readonly state:BattleState}|{readonly ok:false;readonly state:BattleState;readonly reason:Rejection}
 export function startBattle(c:Catalog,config:BattleSetup):BattleState{
   const rules=validateSetup(c,config)
-  const b:BattleState={matchId:config.matchId,catalogVersion:config.catalogVersion,rules,seed:config.seed>>>0,nextUid:1,revision:0,turn:0,active:0,winner:null,events:[],sides:[fresh(config.decks[0],rules.heroHealth),fresh(config.decks[1],rules.heroHealth)]}
+  const b:BattleState={matchId:config.matchId,catalogVersion:config.catalogVersion,rules,seed:config.seed>>>0,nextUid:1,revision:0,playedThisTurn:false,turn:0,active:0,winner:null,events:[],sides:[fresh(config.decks[0],rules.heroHealth),fresh(config.decks[1],rules.heroHealth)]}
   if(config.shuffle!==false)for(const f of b.sides)shuffleDeck(b,f.deck)
   for(const side of [0,1] as const)for(let i=0;i<rules.openingHand&&b.sides[side].deck.length;i++)draw(b,side)
   begin(c,b,0,{steps:0});return b
@@ -35,7 +35,9 @@ export function dispatch(c:Catalog,b:BattleState,command:Command):Result{
           const source=summon(c,n,a.side,card.id,a.slot!)
           trigger({catalog:c,state:n,side:a.side,source,target:a.target,budget},card.id,'deploy')
         }else applyEffect({catalog:c,state:n,side:a.side,target:a.target,budget},card.effect)
-        sweep(c,n,budget);break
+        sweep(c,n,budget)
+        n.playedThisTurn=true
+        break
       }
       case 'attack':{
         const source=unitAt(n,a.source)!

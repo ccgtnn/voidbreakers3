@@ -4,7 +4,8 @@ import {chromium} from 'playwright-core'
 import {catalog} from './scene.mjs'
 import data from './data.json' with {type:'json'}
 
-const url=pathToFileURL('preview/VB3-Base01-5F-PvE.html').href+'?seed=15'
+const url=pathToFileURL('preview/VB3-Base01-6F-PvE.html').href+'?seed=15'
+const comboUrl=url.replace("?seed=15","?seed=762")
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium'})
 try{
  const errors=[],external=[]
@@ -16,7 +17,7 @@ try{
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   p.on('requestfailed',r=>errors.push(r.url().slice(0,120)))
   p.on('request',r=>{
-   if(r.url()!==url&&!r.url().startsWith('data:'))external.push(r.url().slice(0,120))
+   if(r.url()!==url&&r.url()!==comboUrl&&!r.url().startsWith('data:'))external.push(r.url().slice(0,120))
   })
   await p.addInitScript(()=>{
    Object.defineProperty(window,'matchMedia',{
@@ -35,7 +36,7 @@ try{
   const mode=await p.locator('#effects input:checked').inputValue()
   await tap('#view-deck')
   const dialog=p.locator('#deck-preview[open]')
-  assert.equal(await dialog.locator('h2').textContent(),['Орден Солнца','Коллегия стихий','Вольные легионы','Поросль','Арканум'][side])
+  assert.equal(await dialog.locator('h2').textContent(),['Орден Солнца','Коллегия стихий','Вольные легионы','Поросль','Арканум','Мираж'][side])
   const rows=await dialog.locator('li').evaluateAll(items=>items.map(item=>({
    cost:Number(item.querySelector('.deck-cost').textContent),
    name:item.querySelector('strong').textContent,
@@ -59,15 +60,87 @@ try{
   assert.equal(await p.locator('#effects input:checked').inputValue(),mode)
   assert.equal(await p.locator('input[name=faction]:checked').inputValue(),String(side))
  }
+ async function checkMirage(width){
+  const pick=async(player,enemy)=>{
+   await tap('input[name=faction][value="'+player+'"]')
+   await p.selectOption('#opponent',String(enemy))
+   if(player===5)await checkDeck(5)
+   await tap(start)
+   await p.locator('[data-revision="0"]').waitFor()
+  }
+  const pass=async()=>{
+   await tap('.player-hud .end-turn')
+   await p.locator('.player-active:not([data-revision="0"]) .player-hud .end-turn:enabled').waitFor()
+  }
+  const surrender=async winner=>{
+   await tap('[aria-label="Журнал боя"]')
+   await tap('button:text-is("Сдаться")')
+   await tap('button:text-is("Подтвердить сдачу")')
+   assert.equal(await p.locator('#winner').textContent(),'Победитель — '+winner)
+  }
+  await pick(5,4)
+  const first=await hand()
+  await pass()
+  const cards=await hand()
+  const select=id=>tap('.hand-card[data-card-id="VB2-'+id+'"]')
+  const cancel=()=>tap('[aria-label="Отменить выбор"]')
+  await select(142)
+  assert.equal(await p.locator('.preview-price').textContent(),'0')
+  await cancel()
+  assert.deepEqual(await hand(),cards)
+  await select(146)
+  assert.match(await p.locator('.hand-preview span').textContent(),/если в этот ход/i)
+  await cancel()
+  await select(142)
+  await tap('[data-slot="1:0"]')
+  await p.locator('[data-slot="1:0"] .unit-hp:text-is("1")').waitFor()
+  for(const [id,text] of [[145,'2 карты'],[143,'+1/+1'],[146,'4 урона']]){
+   await select(id)
+   const preview=await p.locator('.hand-preview span').textContent()
+   assert.ok(preview.includes('Серия активна')&&preview.includes(text),preview)
+   if(id!==146)await cancel()
+  }
+  await tap('[data-hero="1"]')
+  await p.locator('[data-hero="1"] .hero-health:text-is("20")').waitFor()
+  await surrender('Арканум')
+  await tap('#repeat-deal')
+  await p.locator('[data-revision="0"]').waitFor()
+  assert.deepEqual(await hand(),first)
+  await pass()
+  await select(146)
+  await tap('[data-slot="1:0"]')
+  await p.locator('[data-slot="1:0"] .unit-hp:text-is("1")').waitFor()
+  await select(142)
+  assert.equal(await p.locator('.board-slot.targetable').count(),0)
+  await cancel()
+  await surrender('Арканум')
+  await tap('#change-faction')
+  await pick(4,5)
+  await pass()
+  await surrender('Мираж')
+  assert.deepEqual(await p.evaluate(()=>window.loadFailures),[])
+  console.log('Mirage, both orders and both sides OK',width)
+ }
  for(const [width,height] of [[320,590],[1280,800],[390,844]]){
   await openPage(width,height)
-  await p.goto(url)
+  await p.goto(comboUrl)
   await p.locator(start).waitFor()
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   const box=await p.locator(start).boundingBox()
   assert.ok(box.y>=0&&box.y+box.height<=height)
-  if(width===320){await p.close();continue}
-  const names=['Орден Солнца','Коллегия стихий','Вольные легионы','Поросль','Арканум']
+  if(width===320){
+   await tap('input[name=faction][value="5"]')
+   const button=await p.locator(start).boundingBox()
+   assert.ok(button.y+button.height<=height)
+   await tap(start)
+   await p.locator('.combat-shell').waitFor()
+   await p.close()
+   continue
+  }
+  await checkMirage(width)
+  if(process.argv.includes('--mirage')){await p.close();continue}
+  await p.goto(url)
+  const names=['Орден Солнца','Коллегия стихий','Вольные легионы','Поросль','Арканум','Мираж']
   const rival=p.locator('#opponent')
   assert.equal(await rival.inputValue(),'1')
   for(const [player,enemy,preferred] of [[4,2,1],[2,4,0],[2,1,4],[1,2,0],[3,1,2],[2,3,1]]){
@@ -166,6 +239,10 @@ try{
   console.log('Arcanum, Growth and Legions on both sides OK',width,height)
   if(width>500)await p.close()
  }
+ if(process.argv.includes('--mirage')){
+  assert.deepEqual(external,[])
+  assert.deepEqual(errors,[])
+ }else{
  // Seed 15 makes the bot play a unit on its first turn.
  // Follow the OS in either direction without restarting the current match.
  for(const startReduced of [true,false]){
@@ -282,4 +359,5 @@ try{
  assert.deepEqual(external,[])
  assert.deepEqual(errors,[])
  console.log('Offline file OK: faction picker, bot, surrender, repeat, new deal. No external requests or errors.')
+ }
 }finally{await browser.close()}

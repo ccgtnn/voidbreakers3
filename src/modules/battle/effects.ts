@@ -58,6 +58,10 @@ const handlers = {
   },
   draw:(ctx:EffectContext,e:Extract<Effect,{kind:'draw'}>)=>{for(let i=0;i<e.count;i++)draw(ctx.state,ctx.side)},
   summon:(ctx:EffectContext,e:Extract<Effect,{kind:'summon'}>)=>{for(let i=0;i<e.count;i++){const slot=vacant(ctx.state,ctx.side)[0];if(slot===undefined)break;summon(ctx.catalog,ctx.state,ctx.side,e.cardId,slot)}},
+  combo:(ctx:EffectContext,e:Extract<Effect,{kind:'combo'}>)=>{
+    const effect=ctx.state.playedThisTurn?e.bonus:e.base
+    if(effect)applyEffect(ctx,effect)
+  },
   sequence:(ctx:EffectContext,e:Extract<Effect,{kind:'sequence'}>)=>{for(const nested of e.effects)applyEffect(ctx,nested)}
 } satisfies {[K in Effect['kind']]:Handler<K>}
 export function applyEffect(ctx:EffectContext,e:Effect):void{

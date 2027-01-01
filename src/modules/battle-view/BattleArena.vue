@@ -31,6 +31,12 @@ const queued=shallowRef<Command>()
 const active=computed(()=>props.view.active===0&&!props.busy&&props.view.winner===null)
 const selected=computed(()=>props.view.hand.find(h=>h.uid===handUid.value))
 const card=computed(()=>props.catalog[selected.value?.cardId??inspected.value??''])
+const previewText=computed(()=>{
+ const c=card.value
+ if(!c||!selected.value||!active.value||!props.view.playedThisTurn)return c?.text
+ const effect=c.kind==='spell'?c.effect:c.abilities.find(a=>a.on==='deploy')?.effect
+ return effect?.kind==='combo'?effect.activeText:c.text
+})
 const plays=computed(()=>props.legal.filter((a):a is Play=>a.kind==='play'&&a.handUid===handUid.value))
 const attacks=computed(()=>props.legal.filter((a):a is Attack=>a.kind==='attack'&&a.source.uid===attacker.value?.uid))
 const targets=computed(()=>{
@@ -257,7 +263,7 @@ function concede(){
       <strong><b class="preview-price" :aria-label="card.cost+' маны'">{{card.cost}}</b>{{card.name}}
        <small v-if="card.kind==='unit'" aria-label="Атака и здоровье">{{card.attack}} / {{card.health}}</small>
       </strong>
-      <span>{{card.text}}</span>
+      <span>{{previewText}}</span>
      </div>
      <aside class="preview-controls">
       <button class="dismiss-button" aria-label="Отменить выбор" @click="clear">×</button>

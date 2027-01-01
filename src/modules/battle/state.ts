@@ -8,6 +8,7 @@ export interface Fighter {
   deck:CardId[]; hand:HandCard[]; board:(Unit|null)[]
 }
 export interface BattleState {
+  playedThisTurn:boolean
   matchId:string; catalogVersion:string; rules:BattleRules; seed:number; nextUid:number
   revision:number; turn:number; active:Side; winner:Winner|null
   sides:[Fighter,Fighter]; events:BattleEvent[]

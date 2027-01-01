@@ -22,7 +22,8 @@ export function chooseOpponent(view:BattleView,actions:readonly Command[],catalo
   if(a.kind==='play'){
    const d=cardFor(a);if(!d)return -10000
    let s=18+d.cost
-   const e=d.kind==='spell'?d.effect:d.abilities.find(e=>e.on==='deploy')?.effect
+   let e=d.kind==='spell'?d.effect:d.abilities.find(e=>e.on==='deploy')?.effect
+   while(e?.kind==='combo')e=view.playedThisTurn?e.bonus:e.base
    if(a.target?.kind==='unit'||a.target?.kind==='hero'){
     const t=a.target,v=value(t)
     if(!v)return -10000

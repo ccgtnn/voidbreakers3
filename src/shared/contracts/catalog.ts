@@ -1,5 +1,5 @@
 import type { CardDefinition, Catalog } from './cards.ts'
-const aims = new Set(['enemyUnit','enemyCharacter','enemyRow','allyUnit','allyCharacter','allyRow','anyUnit','anyCharacter'])
+const aims = new Set(['fullHealthEnemyUnit','enemyUnit','enemyCharacter','enemyRow','allyUnit','allyCharacter','allyRow','anyUnit','anyCharacter'])
 const scopes = new Set(['chosen','source','ownHero','enemyHero','allyUnits','enemyUnits','chosenRow'])
 const keywords = new Set(['taunt','ward','rush','charge','healGrowth'])
 const triggers = new Set(['deploy','death','turnStart','turnEnd'])
@@ -21,7 +21,7 @@ function checkEffect(e: unknown, refs: {units:Set<string>;tokens:Set<string>}, c
     requireValue(scope!=='source'||context.source,'source requires unit ability')
     if(['buffStats','freeze','grantWard'].includes(String(e.kind))){
       requireValue(scope!=='ownHero'&&scope!=='enemyHero','unit-only scope')
-      requireValue(scope!=='chosen'||['enemyUnit','allyUnit','anyUnit'].includes(String(context.aim)),'unit-only chosen aim')
+      requireValue(scope!=='chosen'||['fullHealthEnemyUnit','enemyUnit','allyUnit','anyUnit'].includes(String(context.aim)),'unit-only chosen aim')
     }
   }
   switch(e.kind){
@@ -37,6 +37,12 @@ function checkEffect(e: unknown, refs: {units:Set<string>;tokens:Set<string>}, c
     case 'freeze': case 'grantWard': break
     case 'draw': requireValue(integer(e.count,1,10),'draw count');break
     case 'summon': requireValue(id(e.cardId)&&integer(e.count,1,8),'summon');refs.units.add(e.cardId);break
+    case 'combo':
+      requireValue(context.deploy||!context.source,'combo requires play')
+      requireValue(typeof e.activeText==='string'&&e.activeText.trim(),'combo description')
+      checkEffect(e.bonus,refs,context,budget,depth+1)
+      if(e.base!==undefined)checkEffect(e.base,refs,context,budget,depth+1)
+      break
     case 'sequence':
       requireValue(Array.isArray(e.effects)&&e.effects.length>0&&e.effects.length<=16,'sequence')
       for(const nested of e.effects)checkEffect(nested,refs,context,budget,depth+1)

@@ -452,6 +452,123 @@
           }
         ]
       }
+    },
+    {
+      "id": "VB2-142",
+      "faction": "mirage",
+      "name": "Удар исподтишка",
+      "artId": "vb2-mirage-02",
+      "rarity": "common",
+      "cost": 0,
+      "text": "Нанесите 2 урона вражескому существу с полным здоровьем.",
+      "aim": "fullHealthEnemyUnit",
+      "kind": "spell",
+      "effect": {
+        "kind": "damage",
+        "scope": "chosen",
+        "amount": 2
+      }
+    },
+    {
+      "id": "VB2-143",
+      "faction": "mirage",
+      "name": "Танцовщица клинков",
+      "artId": "vb2-mirage-03",
+      "rarity": "common",
+      "cost": 2,
+      "text": "При выходе получает +1/+1, если в этот ход вы уже сыграли карту.",
+      "kind": "unit",
+      "attack": 2,
+      "health": 2,
+      "abilities": [
+        {
+          "on": "deploy",
+          "effect": {
+            "kind": "combo",
+            "bonus": {
+              "kind": "buffStats",
+              "scope": "source",
+              "attack": 1,
+              "health": 1
+            },
+            "activeText": "Серия активна · При выходе получает +1/+1."
+          }
+        }
+      ]
+    },
+    {
+      "id": "VB2-145",
+      "faction": "mirage",
+      "name": "Торговец запретным",
+      "artId": "vb2-mirage-05",
+      "rarity": "rare",
+      "cost": 3,
+      "text": "При выходе возьмите 2 карты, если в этот ход вы уже сыграли карту.",
+      "kind": "unit",
+      "attack": 3,
+      "health": 3,
+      "abilities": [
+        {
+          "on": "deploy",
+          "effect": {
+            "kind": "combo",
+            "bonus": {
+              "kind": "draw",
+              "count": 2
+            },
+            "activeText": "Серия активна · При выходе возьмите 2 карты."
+          }
+        }
+      ]
+    },
+    {
+      "id": "VB2-146",
+      "faction": "mirage",
+      "name": "Фазовое рассечение",
+      "artId": "vb2-mirage-06",
+      "rarity": "common",
+      "cost": 2,
+      "text": "Нанесите персонажу 2 урона. Если в этот ход вы уже сыграли карту, вместо этого нанесите 4.",
+      "aim": "anyCharacter",
+      "kind": "spell",
+      "effect": {
+        "kind": "combo",
+        "bonus": {
+          "kind": "damage",
+          "scope": "chosen",
+          "amount": 4
+        },
+        "activeText": "Серия активна · Нанесите персонажу 4 урона.",
+        "base": {
+          "kind": "damage",
+          "scope": "chosen",
+          "amount": 2
+        }
+      }
+    },
+    {
+      "id": "VB2-158",
+      "faction": "mirage",
+      "name": "Песчаная буря",
+      "artId": "vb2-mirage-18",
+      "rarity": "rare",
+      "cost": 3,
+      "text": "Нанесите 1 урон всем вражеским существам. Возьмите карту.",
+      "kind": "spell",
+      "effect": {
+        "kind": "sequence",
+        "effects": [
+          {
+            "kind": "damage",
+            "scope": "enemyUnits",
+            "amount": 1
+          },
+          {
+            "kind": "draw",
+            "count": 1
+          }
+        ]
+      }
     }
   ],
   "decks": [
@@ -564,6 +681,28 @@
       "VB2-087",
       "VB2-087",
       "VB2-085"
+    ],
+    [
+      "VB2-142",
+      "VB2-142",
+      "VB2-143",
+      "VB2-143",
+      "VB2-145",
+      "VB2-145",
+      "VB2-146",
+      "VB2-146",
+      "VB2-158",
+      "VB2-158",
+      "VB2-067",
+      "VB2-067",
+      "VB2-068",
+      "VB2-068",
+      "VB2-071",
+      "VB2-071",
+      "VB2-076",
+      "VB2-076",
+      "VB2-237",
+      "VB2-237"
     ]
   ],
   "positions": [

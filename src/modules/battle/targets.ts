@@ -19,6 +19,10 @@ export function units(b:BattleState,side:Side):UnitTarget[]{
 export const vacant=(b:BattleState,side:Side)=>SLOTS.filter(slot=>b.sides[side].board[slot]===null)
 export function aims(b:BattleState,side:Side,aim:Aim):Target[]{
   const enemy=other(side)
+  if(aim==='fullHealthEnemyUnit')return units(b,enemy).filter(t=>{
+    const u=unitAt(b,t)!
+    return u.health===u.maxHealth
+  })
   if(aim==='enemyRow'||aim==='allyRow')return ([0,1] as const).map(row=>({kind:'row',side:aim==='enemyRow'?enemy:side,row}))
   const sides:Side[]=aim.startsWith('any')?[side,enemy]:[aim.startsWith('ally')?side:enemy]
   return sides.flatMap(s=>[...units(b,s),...(aim.endsWith('Character')?[hero(s)]:[])])
