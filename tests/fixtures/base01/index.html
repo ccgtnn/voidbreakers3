@@ -22,6 +22,7 @@
 #effects div{display:flex;gap:8px}
 #factions #effects label{margin:0;flex:1;gap:6px;padding:10px 8px;min-height:44px;font-size:14px;cursor:pointer}
 #effects input{flex-shrink:0}
+#demo .result-overlay .result{max-height:calc(100dvh - 28px);overflow-y:auto}
 @media(prefers-reduced-motion:reduce){
  #demo.normal .battle-fx,#demo.normal .event-float{display:block}
  #demo.normal .event-float{animation-name:combat-float!important;animation-duration:.8s!important;animation-timing-function:ease-out!important;animation-fill-mode:both!important;animation-delay:calc(var(--event-delay,0ms) + var(--event-index,0) * 50ms)!important}
@@ -176,7 +177,8 @@ const app=createApp({render(){
    resultActions:()=>[
     h('strong',{id:'winner'},state.winner==='draw'?'Ничья':'Победитель — '+names[state.winner===0?side:enemy]),
     h('button',{class:'end-turn',id:'new-deal',onClick:newDeal},'Новая раздача'),
-    h('button',{class:'dialog-secondary',id:'repeat-deal',onClick:()=>reset()},'Повторить раздачу')
+    h('button',{class:'dialog-secondary',id:'repeat-deal',onClick:()=>reset()},'Повторить раздачу'),
+    h('button',{class:'dialog-secondary',id:'change-faction',onClick:showPicker},'Сменить фракцию')
    ]
   }:undefined)
 }})

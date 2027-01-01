@@ -79,6 +79,21 @@ try{
    assert.equal((await hand()).length,4)
    if(action==='#repeat-deal')assert.deepEqual(await hand(),first)
   }
+  if(reduced){
+   await tap('[aria-label="Журнал боя"]')
+   await tap('button:text-is("Сдаться")')
+   await tap('#change-faction')
+   assert.equal(await selection(),manual)
+   assert.equal(await p.locator('.combat-shell').count(),0)
+   assert.equal(await p.locator('input[name=faction]:checked').inputValue(),'0')
+   await tap('input[name=faction][value="1"]')
+   await tap('#factions button')
+   await checkMode()
+   assert.deepEqual(await p.locator('.fighter-info strong').allTextContents(),['Орден Солнца','Коллегия стихий'])
+   await p.locator('.player-hud .end-turn:enabled').waitFor()
+   assert.equal((await hand()).length,4)
+   console.log('Faction change after result OK')
+  }
   await tap('[aria-label="Покинуть бой"]')
   assert.equal(await selection(),manual)
   assert.deepEqual(await p.evaluate(()=>window.loadFailures),[])
