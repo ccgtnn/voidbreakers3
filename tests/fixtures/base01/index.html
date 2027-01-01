@@ -14,6 +14,7 @@
 <nav aria-label="Позиции из игровой пробы">
 <select id="position" aria-label="Позиция">
 <option>1 · Проповедник</option><option>2 · Стихии</option><option>3 · Парад</option>
+<option value="full">Полная партия</option>
 </select>
 <button id="reset">Сброс</button><button id="a">Линия А</button><button id="b">Б</button>
 </nav>
@@ -24,7 +25,7 @@ import {createApp,h,shallowRef} from 'vue'
 import '../../../src/style.css'
 import {BattleArena} from '../../../src/modules/battle-view/index.ts'
 import {cardArtUrl} from '../../../src/modules/cards/index.ts'
-import {apply,catalog,facing,position,positions,run} from './scene.mjs'
+import {apply,catalog,facing,fullMatch,position,positions,run} from './scene.mjs'
 const select=document.querySelector('#position')
 const names=['Орден Солнца','Коллегия стихий']
 const art=['vb2-069','vb2-068']
@@ -35,7 +36,11 @@ if(motion)window.arenaCommands=[]
 let generation=0
 function reset(line){
  const index=select.selectedIndex
- const state=position(index)
+ const full=select.value==='full'
+ for(const id of ['a','b'])document.getElementById(id).hidden=full
+ if(full)line=undefined
+ if(motion&&(full||current.value?.matchId==='base01-full'))window.arenaCommands=[]
+ const state=full?fullMatch():position(index)
  generation++
  current.value=line===undefined?state:run(state,positions[index].lines[line])
 }
@@ -51,9 +56,15 @@ createApp({render(){
   playerName:names[side],enemyName:names[enemy],playerArt:art[side],enemyArt:art[enemy],
   busy:false,error:'',reducedMotion:!motion,onLeave:()=>reset(),onRestart:()=>reset(),
   onCommand:a=>{
+   if(state.matchId==='base01-full'&&state!==current.value)return
    if(motion)window.arenaCommands.push(a)
    if(state===current.value&&original(a))current.value=apply(state,original(a))
-  }})
+  }},select.value==='full'?{
+   resultActions:()=>[
+    h('strong',{id:'winner'},state.winner==='draw'?'Ничья':'Победитель — '+names[state.winner]),
+    h('button',{class:'end-turn',onClick:()=>reset()},'Сыграть снова')
+   ]
+  }:undefined)
 }}).mount('#arena')
 </script>
 </html>

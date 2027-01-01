@@ -35,6 +35,11 @@ export function run(state,line){
  }
  return state
 }
+export function fullMatch(){
+ return startBattle(catalog,{matchId:'base01-full',catalogVersion:'base01-test',
+  decks:data.decks,seed:15,shuffle:true})
+}
+
 export function position(index){
  const {top,prefix}=positions[index]
  const decks=data.decks.map((list,i)=>{

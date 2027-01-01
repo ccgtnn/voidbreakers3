@@ -6,7 +6,8 @@ await server.listen()
 let browser
 try{
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium'})
- if(process.argv.includes('--touch-rows'))await touchRows(browser,server.resolvedUrls.local[0])
+ if(process.argv.includes('--full'))await playFullMatch(browser,server.resolvedUrls.local[0])
+ else if(process.argv.includes('--touch-rows'))await touchRows(browser,server.resolvedUrls.local[0])
  else if(process.argv.includes('--reset'))await rapidInput(browser,server.resolvedUrls.local[0],true)
  else if(process.argv.includes('--rapid'))await rapidInput(browser,server.resolvedUrls.local[0])
  else for(const [width,height,touch] of [[390,844,true],[1280,800,false]]){
@@ -253,5 +254,81 @@ async function touchRows(browser,base){
  assert.equal(await p.locator('.own-row .frost').count(),2)
  assert.deepEqual(errors,[])
  console.log('B01-06 OK: 24 → 25 queued → 26 → 27',ice,fire)
+ await p.close()
+}
+
+// Drive the visible controls for both seats. The reference match runs in Node.
+async function playFullMatch(browser,base){
+ const {fullMatch,facing,apply,match}=await import('./scene.mjs')
+ const p=await browser.newPage({viewport:{width:390,height:844}})
+ const errors=[]
+ p.on('pageerror',err=>errors.push(err.message))
+ p.setDefaultTimeout(4000)
+ await p.goto(base+'tests/fixtures/base01/')
+ await p.locator('[data-revision="11"]').waitFor()
+ await p.selectOption('#position','full')
+ const names=['Орден Солнца','Коллегия стихий']
+ const click=selector=>p.locator(selector).click()
+ const slot=(side,i)=>'[data-slot="'+side+':'+i+'"]'
+ async function check(state){
+  const actual=await p.evaluate(()=>({
+   revision:Number(document.querySelector('.combat-shell').dataset.revision),
+   player:document.querySelector('.player-hud strong').textContent,
+   hand:Array.from(document.querySelectorAll('.hand-card'),el=>[Number(el.dataset.handUid),el.dataset.cardId]),
+   hp:Array.from(document.querySelectorAll('.hero-health'),el=>Number(el.textContent)),
+   occupied:document.querySelectorAll('.board-slot.occupied').length
+  }))
+  assert.deepEqual(actual,{
+   revision:state.revision,player:names[state.active],
+   hand:state.sides[state.active].hand.map(h=>[h.uid,h.cardId]),
+   hp:[1-state.active,state.active].map(i=>Math.max(0,state.sides[i].health)),
+   occupied:state.sides.reduce((n,f)=>n+f.board.filter(Boolean).length,0)
+  })
+ }
+ const initial=fullMatch()
+ assert.equal(initial.turn,1)
+ assert.equal(initial.revision,0)
+ for(const f of initial.sides){
+  assert.equal(f.hand.length+f.deck.length,20)
+  assert.ok(f.board.every(u=>!u))
+ }
+ assert.equal(await p.locator('#a:visible,#b:visible').count(),0)
+ await check(initial)
+ await click('.player-hud .end-turn')
+ await check(apply(initial,match(initial,'end')))
+ await click('#reset')
+ await check(initial)
+ let state=initial
+ while(state.winner===null){
+  assert.ok(state.revision<300,'no result within 300 commands')
+  const {legal,original}=facing(state)
+  const cmd=legal.find(a=>a.kind==='attack'&&a.target.kind==='hero')
+   ??legal.find(a=>a.kind==='attack')??legal.find(a=>a.kind==='play')??legal.find(a=>a.kind==='end')
+  if(cmd.kind==='end')await click('.player-hud .end-turn')
+  if(cmd.kind==='attack')await click(slot(0,cmd.source.slot))
+  if(cmd.kind==='play'){
+   await click('[data-hand-uid="'+cmd.handUid+'"]')
+   if(cmd.slot!==undefined)await click(slot(0,cmd.slot))
+   else if(!cmd.target)await click('.cast-button')
+  }
+  const t=cmd.target
+  if(t?.kind==='unit')await click(slot(t.side,t.slot))
+  if(t?.kind==='hero')await click('[data-hero="'+t.side+'"]')
+  if(t?.kind==='row')await click('[data-row="'+t.side+':row:'+t.row+'"] .row-choice')
+  state=apply(state,original(cmd))
+  await check(state)
+ }
+ assert.notEqual(state.winner,'draw')
+ assert.equal(await p.locator('#winner').textContent(),'Победитель — '+names[state.winner])
+ await click('.result-overlay .end-turn')
+ await check(initial)
+ assert.equal(await p.locator('.result-overlay').count(),0)
+ for(const [index,revision] of [11,24,15].entries()){
+  await p.selectOption('#position',{index})
+  await p.locator('[data-revision="'+revision+'"]').waitFor()
+  assert.equal(await p.locator('#a:visible,#b:visible').count(),2)
+ }
+ assert.deepEqual(errors,[])
+ console.log('B01-08 OK',names[state.winner],state.turn,'turns',state.revision,'commands')
  await p.close()
 }
