@@ -1,3 +1,4 @@
+import eyeUrl from './eclipse.webp'
 import {gate,eclipse,soul} from './eclipse'
 import {blade,dart,venom} from './venom'
 import {ordnance} from './ordnance'
@@ -11,6 +12,9 @@ import type { Cue } from './plan'
 import {excludeEllipse,paintFracture,type FractureFrame} from './fracture'
 import { burst, clamp, colors, ease, envelope, glow, n, out, ring, snowflake, star, shard, tau } from './light'
 import type { Point, Scene } from './light'
+
+const eye=new Image()
+eye.src=eyeUrl
 
 export type Anchors=ReadonlyMap<string,Point>
 export type Portraits=ReadonlyMap<number,HTMLImageElement>
@@ -168,7 +172,7 @@ export function paint(s:Scene,c:Cue,t:number,anchors:Anchors,images:Portraits,co
  const {g}=s,from=c.from?anchors.get(c.from):undefined,r=p.r,[,mid,hi]=colors[c.tint]
  g.save()
  if(c.kind==='summon'&&c.gate)gate(s,p,t)
- else if(c.kind==='eclipse'&&from)eclipse(s,from,p,t*c.duration)
+ else if(c.kind==='eclipse'&&from)eclipse(s,from,p,t*c.duration,eye)
  else if(c.kind==='soul'&&from)soul(s,from,p,t*c.duration)
  else if(c.kind==='huntShot'&&c.blade)blade(s,p,t*c.duration,c.blade)
  else if(c.kind==='dart'&&from)dart(s,from,p,t)

@@ -1,4 +1,4 @@
-import {ECLIPSE_CONTACT} from './eclipse.ts'
+import {AFTERGLOW,ECLIPSE_CONTACT} from './eclipse.ts'
 import { BLADE_CONTACT, BLADE_GAP, VENOM_CONTACT } from './venom.ts'
 import type { BattleEvent, BattleView, CharacterTarget, UnitTarget } from '../../../shared/contracts/battle.ts'
 import type { Catalog, Effect } from '../../../shared/contracts/cards.ts'
@@ -102,7 +102,7 @@ export function planFeedback(events:readonly BattleEvent[],landing?:Landing,opti
  }
  if(enhanced&&play?.cardId==='VB3-ASH-04'){
   contact=ECLIPSE_CONTACT
-  push(play,{kind:'eclipse',from:'hero:'+play.side,at:'hero:'+(1-play.side),tint:'violet',start:0,duration:contact+445})
+  push(play,{kind:'eclipse',from:'hero:'+play.side,at:'hero:'+(1-play.side),tint:'violet',start:0,duration:contact+AFTERGLOW})
   // Use the old uid, never a replacement in the same slot.
   for(const e of events){
    if(e.kind!=='damage'||e.target.kind!=='hero'||!e.source)continue
@@ -185,7 +185,7 @@ export function planFeedback(events:readonly BattleEvent[],landing?:Landing,opti
    const start=(hunt&&e.index>(play?.index??-1)?hunt.settleAt:melee?.handoff??(sameCellDeath?contact+DEATH_DELAY:arrival))+Math.min(120,summonCount++*35)
    delays.set(e.id,start)
    const gate=enhanced&&(e.cardId==='VB3-ASH-01'||e.cardId==='VB3-ASH-03')
-   push(e,{kind:'summon',at:targetKey(e.target),uid:e.target.uid,tint:'gold',start,duration:gate?850:600,gate})
+   push(e,{kind:'summon',at:targetKey(e.target),uid:e.target.uid,tint:'gold',start,duration:gate?1060:600,gate})
   }else if(e.kind==='death'){
    if(hunt&&sameUnit(e.target,hunt.target)){
     const start=hunt.deathAt!
