@@ -1,6 +1,6 @@
 import type { CardDefinition, Catalog } from './cards.ts'
 const aims = new Set(['markedEnemyUnit','fullHealthEnemyUnit','enemyUnit','enemyCharacter','enemyRow','allyUnit','allyCharacter','allyRow','anyUnit','anyCharacter'])
-const scopes = new Set(['chosen','source','ownHero','enemyHero','allyUnits','enemyUnits','chosenRow'])
+const scopes = new Set(['chosen','source','ownHero','enemyHero','allyUnits','otherBeasts','enemyUnits','chosenRow'])
 const keywords = new Set(['taunt','ward','rush','charge','healGrowth'])
 const triggers = new Set(['deploy','death','turnStart','turnEnd'])
 const rarities = new Set(['common','rare','epic','legendary'])
@@ -13,6 +13,7 @@ function requireValue(ok: unknown, label: string): asserts ok {
 function checkEffect(e: unknown, refs: {units:Set<string>;tokens:Set<string>}, context: {aim?: unknown; source: boolean; deploy?:boolean}, budget: {nodes:number}, depth=0): void {
   requireValue(depth<=8 && ++budget.nodes<=128 && record(e), 'effect limit/shape')
   const scope=e.scope
+  requireValue(scope!=='otherBeasts'||(context.source&&e.kind==='buffStats'),'pack requires a unit buff')
   const scoped=['damage','heal','armor','woundedDamage','buffStats','freeze','grantWard'].includes(String(e.kind))
   if(scoped){
     requireValue(typeof scope==='string'&&scopes.has(scope),'scope')
@@ -75,6 +76,7 @@ export function createCatalog(input: readonly unknown[]): Catalog {
     requireValue(raw.onMarkedEnemyDeath===undefined||raw.kind==='unit'&&raw.onMarkedEnemyDeath==='drawOncePerTurn','marked enemy death reaction')
     requireValue(raw.onOwnTurnHeroLoss===undefined||raw.kind==='unit'&&
       (raw.onOwnTurnHeroLoss==='growSelf'||raw.onOwnTurnHeroLoss==='reflectLoss'),'own-turn hero loss reaction')
+    requireValue(raw.beast===undefined||(raw.kind==='unit'&&raw.beast===true),'beast')
     if(raw.kind==='unit'){
       requireValue(integer(raw.attack,0,1000)&&integer(raw.health,1,1000)&&Array.isArray(raw.abilities)&&raw.abilities.length<=16,'unit '+raw.id)
       requireValue(raw.token===undefined||raw.token===true,'token')

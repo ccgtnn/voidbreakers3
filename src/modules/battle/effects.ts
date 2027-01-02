@@ -17,6 +17,10 @@ function resolveTargets(ctx:EffectContext,scope:EffectScope):CharacterTarget[]{
     case 'ownHero': return [hero(side)]
     case 'enemyHero': return [hero(other(side))]
     case 'allyUnits': return units(b,side)
+    case 'otherBeasts': return units(b,side).filter(t=>{
+      const u=unitAt(b,t),card=u&&ctx.catalog[u.cardId]
+      return u&&u.health>0&&u.uid!==source?.uid&&card?.kind==='unit'&&card.beast
+    })
     case 'enemyUnits': return units(b,other(side))
     case 'chosenRow': return rowUnits(b,target)
   }

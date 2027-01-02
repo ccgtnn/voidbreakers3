@@ -5,7 +5,7 @@ export type FactionId = string
 export type ArtId = string
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary'
 export type Aim = 'markedEnemyUnit' | 'fullHealthEnemyUnit' | 'enemyUnit' | 'enemyCharacter' | 'enemyRow' | 'allyUnit' | 'allyCharacter' | 'allyRow' | 'anyUnit' | 'anyCharacter'
-export type EffectScope = 'chosen' | 'source' | 'ownHero' | 'enemyHero' | 'allyUnits' | 'enemyUnits' | 'chosenRow'
+export type EffectScope = 'chosen' | 'source' | 'ownHero' | 'enemyHero' | 'allyUnits' | 'otherBeasts' | 'enemyUnits' | 'chosenRow'
 export type Effect =
   | { readonly kind: 'damage' | 'heal' | 'armor'; readonly scope: EffectScope; readonly amount: number }
   | { readonly kind: 'armorShot'; readonly scope: 'chosen' | 'chosenRow'; readonly amount: number; readonly cap: number }
@@ -36,6 +36,7 @@ export interface UnitCard extends CardBase {
   readonly health: number
   readonly aim?: Aim
   readonly token?: true
+  readonly beast?: true
   readonly onMarkedEnemyDeath?: 'drawOncePerTurn'
   readonly onOwnTurnHeroLoss?: 'growSelf' | 'reflectLoss'
   readonly keywords?: readonly ('taunt' | 'ward' | 'rush' | 'charge' | 'healGrowth')[]
