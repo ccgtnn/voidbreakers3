@@ -24,6 +24,25 @@ export function chooseOpponent(view:BattleView,actions:readonly Command[],catalo
    let s=18+d.cost
    let e=d.kind==='spell'?d.effect:d.abilities.find(e=>e.on==='deploy')?.effect
    while(e?.kind==='combo')e=view.playedThisTurn?e.bonus:e.base
+   if(e?.kind==='sequence'&&a.target?.side===own){
+    const [hit,reward]=e.effects
+    if(a.target.kind==='row'&&hit?.kind==='damage'&&hit.scope==='chosenRow'&&
+       reward?.kind==='buffStats'&&reward.scope==='chosenRow'){
+     const first=a.target.row*4
+     let gain=0
+     for(const u of view.fighters[own].board.slice(first,first+4)){
+      if(!u)continue
+      const lethal=!u.ward&&u.health+u.armor<=hit.amount+Number(u.marked)
+      gain+=lethal?-(u.attack+1):reward.attack+(u.canAttack?1:0)
+     }
+     // Cast before trading if there is a net benefit. Never burn an empty row.
+     return gain>0?33+gain*5:-10
+    }
+    if(a.target.kind==='unit'&&e.effects.some(x=>x.kind==='grantWard'&&x.scope==='chosen')){
+     const u=view.fighters[own].board[a.target.slot]
+     if(u)s+=u.ward?0:10+u.attack
+    }
+   }
    if(a.target?.kind==='unit'||a.target?.kind==='hero'){
     const t=a.target,v=value(t)
     if(!v)return -10000

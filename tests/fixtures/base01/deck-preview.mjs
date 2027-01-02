@@ -1,5 +1,5 @@
-import {catalog} from './scene.mjs'
-import data from './data.json' with {type:'json'}
+import {catalog,decks} from './scene.mjs'
+
 
 // Only aggregate the starting list. No match state or shuffled deck is needed.
 function composition(deck){
@@ -29,14 +29,14 @@ function row({card,count}){
  return item
 }
 
-export function setupDeckPreview(picker,factions){
+export function setupDeckPreview(picker,factions,selectedDeck){
  const trigger=picker.querySelector('#view-deck')
  const dialog=document.querySelector('#deck-preview')
  const list=dialog.querySelector('ul')
  trigger.hidden=false
  trigger.onclick=()=>{
-  const side=Number(picker.elements.faction.value)
-  const deck=data.decks[side]
+  const side=selectedDeck()
+  const deck=decks[side]
   const entries=composition(deck)
   const units=entries.reduce((sum,{card,count})=>sum+(card.kind==='unit'?count:0),0)
   dialog.querySelector('h2').textContent=factions[side].name

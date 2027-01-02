@@ -5,11 +5,14 @@ import {createCatalog} from '../../../src/shared/contracts/catalog.ts'
 import {starterCatalog} from '../../../src/modules/cards/index.ts'
 import data from './data.json' with {type:'json'}
 
+import {fanatics,fanaticsDeck} from './fanatics.mjs'
+export const decks=[...data.decks,fanaticsDeck]
+export const sunVariant=data.decks.length
 const required=new Set([...data.decks.flat(),'VB2-TOKEN-HOUND-PIRATE'])
 const shared=Array.from(required,id=>starterCatalog[id]).filter(Boolean)
-export const catalog=createCatalog([...data.cards,...shared])
+export const catalog=createCatalog([...data.cards,...shared,...fanatics])
 export const positions=data.positions
-const cardId=n=>'VB2-'+String(n).padStart(3,'0')
+const cardId=n=>String(n).startsWith('VB3-')?n:'VB2-'+String(n).padStart(3,'0')
 export const legal=s=>getLegalActions(catalog,s,s.active)
 export function apply(s,command){
  const result=dispatch(catalog,s,command)
@@ -45,9 +48,10 @@ export function newSeed(previous){
 }
 
 export function fullMatch(faction=0,seed=newSeed(),opponent=faction===0?1:0){
- if(faction===opponent||!data.decks[faction]||!data.decks[opponent])throw Error('Invalid faction pair')
+ const group=i=>i===sunVariant?0:i
+ if(group(faction)===group(opponent)||!decks[faction]||!decks[opponent])throw Error('Invalid faction pair')
  return startBattle(catalog,{matchId:'base01-full',catalogVersion:'base01-test',
-  decks:[data.decks[faction],data.decks[opponent]],seed,shuffle:true})
+  decks:[decks[faction],decks[opponent]],seed,shuffle:true})
 }
 
 export function position(index){
@@ -76,8 +80,13 @@ export function healingPosition(){
  return arranged({top,prefix},'base01-full',4)
 }
 export const healingSteps=[['34::er0',550],['end',1400],['62:5:a1',550],['210',1550],['77:6:ah',1450]]
+export function trialPosition(){
+ const top=[[67,'VB3-SUN-01','VB3-SUN-02','VB3-SUN-03','VB3-SUN-04'],[68,69]]
+ return arranged({top,prefix:'67:0 end 68:5 end end 69:1 end VB3-SUN-01:1 end end VB3-SUN-02:4 end end'},'base01-full',sunVariant)
+}
+export const trialSteps=[['VB3-SUN-04::ar0',900],['VB3-SUN-03::a1',1850],['hit:1:e1',1550]]
 function arranged({top,prefix},matchId='base01',player=0){
- const decks=[data.decks[player],data.decks[1]].map((list,i)=>{
+ const ordered=[decks[player],decks[1]].map((list,i)=>{
   const tail=list.slice(),head=top[i].map(cardId)
   for(const id of head){
    const at=tail.indexOf(id)
@@ -86,7 +95,7 @@ function arranged({top,prefix},matchId='base01',player=0){
   }
   return head.concat(tail)
  })
- return run(startBattle(catalog,{matchId,catalogVersion:'base01-test',decks,seed:15,shuffle:false}),prefix)
+ return run(startBattle(catalog,{matchId,catalogVersion:'base01-test',decks:ordered,seed:15,shuffle:false}),prefix)
 }
 
 export const isFull=state=>state.matchId==='base01-full'
