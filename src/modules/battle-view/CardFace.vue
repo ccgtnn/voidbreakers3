@@ -5,7 +5,7 @@ defineProps<{card:CardDefinition;url?:string}>()
 <template>
  <div class="card-face" :class="[card.rarity,card.kind]">
   <img v-if="url" :src="url" alt="" draggable="false">
-  <b class="card-cost">{{card.cost}}</b><span class="card-name" :class="{'long-word':card.name.split(/\s+/).some(word=>word.length>10)}" lang="ru">{{card.name}}</span>
+  <b class="card-cost">{{card.cost}}</b><span class="card-name" :class="{'long-word':card.name.split(/\s+/).some(word=>word.length>=10)}" lang="ru">{{card.name}}</span>
   <template v-if="card.kind==='unit'"><b class="card-atk">{{card.attack}}</b><b class="card-hp">{{card.health}}</b></template>
   <small v-else class="spell-mark">Заклинание</small>
  </div>
@@ -17,7 +17,7 @@ defineProps<{card:CardDefinition;url?:string}>()
 .card-face::before{content:'';position:absolute;inset:0;z-index:2;border:1px solid #eed8a54d;border-radius:6px;pointer-events:none}
 .card-face.rare::before{border-color:#bfeaff85}.card-face.epic::before{border-color:#e7b7ff85}.card-face.legendary::before{border-color:#ffe6a785}
 .card-face:after{inset:44% 0 0;background:linear-gradient(transparent,#1d1919e8 40%,#121419 76%)}
-.card-name.long-word{font-size:clamp(9px,2.4cqw,11px)}
+.card-name.long-word{font-size:clamp(9px,2.4cqw,11px);letter-spacing:-.18px}
 .card-name{text-shadow:0 1px 2px #000,0 0 5px #000}
 .card-cost,.card-atk,.card-hp{border:2px double #ecd49a}
 </style>
