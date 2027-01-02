@@ -5,7 +5,7 @@ import { targetKey } from '../eventFeedback.ts'
 import { frostFeedback, frostState, type FrostState, type FrostVariant, type FrostCueKind } from './frost.ts'
 
 export type Tint='ice'|'flame'|'gold'|'grove'|'violet'|'blight'|'steel'
-export type CueKind=FrostCueKind|'lifeStream'|'fireball'|'vortex'|'strike'|'bolt'|'impact'|'summon'|'death'|'heal'|'armor'|'wardBreak'|'ward'|'freeze'|'buff'|'markLock'|'huntShot'|'huntHit'|'huntWard'|'huntDeath'|'meleeWard'
+export type CueKind=FrostCueKind|'thunder'|'lifeStream'|'fireball'|'vortex'|'strike'|'bolt'|'impact'|'summon'|'death'|'heal'|'armor'|'wardBreak'|'ward'|'freeze'|'buff'|'markLock'|'huntShot'|'huntHit'|'huntWard'|'huntDeath'|'meleeWard'
 export type FxVariant='classic'|'hunt'
 export type MeleeVariant='classic'|'melee'
 export type DeathVariant='classic'|'fracture'
@@ -72,7 +72,9 @@ export function planFeedback(events:readonly BattleEvent[],landing?:Landing,opti
  const target=play?.target?.kind==='unit'?play.target:undefined
  const hitEvents=target?events.filter((e):e is HitEvent=>(e.kind==='damage'||e.kind==='wardBreak')&&sameUnit(e.target,target)):[]
  const card=play&&options.catalog?.[play.cardId]
- const rowFreeze=play?.target?.kind==='row'&&card?.kind==='spell'&&card.effect.kind==='freeze'&&card.effect.scope==='chosenRow'
+ const squall=play?.cardId==='VB3-AIR-03'
+ const storm=play?.cardId==='VB3-AIR-04'
+ const rowFreeze=squall||play?.target?.kind==='row'&&card?.kind==='spell'&&card.effect.kind==='freeze'&&card.effect.scope==='chosenRow'
  const enhanced=options.variant!=='classic'
  const directHeal=play&&(play.cardId==='VB2-062'||play.cardId==='VB2-077'||play.cardId==='VB2-210')
  const markEvent=enhanced&&target?events.find(e=>e.kind==='mark'&&sameUnit(e.target,target)):undefined
@@ -101,6 +103,14 @@ export function planFeedback(events:readonly BattleEvent[],landing?:Landing,opti
    // Only actual restoration produces a stream, even when the spell targets the whole board.
    if(events.some(x=>x.kind==='heal'&&x.after.health>x.before.health))contact=effectStart+290
   }else if(e.kind==='play'&&e.target){
+   if(storm){
+    contact=200
+    for(const hit of events){
+     if((hit.kind==='damage'||hit.kind==='wardBreak')&&hit.target.kind==='unit')
+      push(hit,{kind:'thunder',at:targetKey(hit.target),targetUid:hit.target.uid,start:0,duration:500,tint:'violet',strong:hit.kind==='damage'&&hit.amount>=3})
+    }
+    continue
+   }
    if(hunt){
     contact=hunt.contacts[0]!.at
     for(const [i,hit] of hunt.contacts.entries()){
@@ -175,8 +185,8 @@ export function planFeedback(events:readonly BattleEvent[],landing?:Landing,opti
      push(e,{kind:'heal',at:destination,tint:'grove',start:at,duration:740,strong:amount>=3})
      continue
     }
-    if(e.kind==='damage'&&cues.some(c=>c.kind==='fireball'||c.kind==='vortex'))continue
-    push(e,{kind:e.kind==='damage'?'impact':e.kind,at:targetKey(e.target),tint:tintFor(e.kind),start:at,duration:e.kind==='damage'?390:520})
+    if(e.kind==='damage'&&(storm||cues.some(c=>c.kind==='fireball'||c.kind==='vortex')))continue
+    push(e,{kind:e.kind==='damage'?'impact':e.kind,at:targetKey(e.target),tint:squall?'ice':tintFor(e.kind),start:at,duration:e.kind==='damage'?390:520})
    }
   }else if(e.kind==='wardBreak'||e.kind==='ward'||e.kind==='freeze'||e.kind==='buff'){
    const shot=contactById.get(e.id)

@@ -186,7 +186,7 @@ try{
   for(const [player,enemy,preferred] of [[4,2,1],[2,4,0],[2,1,4],[1,2,0],[3,1,2],[2,3,1]]){
    await tap('input[name=faction][value="'+player+'"]')
    assert.equal(await rival.inputValue(),String(preferred))
-   assert.deepEqual(await rival.locator('option').allTextContents(),names.filter((_,i)=>i!==player))
+   assert.deepEqual(await rival.locator('option').allTextContents(),[...names.filter((_,i)=>i!==player),...(player===0?[]:['Орден · Фанатики']),...(player===1?[]:['Коллегия · Гроза'])])
    await rival.selectOption(String(enemy))
    if(player>=2)await checkDeck(player)
    await tap(start)

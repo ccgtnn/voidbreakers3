@@ -35,7 +35,7 @@ test('Trial cannot promote a dead fighter and AI avoids a fatal or empty row',()
 test('Alternate list is a 20-card Sun deck with no faction mirrors',()=>{
  assert.equal(decks[sunVariant].length,20)
  assert.equal(new Set(decks[sunVariant]).size,10)
- assert.equal(new Set(decks.flat()).size,54)
+ assert.equal(new Set(decks.slice(0,sunVariant+1).flat()).size,54)
  assert.throws(()=>fullMatch(0,1,sunVariant))
  assert.throws(()=>fullMatch(sunVariant,1,0))
 })

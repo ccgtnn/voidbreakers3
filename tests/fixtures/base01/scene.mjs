@@ -6,11 +6,14 @@ import {starterCatalog} from '../../../src/modules/cards/index.ts'
 import data from './data.json' with {type:'json'}
 
 import {fanatics,fanaticsDeck} from './fanatics.mjs'
-export const decks=[...data.decks,fanaticsDeck]
+import {tempest,tempestDeck} from './tempest.mjs'
+export const decks=[...data.decks,fanaticsDeck,tempestDeck]
 export const sunVariant=data.decks.length
+export const stormVariant=sunVariant+1
+export const factionOf=i=>i===sunVariant?0:i===stormVariant?1:i
 const required=new Set([...data.decks.flat(),'VB2-TOKEN-HOUND-PIRATE'])
 const shared=Array.from(required,id=>starterCatalog[id]).filter(Boolean)
-export const catalog=createCatalog([...data.cards,...shared,...fanatics])
+export const catalog=createCatalog([...data.cards,...shared,...fanatics,...tempest])
 export const positions=data.positions
 const cardId=n=>String(n).startsWith('VB3-')?n:'VB2-'+String(n).padStart(3,'0')
 export const legal=s=>getLegalActions(catalog,s,s.active)
@@ -47,9 +50,8 @@ export function newSeed(previous){
  return value===previous?(value+1)>>>0:value
 }
 
-export function fullMatch(faction=0,seed=newSeed(),opponent=faction===0?1:0){
- const group=i=>i===sunVariant?0:i
- if(group(faction)===group(opponent)||!decks[faction]||!decks[opponent])throw Error('Invalid faction pair')
+export function fullMatch(faction=0,seed=newSeed(),opponent=factionOf(faction)===0?1:0){
+ if(factionOf(faction)===factionOf(opponent)||!decks[faction]||!decks[opponent])throw Error('Invalid faction pair')
  return startBattle(catalog,{matchId:'base01-full',catalogVersion:'base01-test',
   decks:[decks[faction],decks[opponent]],seed,shuffle:true})
 }
@@ -85,8 +87,14 @@ export function trialPosition(){
  return arranged({top,prefix:'67:0 end 68:5 end end 69:1 end VB3-SUN-01:1 end end VB3-SUN-02:4 end end'},'base01-full',sunVariant)
 }
 export const trialSteps=[['VB3-SUN-04::ar0',900],['VB3-SUN-03::a1',1850],['hit:1:e1',1550]]
-function arranged({top,prefix},matchId='base01',player=0){
- const ordered=[decks[player],decks[1]].map((list,i)=>{
+export function stormPosition(){
+ const top=[['VB3-AIR-01','VB3-AIR-02','VB3-AIR-03','VB3-AIR-04'],[67,69,76,'VB3-SUN-02']]
+ const prefix='end 67:0 end VB3-AIR-01:5:e0 end 69:1 end end 76:5 end VB3-AIR-02:1 end VB3-SUN-02:2 end end end'
+ return arranged({top,prefix},'base01-full',stormVariant,sunVariant)
+}
+export const stormSteps=[['VB3-AIR-03::er0',850],['VB3-AIR-04::er0',2100]]
+function arranged({top,prefix},matchId='base01',player=0,enemy=1){
+ const ordered=[decks[player],decks[enemy]].map((list,i)=>{
   const tail=list.slice(),head=top[i].map(cardId)
   for(const id of head){
    const at=tail.indexOf(id)

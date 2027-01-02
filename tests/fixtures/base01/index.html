@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VoidBreakers III · Фанатики Солнца</title>
+<title>VoidBreakers III · Грозовой фронт</title>
 <style>
 #demo nav:not([hidden]){display:flex;justify-content:center;align-items:center;gap:4px;height:44px;background:#171b25}
 #demo nav :is(button,select){height:36px;border-radius:6px;background:#262d3c;color:#ffe1a9;border:1px solid #806c48;padding:0 7px;font-size:13px}
@@ -13,7 +13,7 @@
 #factions{max-width:400px;margin:clamp(0px,calc(50dvh - 430px),120px) auto;padding:14px}
 #factions h1{font:28px Georgia,serif;color:#ffe1a9;margin:0}
 #opponent-row{display:flex;align-items:center;gap:12px;margin:12px 0}
-#sun-deck,#opponent{flex:1;min-width:0;padding:8px;background:#202838;color:#ffe1a9;border:1px solid #8c7957;border-radius:8px;font:inherit}
+#deck-choice,#opponent{flex:1;min-width:0;padding:8px;background:#202838;color:#ffe1a9;border:1px solid #8c7957;border-radius:8px;font:inherit}
 #factions #opponent-row label{background:none;border:none;padding:0;margin:0}
 #factions label{display:flex;align-items:center;gap:14px;padding:7px;border:1px solid #50596b;background:#1b2130;border-radius:12px;margin:8px 0;cursor:pointer}
 #factions label:has(:checked){border-color:#ecbd74;background:#32291f;color:#ffe1a9}
@@ -79,9 +79,9 @@
  #factions .faction-choice strong{font-size:14px}
  #factions .faction-choice small{margin-top:2px}
 }
-#sun-options:not([hidden]){display:flex;gap:6px;margin:6px 0}
-#sun-deck{width:60%;font-size:14px}
-#factions #show-trial{width:auto;background:#482019;color:#ffda94;border:1px solid #c38b46;padding:8px 12px}
+#deck-options:not([hidden]){display:flex;gap:6px;margin:6px 0}
+#deck-choice{width:60%;font-size:14px}
+#factions #deck-demo{width:auto;background:#482019;color:#ffda94;border:1px solid #c38b46;padding:8px 12px}
 @media(max-height:920px){
  #faction-list{max-height:max(150px,calc(100dvh - 510px));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 }
@@ -103,9 +103,9 @@
 <h1 id="pick-title">Выберите фракцию</h1>
 <div id="probe-start" hidden role="group" aria-label="Демонстрации эффектов"><button id="show-hunt" type="button" aria-label="Показать охоту">Охота</button><button id="show-melee" type="button" aria-label="Показать удар">Удар</button><button id="show-death" type="button" aria-label="Показать гибель">Гибель</button><button id="show-frost" type="button" aria-label="Показать Полярную ночь">Мороз</button><button type="button" id="show-ward">Щит</button><button type="button" id="show-fire">Огонь</button><button type="button" id="show-heal" aria-label="Показать лечение">Жизнь</button><button id="show-armor" type="button">Броня</button><button id="show-buff" type="button">Сила</button></div>
 <div id="faction-list"></div>
-<div id="sun-options" hidden>
-<select id="sun-deck" aria-label="Колода Ордена Солнца"><option value="0">Военная машина</option><option value="8">Фанатики Солнца</option></select>
-<button type="button" id="show-trial" aria-label="Демо фанатиков">Демо ☀</button>
+<div id="deck-options" hidden>
+<select id="deck-choice" aria-label="Выбор колоды"></select>
+<button type="button" id="deck-demo">Демо</button>
 </div>
 <button type="button" id="view-deck" aria-haspopup="dialog" aria-controls="deck-preview" hidden>Посмотреть колоду</button>
 <div id="opponent-row"><label for="opponent">Соперник · бот</label><select id="opponent"></select></div>
@@ -137,13 +137,13 @@ import '../../../src/style.css'
 import {setupDeckPreview} from './deck-preview.mjs'
 import {BattleArena,opponentDelay} from '../../../src/modules/battle-view/index.ts'
 import {cardArtUrl} from '../../../src/modules/cards/index.ts'
-import {apply,botCommand,botTurn,isFull,catalog,facing,fullMatch,newSeed,position,positions,run,sunVariant,trialPosition,trialSteps,buffPosition,buffSteps,armorPosition,armorSteps,healingPosition,healingSteps,wardPosition,firePosition,fireSteps,huntPosition,meleePosition,meleeLine,deathPosition,deathLine,frostPosition,frostLine} from './scene.mjs'
+import {apply,botCommand,botTurn,isFull,catalog,facing,fullMatch,newSeed,position,positions,run,sunVariant,stormVariant,factionOf,stormPosition,stormSteps,trialPosition,trialSteps,buffPosition,buffSteps,armorPosition,armorSteps,healingPosition,healingSteps,wardPosition,firePosition,fireSteps,huntPosition,meleePosition,meleeLine,deathPosition,deathLine,frostPosition,frostLine} from './scene.mjs'
 const params=new URLSearchParams(location.search)
 const direct=params.get('pve')==='1'
 const select=document.querySelector('#position')
 const factions=[
  {name:'Орден Солнца',art:'vb2-069',deck:'Военная машина',tip:'Призовите солдат, затем усильте их «Победным парадом».'},
- {name:'Коллегия стихий',art:'vb2-068',tip:'Заморозьте вражеский ряд и бейте по герою заклинаниями.'},
+ {name:'Коллегия стихий',art:'vb2-068',deck:'Огонь и лёд',tip:'Заморозьте вражеский ряд и бейте по герою заклинаниями.'},
  {name:'Вольные легионы',art:'vb2-004',deck:'Абордаж под бронёй',tip:'Призывайте пиратов с натиском и копите броню.'},
  {name:'Поросль',art:'vb2-growth-14',deck:'Споровый рой',tip:'Атакуйте Спорами, усильте весь рой или скормите Споры Поглотителю.'},
  {name:'Арканум',art:'vb2-052',deck:'Генезис',tip:'Лечите раненых при Элиане, чтобы увеличить их запас здоровья.'},
@@ -152,6 +152,7 @@ const factions=[
  {name:'Безупречные',art:'vb2-flawless-16',deck:'Охотники за трофеями',tip:'Отмечайте добычу. Каждый удар по ней наносит на 1 урон больше. Коллекционер награждает за гибель отмеченного врага.'}
 ]
 factions[sunVariant]={name:'Орден Солнца',deck:'Фанатики Солнца',art:'sun-vanguard',tip:'Соберите бойцов со щитами в одном ряду. «Испытание полудня» ударит по ним и даст выжившим +2 к атаке.'}
+factions[stormVariant]={name:'Коллегия стихий',deck:'Грозовой фронт',art:'tempest-courier',tip:'Сначала раните ряд «Ледяным шквалом». Затем «Грозовой фронт» ударит по раненым втрое сильнее.'}
 const names=factions.map(f=>f.name)
 const extraArt=import.meta.glob('./art/*.webp',{eager:true,query:'?url',import:'default'})
 const sceneArt=id=>extraArt['./art/'+id+'.webp']??cardArtUrl(id)
@@ -159,22 +160,37 @@ const picker=document.querySelector('#factions')
 const choose=document.querySelector('#choose')
 let faction=0,opponent=1
 const rival=document.querySelector('#opponent')
-const sunDeck=document.querySelector('#sun-deck')
-const selectedDeck=()=>Number(picker.elements.faction.value)||Number(sunDeck.value)
-function updateSun(){
- document.querySelector('#sun-options').hidden=!direct||Number(picker.elements.faction.value)!==0
- const tip=document.querySelector('#tactic-0')
+const deckChoice=document.querySelector('#deck-choice')
+const demoButton=document.querySelector('#deck-demo')
+const choices=new Map()
+const selectedDeck=()=>{
+ const group=Number(picker.elements.faction.value)
+ return choices.get(group)??group
+}
+function updateDeck(){
+ const group=Number(picker.elements.faction.value)
+ const variants=factions.flatMap((f,i)=>factionOf(i)===group?[new Option(f.deck??f.name,String(i))]:[])
+ document.querySelector('#deck-options').hidden=!direct||variants.length<2
+ deckChoice.replaceChildren(...variants)
+ deckChoice.value=String(selectedDeck())
+ const tip=document.querySelector('#tactic-'+group)
  if(tip){
-  const deck=factions[Number(sunDeck.value)]
+  const deck=factions[selectedDeck()]
   tip.textContent=deck.tip
   tip.closest('label').querySelector('img').src=sceneArt(deck.art)
  }
+ demoButton.textContent=group===0?'Демо ☀':'Демо ⚡'
+ demoButton.setAttribute('aria-label',group===0?'Демо фанатиков':'Демо грозового фронта')
 }
-sunDeck.onchange=updateSun
+deckChoice.onchange=()=>{
+ const id=Number(deckChoice.value)
+ choices.set(factionOf(id),id)
+ updateDeck()
+}
 function showOpponents(preferred){
- updateSun()
+ updateDeck()
  const player=Number(picker.elements.faction.value)
- rival.replaceChildren(...names.flatMap((name,i)=>(i===sunVariant?0:i)===player?[]:[new Option(i===sunVariant?'Орден · Фанатики':name,String(i))]))
+ rival.replaceChildren(...names.flatMap((name,i)=>factionOf(i)===player?[]:[new Option(i===sunVariant?'Орден · Фанатики':i===stormVariant?'Коллегия · Гроза':name,String(i))]))
  if([...rival.options].some(o=>o.value===String(preferred)))rival.value=String(preferred)
 }
 picker.addEventListener('change',event=>{
@@ -303,6 +319,7 @@ function startFrost(mode='frost',auto=true){
 }
 function startSequence(mode){
  const scenes={
+  storm:{side:stormVariant,enemy:sunVariant,title:'Грозовой фронт',position:stormPosition,steps:stormSteps},
   trial:{side:sunVariant,title:'Испытание полудня',position:trialPosition,steps:trialSteps},
   buff:{side:3,title:'Усиление отрядов',position:buffPosition,steps:buffSteps},
   armor:{side:2,title:'Броня Легионов',position:armorPosition,steps:armorSteps},
@@ -312,7 +329,7 @@ function startSequence(mode){
  }
  const scene=scenes[mode]
  clearTimeout(timer);timer=undefined;stopHunt()
- faction=scene.side;opponent=1;select.value='full'
+ faction=scene.side;opponent=scene.enemy??1;select.value='full'
  picker.hidden=true;choose.hidden=true;controls.hidden=false
  controls.setAttribute('aria-label',scene.title)
  for(const el of controls.querySelectorAll('button'))el.hidden=el.id!=='hunt-repeat'
@@ -326,7 +343,7 @@ function startSequence(mode){
  }
  step()
 }
-document.querySelector('#show-trial').onclick=()=>startSequence('trial')
+demoButton.onclick=()=>startSequence(Number(picker.elements.faction.value)===0?'trial':'storm')
 document.querySelector('#show-buff').onclick=()=>startSequence('buff')
 document.querySelector('#show-armor').onclick=()=>startSequence('armor')
 document.querySelector('#show-heal').onclick=()=>startSequence('heal')
@@ -392,8 +409,8 @@ function reset(line,picking=false){
  document.querySelector('#reset').hidden=picking
  generation++
  if(picking){
-  if(faction===0||faction===sunVariant)sunDeck.value=String(faction)
-  picker.elements.faction.value=String(faction===sunVariant?0:faction)
+  choices.set(factionOf(faction),faction)
+  picker.elements.faction.value=String(factionOf(faction))
   showOpponents(opponent)
   current.value=null
   return

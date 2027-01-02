@@ -24,6 +24,31 @@ export function chooseOpponent(view:BattleView,actions:readonly Command[],catalo
    let s=18+d.cost
    let e=d.kind==='spell'?d.effect:d.abilities.find(e=>e.on==='deploy')?.effect
    while(e?.kind==='combo')e=view.playedThisTurn?e.bonus:e.base
+   if(a.target?.kind==='row'&&a.target.side===enemy){
+    const hit=e?.kind==='sequence'?e.effects[0]:e
+    const frost=e?.kind==='sequence'&&e.effects.some(x=>x.kind==='freeze')
+    if((hit?.kind==='woundedDamage'||frost&&hit?.kind==='damage')&&hit.scope==='chosenRow'){
+     const start=a.target.row*4
+     const followUp=frost&&view.hand.some(h=>{
+      const next=catalog[h.cardId]
+      return next?.kind==='spell'&&next.aim==='enemyRow'&&next.effect.kind==='woundedDamage'&&
+       next.effect.scope==='chosenRow'&&next.cost+d.cost<=view.fighters[own].mana
+     })
+     let gain=0
+     for(const u of view.fighters[enemy].board.slice(start,start+4)){
+      if(!u)continue
+      const amount=hit.kind==='woundedDamage'&&u.health<u.maxHealth?hit.woundedAmount:hit.amount
+      const loss=u.ward?0:amount+Number(u.marked)
+      gain+=u.ward?2:Math.min(loss,u.health+u.armor)
+      if(loss>=u.health+u.armor)gain+=u.attack+3
+      else if(frost){
+       if(!u.frozenUntil)gain+=2
+       if(followUp&&(u.ward||u.health===u.maxHealth&&loss>u.armor))gain+=3
+      }
+     }
+     return gain?24+gain*3:-10
+    }
+   }
    if(e?.kind==='sequence'&&a.target?.side===own){
     const [hit,reward]=e.effects
     if(a.target.kind==='row'&&hit?.kind==='damage'&&hit.scope==='chosenRow'&&
