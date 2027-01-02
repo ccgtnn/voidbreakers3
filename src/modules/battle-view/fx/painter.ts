@@ -1,3 +1,4 @@
+import {tracks,call,blessing,howl,claw} from './pack'
 import eyeUrl from './eclipse.webp'
 import {gate,eclipse,soul} from './eclipse'
 import {blade,dart,venom} from './venom'
@@ -171,7 +172,11 @@ export function paint(s:Scene,c:Cue,t:number,anchors:Anchors,images:Portraits,co
  if(!p)return
  const {g}=s,from=c.from?anchors.get(c.from):undefined,r=p.r,[,mid,hi]=colors[c.tint]
  g.save()
- if(c.kind==='summon'&&c.gate)gate(s,p,t)
+ if(c.kind==='summon'&&c.pack)tracks(s,p,t,c.side===1)
+ else if(c.kind==='howl'&&from)howl(s,from,p,t)
+ else if(c.kind==='claws')claw(s,p,t)
+ else if(c.kind==='packCall'&&from)call(s,from,p,t)
+ else if(c.kind==='summon'&&c.gate)gate(s,p,t)
  else if(c.kind==='eclipse'&&from)eclipse(s,from,p,t*c.duration,eye)
  else if(c.kind==='soul'&&from)soul(s,from,p,t*c.duration)
  else if(c.kind==='huntShot'&&c.blade)blade(s,p,t*c.duration,c.blade)
@@ -185,7 +190,8 @@ export function paint(s:Scene,c:Cue,t:number,anchors:Anchors,images:Portraits,co
    const badge=anchors.get('life:'+c.at+':'+i)
    if(badge)excludeEllipse(g,badge,badge.r+1)
   }
-  ascend(s,p,t,c.strong)
+  if(c.pack)blessing(s,p,t)
+  else ascend(s,p,t,c.strong)
  }else if(c.kind==='armor'||c.kind==='impact'&&c.armorBroken!==undefined){
   paintArmor(s,anchors.get('plate:'+c.at)??p,t,c.kind==='armor',!!c.armorBroken,anchors.get('hero-hp:'+c.at))
  }else if(c.kind==='heal'||c.kind==='lifeStream'){

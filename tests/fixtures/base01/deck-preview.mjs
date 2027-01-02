@@ -24,7 +24,7 @@ function row({card,count}){
   ?'Существо · атака '+card.attack+' · здоровье '+card.health
   :'Заклинание'
  const ability=document.createElement('p')
- ability.textContent=card.text
+ ability.textContent=card.beast&&card.faction==='neutral'?'Зверь. Получает усиления стаи.':card.text
  item.append(mana,name,copies,type,ability)
  return item
 }

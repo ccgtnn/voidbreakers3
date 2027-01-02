@@ -40,6 +40,7 @@ const inspectedUnit=computed(()=>{
 const inspectedMarked=computed(()=>inspectedUnit.value?.marked)
 const previewText=computed(()=>{
  const c=card.value
+ if(c?.kind==='unit'&&c.beast&&c.faction==='neutral')return 'Зверь. Получает усиления стаи.'
  if(c?.kind==='spell'&&c.effect.kind==='armorShot'&&selected.value){
   const cost=Math.min(player.value.armor,c.effect.cap)
   const target=c.effect.scope==='chosenRow'?'каждому врагу в ряду':'одному врагу'

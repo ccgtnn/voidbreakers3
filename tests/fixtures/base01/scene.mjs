@@ -12,7 +12,8 @@ import {symbiosis,symDeck} from './symbiosis.mjs'
 import {memories,memoryDeck} from './mnemosyne.mjs'
 import {venom,venomDeck} from './venom.mjs'
 import {ashes,ashDeck} from './eclipse.mjs'
-export const decks=[...data.decks,fanaticsDeck,tempestDeck,mammothDeck,symDeck,memoryDeck,venomDeck,ashDeck]
+import {pack,packDeck} from './pack.mjs'
+export const decks=[...data.decks,fanaticsDeck,tempestDeck,mammothDeck,symDeck,memoryDeck,venomDeck,ashDeck,packDeck]
 export const sunVariant=data.decks.length
 export const stormVariant=sunVariant+1
 export const mammothVariant=stormVariant+1
@@ -20,11 +21,12 @@ export const symVariant=mammothVariant+1
 export const memoryVariant=symVariant+1
 export const venomVariant=memoryVariant+1
 export const ashVariant=venomVariant+1
-const parentFaction=new Map([[sunVariant,0],[stormVariant,1],[mammothVariant,2],[symVariant,3],[memoryVariant,4],[venomVariant,5],[ashVariant,6]])
+export const packVariant=ashVariant+1
+const parentFaction=new Map([[sunVariant,0],[stormVariant,1],[mammothVariant,2],[symVariant,3],[memoryVariant,4],[venomVariant,5],[ashVariant,6],[packVariant,7]])
 export const factionOf=i=>parentFaction.get(i)??i
 const required=new Set([...data.decks.flat(),'VB2-TOKEN-HOUND-PIRATE'])
 const shared=Array.from(required,id=>starterCatalog[id]).filter(Boolean)
-export const catalog=createCatalog([...data.cards,...shared,...fanatics,...tempest,...mammoths,...symbiosis,...memories,...venom,...ashes])
+export const catalog=createCatalog([...data.cards,...shared,...fanatics,...tempest,...mammoths,...symbiosis,...memories,...venom,...ashes,...pack])
 export const positions=data.positions
 const cardId=n=>String(n).startsWith('VB3-')?n:'VB2-'+String(n).padStart(3,'0')
 export const legal=s=>getLegalActions(catalog,s,s.active)
@@ -227,3 +229,10 @@ export function ashPosition(){
  return arranged({top,prefix},'base01-full',ashVariant,0)
 }
 export const ashSteps=[['VB3-ASH-01:1',650],['VB3-ASH-02',1320],['VB3-ASH-04',1750]]
+
+export function packPosition(){
+ const top=[['VB3-PACK-04','VB3-PACK-03','VB3-PACK-02','VB3-PACK-01'],[68,75]]
+ const prefix='end end end end end 75:1 end VB3-PACK-04:5 end 68:0 end'
+ return arranged({top,prefix},'base01-full',packVariant,1)
+}
+export const packSteps=[['VB3-PACK-03',720],['VB3-PACK-02:4',1510],['hit:0:e0',1850],['end',1450]]

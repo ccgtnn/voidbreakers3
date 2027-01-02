@@ -64,7 +64,7 @@ test('The bot sets up the gate, recognises lethal and never casts into a full bo
 })
 test('Ten pairs and 78 unique cards. Blood Ritual stays separate',()=>{
  const list=decks[ashVariant]
- assert.equal(new Set(decks.flat()).size,78)
+ assert.equal(new Set(decks.slice(0,ashVariant+1).flat()).size,78)
  assert.equal(list.length,20)
  for(const id of list)assert.equal(list.filter(c=>c===id).length,2)
  assert.ok(decks[6].every(id=>id.startsWith('VB2-')))

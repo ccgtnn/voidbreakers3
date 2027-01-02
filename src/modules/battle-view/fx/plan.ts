@@ -7,11 +7,11 @@ import { targetKey } from '../eventFeedback.ts'
 import { frostFeedback, frostState, type FrostState, type FrostVariant, type FrostCueKind } from './frost.ts'
 
 export type Tint='ice'|'flame'|'gold'|'grove'|'violet'|'blight'|'steel'
-export type CueKind=FrostCueKind|'eclipse'|'soul'|'dart'|'acid'|'cobra'|'shell'|'rail'|'thunder'|'lifeStream'|'fireball'|'vortex'|'strike'|'bolt'|'impact'|'summon'|'death'|'heal'|'armor'|'wardBreak'|'ward'|'freeze'|'buff'|'markLock'|'huntShot'|'huntHit'|'huntWard'|'huntDeath'|'meleeWard'
+export type CueKind=FrostCueKind|'howl'|'packCall'|'claws'|'eclipse'|'soul'|'dart'|'acid'|'cobra'|'shell'|'rail'|'thunder'|'lifeStream'|'fireball'|'vortex'|'strike'|'bolt'|'impact'|'summon'|'death'|'heal'|'armor'|'wardBreak'|'ward'|'freeze'|'buff'|'markLock'|'huntShot'|'huntHit'|'huntWard'|'huntDeath'|'meleeWard'
 export type FxVariant='classic'|'hunt'
 export type MeleeVariant='classic'|'melee'
 export type DeathVariant='classic'|'fracture'
-export interface Cue { kind:CueKind; blade?:1|-1; gate?:boolean; at:string; from?:string; uid?:number; targetUid?:number; tint:Tint; start:number; duration:number; seed:number; gainAttack?:number; gainHealth?:number; armorBroken?:boolean; strong?:boolean; marked?:boolean; melee?:boolean; fracture?:boolean; maskHealth?:boolean; side?:number }
+export interface Cue { kind:CueKind; blade?:1|-1; gate?:boolean; pack?:boolean; at:string; from?:string; uid?:number; targetUid?:number; tint:Tint; start:number; duration:number; seed:number; gainAttack?:number; gainHealth?:number; armorBroken?:boolean; strong?:boolean; marked?:boolean; melee?:boolean; fracture?:boolean; maskHealth?:boolean; side?:number }
 type HitEvent=BattleEvent & {kind:'damage'|'wardBreak';target:UnitTarget}
 export interface HuntSequence { kind:'shots'; target:UnitTarget; contacts:readonly {event:HitEvent;at:number}[]; settleAt:number; deathAt?:number }
 export interface MeleeSequence {
@@ -100,6 +100,17 @@ export function planFeedback(events:readonly BattleEvent[],landing?:Landing,opti
  const push=(e:BattleEvent,c:Omit<Cue,'seed'>)=>{
   if(cues.length<MAX_CUES)cues.push({...c,seed:(e.revision*19+e.index*7)%257})
  }
+ const tamer=enhanced&&play?.cardId==='VB3-PACK-02'
+ const howl=enhanced&&!play&&events.find(e=>{
+  if(e.kind!=='buff'||!e.source)return false
+  const u=options.before?.fighters[e.source.side].board[e.source.slot]
+  return u?.cardId==='VB3-PACK-04'&&u.uid===e.source.uid
+ })
+ if(tamer)contact=arrival+390
+ if(howl&&howl.kind==='buff'){
+  contact=550
+  push(howl,{kind:'howl',from:'hero:'+howl.side,at:'hero:'+(1-howl.side),tint:'grove',start:0,duration:1250})
+ }
  if(enhanced&&play?.cardId==='VB3-ASH-04'){
   contact=ECLIPSE_CONTACT
   push(play,{kind:'eclipse',from:'hero:'+play.side,at:'hero:'+(1-play.side),tint:'violet',start:0,duration:contact+AFTERGLOW})
@@ -128,6 +139,9 @@ export function planFeedback(events:readonly BattleEvent[],landing?:Landing,opti
  for(const e of events){
   if(e.kind==='attack'){
    contact=melee?.contact??175
+   const attacker=options.before?.fighters[e.source.side].board[e.source.slot]
+   if(enhanced&&attacker?.uid===e.source.uid&&['VB3-PACK-01','VB3-PACK-04'].includes(attacker.cardId))
+    push(e,{kind:'claws',at:targetKey(e.target),tint:'grove',start:contact-45,duration:465})
    push(e,{kind:'strike',from:targetKey(e.source),at:targetKey(e.target),uid:e.source.uid,targetUid:e.target.kind==='unit'?e.target.uid:undefined,tint:'gold',start:0,duration:melee?MELEE_DURATION:340,melee:!!melee,maskHealth:fracture&&!!melee})
   }else if(e.kind==='play'&&directHeal){
    // Only actual restoration produces a stream, even when the spell targets the whole board.
@@ -185,7 +199,8 @@ export function planFeedback(events:readonly BattleEvent[],landing?:Landing,opti
    const start=(hunt&&e.index>(play?.index??-1)?hunt.settleAt:melee?.handoff??(sameCellDeath?contact+DEATH_DELAY:arrival))+Math.min(120,summonCount++*35)
    delays.set(e.id,start)
    const gate=enhanced&&(e.cardId==='VB3-ASH-01'||e.cardId==='VB3-ASH-03')
-   push(e,{kind:'summon',at:targetKey(e.target),uid:e.target.uid,tint:'gold',start,duration:gate?1060:600,gate})
+   const pack=enhanced&&e.cardId==='VB3-PACK-01'
+   push(e,{kind:'summon',pack,side:e.side,at:targetKey(e.target),uid:e.target.uid,tint:'gold',start,duration:gate?1060:600,gate})
   }else if(e.kind==='death'){
    if(hunt&&sameUnit(e.target,hunt.target)){
     const start=hunt.deathAt!
@@ -247,12 +262,13 @@ export function planFeedback(events:readonly BattleEvent[],landing?:Landing,opti
     const gainAttack=Math.max(0,e.after.attack-e.before.attack)
     const gainHealth=Math.max(0,e.after.maxHealth-e.before.maxHealth)
     if(!gainAttack&&!gainHealth||replacedUnit(e.target)||events.some(d=>d.kind==='death'&&sameUnit(e.target,d.target)))continue
+    if(tamer&&e.source)push(e,{kind:'packCall',from:targetKey(e.source),at:targetKey(e.target),tint:'grove',start:arrival,duration:645})
     const prev=cues.find(c=>c.kind==='buff'&&c.targetUid===e.target.uid)
     if(prev){
      prev.gainAttack=(prev.gainAttack??0)+gainAttack
      prev.gainHealth=(prev.gainHealth??0)+gainHealth
      prev.strong=true
-    }else push(e,{kind:'buff',at:targetKey(e.target),targetUid:e.target.uid,tint:'gold',start:at,duration:810,gainAttack,gainHealth,strong:gainAttack+gainHealth>2})
+    }else push(e,{kind:'buff',pack:tamer||!!howl,at:targetKey(e.target),targetUid:e.target.uid,tint:'gold',start:at,duration:810,gainAttack,gainHealth,strong:gainAttack+gainHealth>2})
     continue
    }
    const meleeWard=e.kind==='wardBreak'&&melee?.contacts.includes(e.id)
