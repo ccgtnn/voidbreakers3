@@ -41,15 +41,19 @@ function listeners(c:Catalog,b:BattleState,side:Side,budget:Resolution,on:'turnS
     if(b.winner!==null)break
   }
 }
-export function begin(c:Catalog,b:BattleState,side:Side,budget:Resolution){
+export function begin(c:Catalog,b:BattleState,side:Side,budget:Resolution,drawCard=true){
   b.active=side;b.playedThisTurn=false;b.turn++;const f=b.sides[side]
   f.turns++;f.maxMana=Math.min(b.rules.maxMana,f.maxMana+1);f.mana=f.maxMana
   for(const u of f.board)if(u){u.canAttack=true;u.heroRestricted=false}
-  emit(b,{kind:'turn',side,turn:b.turn,mana:f.mana});draw(c,b,side);sweep(c,b,budget)
+  emit(b,{kind:'turn',side,turn:b.turn,mana:f.mana})
+  if(drawCard)draw(c,b,side)
+  sweep(c,b,budget)
   if(b.winner===null)listeners(c,b,side,budget,'turnStart')
 }
 export function end(c:Catalog,b:BattleState,side:Side,budget:Resolution){
   listeners(c,b,side,budget,'turnEnd')
+  const f=b.sides[side]
+  if(f.temporaryMana){f.mana-=f.temporaryMana;delete f.temporaryMana}
   for(const u of b.sides[side].board)if(u&&u.frozenUntil&&b.sides[side].turns>=u.frozenUntil)u.frozenUntil=0
   if(b.winner===null)begin(c,b,other(side),budget)
 }

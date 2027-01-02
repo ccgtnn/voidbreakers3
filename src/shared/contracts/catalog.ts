@@ -45,6 +45,7 @@ function checkEffect(e: unknown, refs: {units:Set<string>;tokens:Set<string>}, c
       requireValue(scope==='chosen'&&context.aim==='enemyUnit','mark requires enemy unit aim');break
     case 'destroyMarked':
       requireValue(scope==='chosen'&&context.aim==='markedEnemyUnit'&&integer(e.maxHeroDamage,1,1000),'marked destruction requires marked enemy aim and damage cap');break
+    case 'temporaryMana': requireValue(!context.source&&!context.aim&&depth===0,'temporary mana spell');break
     case 'draw': requireValue(integer(e.count,1,10),'draw count');break
     case 'summon': requireValue(id(e.cardId)&&integer(e.count,1,8),'summon');refs.units.add(e.cardId);break
     case 'combo':

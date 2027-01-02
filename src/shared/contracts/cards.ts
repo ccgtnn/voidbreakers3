@@ -7,6 +7,7 @@ export type Rarity = 'common' | 'rare' | 'epic' | 'legendary'
 export type Aim = 'markedEnemyUnit' | 'fullHealthEnemyUnit' | 'enemyUnit' | 'enemyCharacter' | 'enemyRow' | 'allyUnit' | 'allyCharacter' | 'allyRow' | 'anyUnit' | 'anyCharacter'
 export type EffectScope = 'chosen' | 'source' | 'ownHero' | 'enemyHero' | 'allyUnits' | 'otherBeasts' | 'enemyUnits' | 'chosenRow'
 export type Effect =
+  | { readonly kind: 'temporaryMana' }
   | { readonly kind: 'damage' | 'heal' | 'armor'; readonly scope: EffectScope; readonly amount: number }
   | { readonly kind: 'armorShot'; readonly scope: 'chosen' | 'chosenRow'; readonly amount: number; readonly cap: number }
   | { readonly kind: 'woundedDamage'; readonly scope: EffectScope; readonly amount: number; readonly woundedAmount: number }

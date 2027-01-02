@@ -1,3 +1,5 @@
+import { coin } from '../../shared/contracts/coin.ts'
+import { other } from '../../shared/contracts/battle.ts'
 import type { BattleSetup, Command, Rejection } from '../../shared/contracts/battle.ts'
 import type { Catalog } from '../../shared/contracts/cards.ts'
 import { canonicalCommand, validate } from './actions.ts'
@@ -15,7 +17,14 @@ export function startBattle(c:Catalog,config:BattleSetup):BattleState{
   const b:BattleState={matchId:config.matchId,catalogVersion:config.catalogVersion,rules,seed:config.seed>>>0,nextUid:1,revision:0,playedThisTurn:false,turn:0,active:0,winner:null,events:[],sides:[fresh(config.decks[0],rules.heroHealth),fresh(config.decks[1],rules.heroHealth)]}
   if(config.shuffle!==false)for(const f of b.sides)shuffleDeck(b,f.deck)
   for(const side of [0,1] as const)for(let i=0;i<rules.openingHand&&b.sides[side].deck.length;i++)draw(c,b,side)
-  begin(c,b,0,{steps:0});return b
+  const first=config.coinOpeningFirst
+  if(first!==undefined){
+    const side=other(first),uid=b.nextUid++
+    b.sides[side].hand.push({cardId:coin.id,uid})
+    emit(b,{kind:'draw',side,cardId:coin.id,handUid:uid})
+  }
+  begin(c,b,first??0,{steps:0},first===undefined)
+  return b
 }
 export function dispatch(c:Catalog,b:BattleState,command:Command):Result{
   const reason=validate(c,b,command);if(reason)return {ok:false,state:b,reason}
@@ -30,6 +39,7 @@ export function dispatch(c:Catalog,b:BattleState,command:Command):Result{
         const i=f.hand.findIndex(h=>h.uid===a.handUid),h=f.hand[i],card=h&&c[h.cardId]
         if(!card)return {ok:false,state:b,reason:'invalid_catalog'}
         f.hand.splice(i,1);f.mana-=card.cost
+        if(f.temporaryMana)f.temporaryMana=Math.max(0,f.temporaryMana-card.cost)
         emit(n,{kind:'play',side:a.side,cardId:card.id,handUid:a.handUid,slot:a.slot,target:a.target})
         if(card.kind==='unit'){
           const source=summon(c,n,a.side,card.id,a.slot!)

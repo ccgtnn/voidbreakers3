@@ -88,6 +88,11 @@ const handlers = {
     u.health=0 // destruction is not a hit: it bypasses ward, armor and the mark bonus.
     damage(ctx.catalog,ctx.state,hero(t.side),amount,ctx.source)
   },
+  temporaryMana:(ctx:EffectContext)=>{
+    const f=ctx.state.sides[ctx.side]
+    f.temporaryMana=(f.temporaryMana??0)+1
+    f.mana++
+  },
   draw:(ctx:EffectContext,e:Extract<Effect,{kind:'draw'}>)=>{for(let i=0;i<e.count;i++)draw(ctx.catalog,ctx.state,ctx.side)},
   summon:(ctx:EffectContext,e:Extract<Effect,{kind:'summon'}>)=>{for(let i=0;i<e.count;i++){const slot=vacant(ctx.state,ctx.side)[0];if(slot===undefined)break;summon(ctx.catalog,ctx.state,ctx.side,e.cardId,slot)}},
   combo:(ctx:EffectContext,e:Extract<Effect,{kind:'combo'}>)=>{

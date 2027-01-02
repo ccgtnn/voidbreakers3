@@ -26,6 +26,8 @@ export interface BattleSetup {
   readonly catalogVersion: string
   readonly decks: readonly [readonly CardId[], readonly CardId[]]
   readonly seed: number
+  /** Side that starts without drawing. The other receives the Coin. Omit for legacy matches. */
+  readonly coinOpeningFirst?: Side
   readonly shuffle?: boolean
   readonly rules?: Partial<Omit<BattleRules, 'version'>>
 }
