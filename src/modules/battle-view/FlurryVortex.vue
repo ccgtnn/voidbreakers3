@@ -14,11 +14,11 @@ defineProps<{remaining:number}>()
 <style scoped>
 /* One textured crescent, two opposing streams. Separate dim rear and bright
    front halves preserve depth without covering stats or adding a canvas clock. */
-.flurry-vortex{position:absolute;z-index:1;left:-18%;right:-18%;top:2%;bottom:-14%;pointer-events:none;transform:rotate(-12deg);isolation:isolate}
+.flurry-vortex{position:absolute;z-index:1;left:-25%;right:-25%;top:-23%;bottom:-18%;pointer-events:none;transform:rotate(-12deg);isolation:isolate}
 .wind-depth{position:absolute;inset:0;display:block;pointer-events:none}
-.wind-back{clip-path:inset(0 0 50% 0);opacity:.56}
+.wind-back{clip-path:inset(0 0 50% 0);opacity:.73}
 .wind-front{clip-path:inset(50% 0 0 0);opacity:.98}
-.wind-orbit{position:absolute;inset:0;display:block;transform:scaleY(.72)}
+.wind-orbit{position:absolute;inset:0;display:block;transform:scaleY(.87)}
 .wind-stream{position:absolute;inset:0;display:block;background:var(--wind-texture) center/100% 100% no-repeat;animation:flurry-orbit 2.15s linear infinite;transition:opacity .23s ease-out;--phase:0deg;opacity:1}
 .wind-second{--phase:180deg;opacity:0}
 .flurry-double .wind-second{opacity:.88}
