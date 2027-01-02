@@ -1,5 +1,5 @@
 import type { CharacterTarget, Side, Target, UnitTarget } from '../../shared/contracts/battle.ts'
-import { other } from '../../shared/contracts/battle.ts'
+import { other, rowOf, frontRow } from '../../shared/contracts/battle.ts'
 import type { Catalog, Effect, EffectScope, Trigger } from '../../shared/contracts/cards.ts'
 import { characterView, emit, ResolutionLimit, unitView } from './events.ts'
 import { armor, buffStats, damage, draw, heal, summon } from './mutations.ts'
@@ -22,13 +22,24 @@ function resolveTargets(ctx:EffectContext,scope:EffectScope):CharacterTarget[]{
       return u&&u.health>0&&u.uid!==source?.uid&&card?.kind==='unit'&&card.beast
     })
     case 'enemyUnits': return units(b,other(side))
+    case 'enemyFrozenUnits': return units(b,other(side)).filter(t=>unitAt(b,t)!.frozenUntil!==0)
     case 'chosenRow': return rowUnits(b,target)
   }
+}
+// An aura applies only to damage effects of a spell aimed at an enemy row.
+// A deploy/death/turn ability has a source and is not a spell.
+function rowSpellBonus(ctx:EffectContext,scope:EffectScope):number{
+ if(ctx.source||scope!=='chosenRow'||ctx.target?.kind!=='row'||ctx.target.side===ctx.side)return 0
+ return units(ctx.state,ctx.side).reduce((sum,t)=>{
+   if(rowOf(t.slot)!==frontRow(ctx.side))return sum
+   const c=ctx.catalog[unitAt(ctx.state,t)!.cardId]
+   return sum+(c?.kind==='unit'?c.frontRowSpellDamage??0:0)
+ },0)
 }
 type Handler<K extends Effect['kind']>=(ctx:EffectContext,e:Extract<Effect,{kind:K}> extends never ? Effect & {kind:K} : Extract<Effect,{kind:K}>)=>void
 // Separate data vocabulary from resolution; exact handler coverage checked by TS.
 const handlers = {
-  damage:(ctx:EffectContext,e:Extract<Effect,{scope:EffectScope;amount:number}>)=>{for(const t of resolveTargets(ctx,e.scope))damage(ctx.catalog,ctx.state,t,e.amount,ctx.source)},
+  damage:(ctx:EffectContext,e:Extract<Effect,{scope:EffectScope;amount:number}>)=>{const extra=rowSpellBonus(ctx,e.scope);for(const t of resolveTargets(ctx,e.scope))damage(ctx.catalog,ctx.state,t,e.amount+extra,ctx.source)},
   heal:(ctx:EffectContext,e:Extract<Effect,{scope:EffectScope;amount:number}>)=>{for(const t of resolveTargets(ctx,e.scope))heal(ctx.catalog,ctx.state,t,e.amount,ctx.source)},
   armor:(ctx:EffectContext,e:Extract<Effect,{scope:EffectScope;amount:number}>)=>{for(const t of resolveTargets(ctx,e.scope))armor(ctx.state,t,e.amount,ctx.source)},
   armorShot:(ctx:EffectContext,e:Extract<Effect,{kind:'armorShot'}>)=>{
@@ -42,11 +53,13 @@ const handlers = {
       fighter.armor-=spent
       emit(state,{kind:'armorSpent',side,target:{kind:'hero',side},amount:spent,before,after:characterView(fighter)})
     }
-    for(const t of targets)damage(catalog,state,t,e.amount+spent)
+    const extra=rowSpellBonus(ctx,e.scope)
+    for(const t of targets)damage(catalog,state,t,e.amount+spent+extra)
   },
   woundedDamage:(ctx:EffectContext,e:Extract<Effect,{kind:'woundedDamage'}>)=>{
+    const extra=rowSpellBonus(ctx,e.scope)
     for(const t of resolveTargets(ctx,e.scope)){const u=t.kind==='hero'?ctx.state.sides[t.side]:unitAt(ctx.state,t)
-      if(u)damage(ctx.catalog,ctx.state,t,u.health<u.maxHealth?e.woundedAmount:e.amount,ctx.source)}
+      if(u)damage(ctx.catalog,ctx.state,t,(u.health<u.maxHealth?e.woundedAmount:e.amount)+extra,ctx.source)}
   },
   consumeTokens:(ctx:EffectContext,e:Extract<Effect,{kind:'consumeTokens'}>)=>{
     const {state,side,source}=ctx
@@ -82,6 +95,19 @@ const handlers = {
       // Freeze and rush restrictions remain in the normal legal-target path.
       if(u.attacksUsed===1&&t.side===ctx.state.active)u.canAttack=true
       emit(ctx.state,{kind:'flurry',side:t.side,source:ctx.source,target:t,before,after:unitView(u)})
+    }
+  },
+  wardFormation:(ctx:EffectContext,e:Extract<Effect,{kind:'wardFormation'}>)=>{
+    // The whole formation is snapshotted before spending any shields.
+    const shielded=units(ctx.state,ctx.side).filter(t=>unitAt(ctx.state,t)!.ward)
+    if([0,1].some(row=>shielded.filter(t=>rowOf(t.slot)===row).length<e.minPerRow))return
+    for(const t of shielded){
+      const u=unitAt(ctx.state,t)!
+      const before=unitView(u)
+      u.ward=false
+      emit(ctx.state,{kind:'wardBreak',side:t.side,source:ctx.source,target:t,before,after:unitView(u)})
+      if(e.attack||e.health)buffStats(ctx.state,t,e.attack,e.health,ctx.source)
+      handlers.grantFlurry({...ctx,target:t},{kind:'grantFlurry',scope:'chosen'})
     }
   },
   markEnemy:(ctx:EffectContext,e:Extract<Effect,{kind:'markEnemy'}>)=>{
@@ -121,5 +147,9 @@ export function applyEffect(ctx:EffectContext,e:Effect):void{
 }
 export function trigger(ctx:EffectContext,cardId:string,on:Trigger):void{
   const card=ctx.catalog[cardId];if(card?.kind!=='unit')return
-  for(const ability of card.abilities)if(ability.on===on)applyEffect(ctx,ability.effect)
+  for(const ability of card.abilities)if(ability.on===on){
+    if(ability.row&&(!ctx.source||
+      (rowOf(ctx.source.slot)===frontRow(ctx.side)?'front':'back')!==ability.row))continue
+    applyEffect(ctx,ability.effect)
+  }
 }

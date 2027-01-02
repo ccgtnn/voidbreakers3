@@ -49,6 +49,7 @@ export function evaluate(view: BattleView, catalog: Catalog) {
     let summonValue: number | undefined
     let slots = card.kind === 'unit' ? 1 : 0
     function effect(e: Effect): number {
+      if (e.kind === 'wardFormation') return 0 // turnStart only; no deployment effect
       if (e.kind === 'temporaryMana') {
         return view.hand.some(h => catalog[h.cardId]?.cost === us.mana + 1) ? 2 : 0
       }
@@ -108,6 +109,7 @@ export function evaluate(view: BattleView, catalog: Catalog) {
             const ally = u && catalog[u.cardId]
             return u && ally?.kind === 'unit' && ally.beast ? sum + score(u, true) : sum
           }, 0)
+        case 'enemyFrozenUnits': return them.board.reduce((n,u)=>n+(u?.frozenUntil?score(u,false):0),0)
         case 'chosenRow': case 'allyUnits': case 'enemyUnits': {
           const row = e.scope === 'chosenRow' && target?.kind === 'row' ? target : undefined
           const side = row?.side ?? (e.scope === 'allyUnits' ? own : enemy)
