@@ -12,13 +12,13 @@ const C=createCatalog([...Object.values(catalog),unit('fx-filler',1,1),unit('fx-
 function legal(s){return getLegalActions(C,s,s.active)}
 function go(s,predicate){const a=legal(s).find(predicate);assert.ok(a);const r=dispatch(C,s,a);assert.ok(r.ok,r.reason);return r.state}
 const end=s=>go(s,a=>a.kind==='end')
-function play(s,id){const h=s.sides[s.active].hand.find(h=>h.cardId===id);assert.ok(h);return go(s,a=>a.kind==='play'&&a.handUid===h.uid&&a.slot===0)}
-function duel(left,right,actor=0){
+function play(s,id,front=false){const h=s.sides[s.active].hand.find(h=>h.cardId===id);assert.ok(h);return go(s,a=>a.kind==='play'&&a.handUid===h.uid&&a.slot===(front&&s.active===1?4:0))}
+function duel(left,right,actor=0,front=false){
  const decks=[[left],[right??'fx-filler']].map(d=>d.concat(Array(16).fill('fx-filler')))
  if(actor===1)decks.reverse()
  let s=startBattle(C,{matchId:'melee',catalogVersion:'test',decks,seed:30,shuffle:false})
- if(actor===0){s=play(s,left);s=end(s);s=right?play(s,right):s;s=end(s)}
- else{s=right?play(s,right):s;s=end(s);s=play(s,left);s=end(end(s))}
+ if(actor===0){s=play(s,left,front);s=end(s);s=right?play(s,right,front):s;s=end(s)}
+ else{s=right?play(s,right,front):s;s=end(s);s=play(s,left,front);s=end(end(s))}
  const next=go(s,a=>a.kind==='attack'&&a.target.kind===(right?'unit':'hero'))
  return [s,next]
 }
@@ -87,14 +87,14 @@ test('Ward and hero: no invented damage, both attack directions, reduced motion 
 })
 test('Actual death-triggered slot reuse: new uid only appears at handoff, no death portrait over its replacement',()=>{
  for(const actor of [0,1]){
-  const t=timeline(...duel('fx-strong','fx-spawn',actor)),side=1-actor
-  const old=t.u(side).uid,next=t.after.fighters[side].board[0].uid
+  const t=timeline(...duel('fx-strong','fx-spawn',actor,true)),side=1-actor,slot=side===0?0:4
+  const old=t.u(side,slot).uid,next=t.after.fighters[side].board[slot].uid
   assert.notEqual(old,next)
   assert.equal(t.plan.cues.filter(c=>c.kind==='death'&&c.uid===old).length,0)
   assert.equal(t.plan.cues.find(c=>c.kind==='summon'&&c.uid===next).start,t.plan.melee.handoff)
-  t.clock.tick(MELEE_CONTACT);assert.equal(t.u(side).uid,old);assert.ok(t.u(side).health<=0)
-  t.clock.tick(t.plan.melee.handoff);assert.equal(t.u(side).uid,next);assert.equal(t.u(side).health,1)
-  t.clock.cancel();t.clock.tick(Infinity);assert.equal(t.u(side).uid,next)
+  t.clock.tick(MELEE_CONTACT);assert.equal(t.u(side,slot).uid,old);assert.ok(t.u(side,slot).health<=0)
+  t.clock.tick(t.plan.melee.handoff);assert.equal(t.u(side,slot).uid,next);assert.equal(t.u(side,slot).health,1)
+  t.clock.cancel();t.clock.tick(Infinity);assert.equal(t.u(side,slot).uid,next)
  }
  const departing=timeline(...duel('fx-spawn','fx-strong')),uid=departing.u(0).uid
  const fresh=departing.after.fighters[0].board[0].uid

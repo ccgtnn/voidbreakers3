@@ -8,16 +8,16 @@ import {FROST_WAVE_MS,FROST_LOCK_MS,FROST_THAW_MS,FROST_SHARDS,isFrostCue,validF
 import {presentImpact} from '../src/modules/battle-view/fx/impact.ts'
 const fx=(a,b,C=catalog,variant='frost',viewer=0,landing)=>planFeedback(project(b,viewer).events,landing,{before:project(a,viewer),after:project(b,viewer),catalog:C,frostVariant:variant})
 const ice=p=>p.cues.filter(isFrostCue)
-test('Seed 46 real PvE: exactly two separated pirates, selected row only; no extra waiting beyond original contact',()=>{
+test('Seed 46 real PvE: three pirates with a gap, selected row only; no extra waiting beyond original contact',()=>{
  const a=frostPosition(),b=run(a,frostLine),p=fx(a,b)
  const old=fx(a,b,catalog,'classic')
  assert.equal(p.contact,old.contact);assert.equal(p.contact,220)
  assert.deepEqual(ice(p).map(c=>[c.kind,c.at,c.start,c.duration]),[
   ['frostRow','1:row:1',0,FROST_WAVE_MS],
-  ['frostLock','1:4',220,FROST_LOCK_MS],['frostLock','1:6',220,FROST_LOCK_MS]])
- assert.deepEqual(old.cues.map(c=>c.kind),['bolt','freeze','freeze'])
+  ['frostLock','1:4',220,FROST_LOCK_MS],['frostLock','1:6',220,FROST_LOCK_MS],['frostLock','1:7',220,FROST_LOCK_MS]])
+ assert.deepEqual(old.cues.map(c=>c.kind),['bolt','freeze','freeze','freeze'])
  assert.equal(p.duration,560);assert.equal(FROST_SHARDS,5)
- assert.ok(b.sides[1].board.slice(0,4).every(u=>u&&u.frozenUntil===0))
+ assert.ok(b.sides[1].board.slice(0,4).every(u=>!u||u.frozenUntil===0))
  assert.equal(b.sides[1].board[5],null)
  let frame
  const clock=presentImpact(project(a,0),project(b,0),p,false,f=>frame=f)
@@ -26,11 +26,11 @@ test('Seed 46 real PvE: exactly two separated pirates, selected row only; no ext
  const reduced=presentImpact(project(a,0),project(b,0),p,true,f=>frame=f)
  assert.equal(frame.pending,false);assert.equal(frame.fighters[1].board[4].frozenUntil,b.sides[1].board[4].frozenUntil);reduced.cancel()
 })
-test('Actual opponent turn: both frozen cannot attack; same uids thaw exactly at end, not on another command',()=>{
+test('Actual opponent turn: all frozen cannot attack; same uids thaw exactly at end, not on another command',()=>{
  let a=run(frostPosition(),frostLine),b=run(a,'end')
  assert.equal(ice(fx(a,b)).length,0)
  const frozen=b.sides[1].board.filter(u=>u?.frozenUntil).map(u=>u.uid)
- assert.equal(frozen.length,2)
+ assert.equal(frozen.length,3)
  assert.ok(!getLegalActions(catalog,b,1).some(c=>c.kind==='attack'&&frozen.includes(c.source.uid)))
  while(botTurn(b)){
   a=b;b=apply(b,botCommand(b))
@@ -87,15 +87,15 @@ test('Both rows and both sides; repeated freeze on ward preserves shield and one
  }
 })
 test('Frozen unit death and same slot replacement: no thaw, no stale lock, fracture handles old uid',()=>{
- const a=setup(0,0,true),b=play(a,'row',undefined,{kind:'row',side:1,row:0})
- const old=b.sides[1].board[0].uid
+ const a=setup(0,1,true),b=play(a,'row',undefined,{kind:'row',side:1,row:1})
+ const old=b.sides[1].board[4].uid
  const oldLock=ice(fx(a,b,C)).find(c=>c.uid===old)
- const c=play(b,'kill',undefined,{kind:'unit',side:1,slot:0})
+ const c=play(b,'kill',undefined,{kind:'unit',side:1,slot:4})
  const p=fx(b,c,C)
- assert.notEqual(c.sides[1].board[0].uid,old);assert.equal(c.sides[1].board[0].frozenUntil,0)
+ assert.notEqual(c.sides[1].board[4].uid,old);assert.equal(c.sides[1].board[4].frozenUntil,0)
  assert.equal(ice(p).length,0);assert.equal(validFrostCue(oldLock,p.frostState),false)
  assert.ok(p.cues.some(c=>c.kind==='summon'))
- const d=play(a,'freeze-kill',undefined,{kind:'unit',side:1,slot:0})
+ const d=play(a,'freeze-kill',undefined,{kind:'unit',side:1,slot:4})
  assert.equal(ice(fx(a,d,C)).length,0)
  const noReplacement=setup(0,0),f=play(noReplacement,'row',undefined,{kind:'row',side:1,row:0})
  const dead=play(f,'kill',undefined,{kind:'unit',side:1,slot:0})

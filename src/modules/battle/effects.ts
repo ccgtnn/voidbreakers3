@@ -3,7 +3,7 @@ import { other } from '../../shared/contracts/battle.ts'
 import type { Catalog, Effect, EffectScope, Trigger } from '../../shared/contracts/cards.ts'
 import { characterView, emit, ResolutionLimit, unitView } from './events.ts'
 import { armor, buffStats, damage, draw, heal, summon } from './mutations.ts'
-import { hero, rowUnits, unitAt, units, vacant } from './targets.ts'
+import { autoSummonSlot, hero, rowUnits, unitAt, units } from './targets.ts'
 import type { BattleState } from './state.ts'
 export interface Resolution { steps:number }
 export interface EffectContext {
@@ -94,7 +94,7 @@ const handlers = {
     f.mana++
   },
   draw:(ctx:EffectContext,e:Extract<Effect,{kind:'draw'}>)=>{for(let i=0;i<e.count;i++)draw(ctx.catalog,ctx.state,ctx.side)},
-  summon:(ctx:EffectContext,e:Extract<Effect,{kind:'summon'}>)=>{for(let i=0;i<e.count;i++){const slot=vacant(ctx.state,ctx.side)[0];if(slot===undefined)break;summon(ctx.catalog,ctx.state,ctx.side,e.cardId,slot)}},
+  summon:(ctx:EffectContext,e:Extract<Effect,{kind:'summon'}>)=>{for(let i=0;i<e.count;i++){const slot=autoSummonSlot(ctx.state,ctx.side);if(slot===undefined)break;summon(ctx.catalog,ctx.state,ctx.side,e.cardId,slot)}},
   combo:(ctx:EffectContext,e:Extract<Effect,{kind:'combo'}>)=>{
     const effect=ctx.state.playedThisTurn?e.bonus:e.base
     if(effect)applyEffect(ctx,effect)
