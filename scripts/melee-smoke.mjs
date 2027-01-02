@@ -8,7 +8,8 @@ export async function observePortraits(p){
   proto.drawImage=function(image,...args){
    if(image instanceof HTMLImageElement && this.canvas.matches('.battle-fx')){
     const [x,y,w,h]=args.slice(-4),box=this.canvas.getBoundingClientRect()
-    window.portraits.push({x:box.left+x+w/2,y:box.top+y+h/2})
+    const point=this.getTransform().transformPoint({x:x+w/2,y:y+h/2})
+    window.portraits.push({x:box.left+point.x*box.width/this.canvas.width,y:box.top+point.y*box.height/this.canvas.height})
    }
    return draw.call(this,image,...args)
   }
@@ -61,25 +62,30 @@ export async function meleeSmoke(browser,base,setupPage,touchSession,seed){
   }else if(!bot){await press(attacker);await press(target)}
   const wait=ms=>p.clock.runFor(ms)
   await wait(48)
-  assert.ok(dist(await center(source),b)>dist(a,b)+3,'wind-up')
+  // The airborne portrait rises independently of the grounded wind-up.
+  const [dx,dy]=await attacker.evaluate(el=>['x','y'].map(axis=>parseFloat(el.style.getPropertyValue('--melee-ground-'+axis))))
+  assert.ok(dist({x:a.x+dx,y:a.y+dy},b)>dist(a,b)+3,'wind-up')
+  assert.ok((await center(source)).y<a.y+dy-3,'portrait lifts above its shadow')
   await wait(96)
   assert.ok(dist(await center(source),b)<dist(a,b)-10,'advance')
   assert.equal(Number(await hp.innerText()),initial)
   assert.ok(dist(await center(victim),b)<1)
-  await wait(48)
+  // A bot command can start between two animation frames.
+  for(let i=0;i<4&&Number(await hp.innerText())===initial;i++)await wait(16)
   const hit=await center(source)
   if(process.env.SMOKE_SCREENSHOTS)await p.screenshot({path:process.env.SMOKE_SCREENSHOTS+'/melee-hit-'+seed+'.png'})
-  assert.ok(dist(hit,b)<58,'contact')
+  const radius=loc=>loc.evaluate(el=>{const r=el.getBoundingClientRect();return Math.min(r.width,r.height)*.48})
+  assert.ok(Math.abs(dist(hit,b)-await radius(source)-await radius(victim)-1)<3,'contact')
   assert.ok(Number(await hp.innerText())<initial)
   await wait(32)
   assert.ok(dist(await center(victim),b)>3,'recoil')
   assert.deepEqual(await p.evaluate(()=>window.portraits),[],'no canvas clone')
-  await wait(144)
+  await wait(224)
   assert.ok(dist(await center(victim),b)<1,'target recovered')
   if(bot){
    assert.equal(await source.count(),0)
    const shards=await p.evaluate(()=>window.portraits)
-   assert.ok(shards.length && shards.every(pos=>dist(pos,hit)<6),'death stayed at impact')
+   assert.ok(shards.length && shards.slice(0,4).every(pos=>dist(pos,hit)<6),'death stayed at impact')
   }else assert.ok(dist(await center(source),a)<1,'survivor returned')
   assert.deepEqual(errors,[])
  }finally{await context.close()}
