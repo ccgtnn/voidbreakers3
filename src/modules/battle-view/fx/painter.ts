@@ -1,3 +1,5 @@
+import {paintCoin} from './coinPaint'
+import {COIN_TEXTURE} from './coinFlight'
 import {tracks,call,blessing,howl,claw} from './pack'
 import eyeUrl from './eclipse.webp'
 import {gate,eclipse,soul} from './eclipse'
@@ -172,7 +174,8 @@ export function paint(s:Scene,c:Cue,t:number,anchors:Anchors,images:Portraits,co
  if(!p)return
  const {g}=s,from=c.from?anchors.get(c.from):undefined,r=p.r,[,mid,hi]=colors[c.tint]
  g.save()
- if(c.kind==='summon'&&c.pack)tracks(s,p,t,c.side===1)
+ if(c.kind==='coin'&&from)paintCoin(s,{start:from,floor:anchors.get('coin-floor')!,mana:p},t*c.duration,images.get(COIN_TEXTURE))
+ else if(c.kind==='summon'&&c.pack)tracks(s,p,t,c.side===1)
  else if(c.kind==='howl'&&from)howl(s,from,p,t)
  else if(c.kind==='claws')claw(s,p,t)
  else if(c.kind==='packCall'&&from)call(s,from,p,t)

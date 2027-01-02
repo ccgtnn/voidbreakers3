@@ -71,6 +71,16 @@ export function presentImpact(before: BattleView | undefined, view: BattleView, 
                               reduced: boolean, publish: (frame: Display) => void) {
   const source = before?.matchId === view.matchId && before.revision + 1 === view.revision
     && !reduced ? before.fighters : undefined
+  if(source&&plan.cues[0]?.kind==='coin'){
+    const staged=([0,1] as const).map(side=>({...view.fighters[side],mana:source[side].mana})) as [FighterView,FighterView]
+    let done=false
+    publish({fighters:staged,pending:true,landed:false})
+    return {tick(ms:number){
+      if(done||ms<plan.contact)return
+      done=true
+      publish({fighters:view.fighters,pending:false,landed:true})
+    },cancel(){done=true}}
+  }
   if(source&&plan.melee){
     const melee=plan.melee
     let phase=-1

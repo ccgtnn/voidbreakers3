@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { COIN_TEXTURE } from './coinFlight'
 import { flyToken, LANDING_MS } from './landing'
 import { huntMotion, meleeMotion } from './melee'
 import { FxPlayer } from './player'
@@ -63,6 +64,20 @@ function refresh(){
  const next=snapshot(plan.cues.some(isFrostCue),restored.length?new Set(restored.map(c=>c.at)):undefined)
  // Keep loaded portraits for the transition from token to canvas.
  const images=new Map([...previous,...next.images])
+ const coin=plan.cues.find(c=>c.kind==='coin')
+ if(root&&coin){
+  const box=root.getBoundingClientRect(),w=box.width
+  const enemy=coin.side===1
+  const center=(b:DOMRect,r:number)=>({x:b.left-box.left+b.width/2,y:b.top-box.top+b.height/2,r})
+  const board=root.querySelector('.combat-board')!.getBoundingClientRect()
+  const counter=root.querySelector(enemy?'.mana-hud b':'.player-mana b')!.getBoundingClientRect()
+  const face=root.querySelector<HTMLImageElement>('[data-coin-face]')
+  if(face)images.set(COIN_TEXTURE,face)
+  const hero=next.anchors.get('hero:1')!
+  next.anchors.set('coin-start',plan.coinFrom?center(plan.coinFrom,w*.06):{...hero,r:w*.05})
+  next.anchors.set('coin-floor',{x:w*(enemy?.62:.38),y:board.top-box.top+board.height*(enemy?.59:.77),r:w*.083})
+  next.anchors.set('coin-mana',center(counter,10))
+ }
  previous=next.images
  lastWidth=next.width;lastHeight=next.height
  if(reduced()||document.hidden){finish();return}

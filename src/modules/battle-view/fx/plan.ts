@@ -1,3 +1,5 @@
+import {coin} from '../../../shared/contracts/coin.ts'
+import {CREDIT, COIN_END} from './coinFlight.ts'
 import {AFTERGLOW,ECLIPSE_CONTACT} from './eclipse.ts'
 import { BLADE_CONTACT, BLADE_GAP, VENOM_CONTACT } from './venom.ts'
 import type { BattleEvent, BattleView, CharacterTarget, UnitTarget } from '../../../shared/contracts/battle.ts'
@@ -7,7 +9,7 @@ import { targetKey } from '../eventFeedback.ts'
 import { frostFeedback, frostState, type FrostState, type FrostVariant, type FrostCueKind } from './frost.ts'
 
 export type Tint='ice'|'flame'|'gold'|'grove'|'violet'|'blight'|'steel'
-export type CueKind=FrostCueKind|'howl'|'packCall'|'claws'|'eclipse'|'soul'|'dart'|'acid'|'cobra'|'shell'|'rail'|'thunder'|'lifeStream'|'fireball'|'vortex'|'strike'|'bolt'|'impact'|'summon'|'death'|'heal'|'armor'|'wardBreak'|'ward'|'freeze'|'buff'|'markLock'|'huntShot'|'huntHit'|'huntWard'|'huntDeath'|'meleeWard'
+export type CueKind='coin'|FrostCueKind|'howl'|'packCall'|'claws'|'eclipse'|'soul'|'dart'|'acid'|'cobra'|'shell'|'rail'|'thunder'|'lifeStream'|'fireball'|'vortex'|'strike'|'bolt'|'impact'|'summon'|'death'|'heal'|'armor'|'wardBreak'|'ward'|'freeze'|'buff'|'markLock'|'huntShot'|'huntHit'|'huntWard'|'huntDeath'|'meleeWard'
 export type FxVariant='classic'|'hunt'
 export type MeleeVariant='classic'|'melee'
 export type DeathVariant='classic'|'fracture'
@@ -18,8 +20,8 @@ export interface MeleeSequence {
  source:UnitTarget; target:CharacterTarget; contacts:readonly string[]
  contact:number; handoff:number; settleAt:number; sourceDead:boolean; targetDead:boolean
 }
-export interface FxOptions {frostVariant?:FrostVariant;after?:BattleView;deathVariant?:DeathVariant;meleeVariant?:MeleeVariant;variant?:FxVariant;catalog?:Catalog;before?:BattleView}
-export interface FxPlan { frostState?:FrostState; deathHandoff?:number;departures?:readonly UnitTarget[];melee?:MeleeSequence;hunt?:HuntSequence; landing?:Landing; contact:number; cues:readonly Cue[]; delays:ReadonlyMap<string,number>; duration:number }
+export interface FxOptions {coinFrom?:DOMRect;frostVariant?:FrostVariant;after?:BattleView;deathVariant?:DeathVariant;meleeVariant?:MeleeVariant;variant?:FxVariant;catalog?:Catalog;before?:BattleView}
+export interface FxPlan {coinFrom?:DOMRect; frostState?:FrostState; deathHandoff?:number;departures?:readonly UnitTarget[];melee?:MeleeSequence;hunt?:HuntSequence; landing?:Landing; contact:number; cues:readonly Cue[]; delays:ReadonlyMap<string,number>; duration:number }
 export const DEATH_DELAY=65
 export const FRACTURE_MS=368
 export const MELEE_CONTACT=192
@@ -54,6 +56,12 @@ function sameCharacter(a:CharacterTarget|undefined,t:CharacterTarget):boolean {
 /** A batch of public events becomes presentation-only cues. The engine never waits for this clock. */
 export function planFeedback(events:readonly BattleEvent[],landing?:Landing,options:FxOptions={}):FxPlan {
  const cues:Cue[]=[],delays=new Map<string,number>()
+ const cast=events.find(e=>e.kind==='play'&&e.cardId===coin.id)
+ if(cast){
+  const cue:Cue={kind:'coin',side:cast.side,at:'coin-mana',from:'coin-start',start:0,duration:COIN_END,tint:'gold',seed:cast.revision}
+  delays.set(cast.id,CREDIT)
+  return {coinFrom:options.coinFrom,cues:[cue],delays,contact:CREDIT,duration:COIN_END}
+ }
  const arrival=landing?LANDING_MS:0
  let contact=arrival, summonCount=0, deathHandoff:number|undefined
  const fracture=options.deathVariant!=='classic'

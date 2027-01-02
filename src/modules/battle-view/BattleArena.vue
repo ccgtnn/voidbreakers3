@@ -90,7 +90,7 @@ function clear(){aimedRow.value=undefined;dragged=undefined;handUid.value=undefi
 // Keep only the first intent while the previous hit still owns the board.
 function send(a:Command|undefined){
  if(!a||!active.value||queued.value||a.revision!==props.view.revision)return
- submitted=a.kind==='play'&&a.slot!==undefined&&dragged?{handUid:a.handUid,from:dragged}:undefined
+ submitted=a.kind==='play'&&dragged?{handUid:a.handUid,from:dragged}:undefined
  clear()
  if(frame.value.pending)queued.value=a
  else emit('command',a)
@@ -234,8 +234,13 @@ watch(()=>props.view,(view,before,onCleanup)=>{
  const transfer=props.reducedMotion?undefined:deployment(before,view)
  const from=transfer && (submitted?.handUid===transfer.handUid ? submitted.from :
   hand.value?.querySelector<HTMLElement>(`[data-hand-uid="${transfer.handUid}"]`)?.getBoundingClientRect())
+ const play=view.events.find(e=>e.kind==='play')
+ const coinFrom=play?.side===0&&play.cardId===coin.id
+  ?submitted?.handUid===play.handUid?submitted.from:
+   hand.value?.querySelector<HTMLElement>(`[data-hand-uid="${play.handUid}"] img`)?.getBoundingClientRect()
+  :undefined
  submitted=undefined
- fxPlan.value=planFeedback(view.events,transfer&&from?{...transfer,from}:undefined,{variant:props.fxVariant,meleeVariant:props.meleeVariant,deathVariant:props.deathVariant,frostVariant:props.frostVariant,catalog:props.catalog,before,after:view})
+ fxPlan.value=planFeedback(view.events,transfer&&from?{...transfer,from}:undefined,{coinFrom,variant:props.fxVariant,meleeVariant:props.meleeVariant,deathVariant:props.deathVariant,frostVariant:props.frostVariant,catalog:props.catalog,before,after:view})
  action.value=describeAction(view,before,props.catalog)
  if(view.active===1 && before?.active===1)turnEvents.push(...view.events)
  else if(view.active===1 || before?.active!==1)turnEvents=[]

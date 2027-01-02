@@ -8,7 +8,9 @@ import { planFeedback } from './fx/plan.ts'
 export function opponentDelay(events: readonly BattleEvent[], reduced: boolean) {
   if (reduced) return 35
   if (!events.some(e => e.kind === 'play' || e.kind === 'attack')) return 360
-  return 960 + Math.max(0, ...planFeedback(events).delays.values())
+  const plan=planFeedback(events)
+  if(plan.cues[0]?.kind==='coin')return plan.duration
+  return 960 + Math.max(0, ...plan.delays.values())
 }
 
 export function describeAction(view: BattleView, before: BattleView | undefined, catalog: Catalog) {
