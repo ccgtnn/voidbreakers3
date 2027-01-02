@@ -5,7 +5,7 @@ import type { CardDefinition } from '../../shared/contracts/cards.ts'
 import {ref,watch} from 'vue'
 import type {Cue} from './fx/plan'
 const portrait=ref<HTMLElement>()
-const props=defineProps<{gain?:Cue;unit:UnitView;card:CardDefinition;url?:string;fxVariant?:'classic'|'hunt';frostVariant?:'classic'|'frost'}>()
+const props=defineProps<{gain?:Cue;covered?:boolean;unit:UnitView;card:CardDefinition;url?:string;fxVariant?:'classic'|'hunt';frostVariant?:'classic'|'frost'}>()
 watch(()=>props.gain,(cue,_,cleanup)=>{
  const node=portrait.value
  if(!cue||!node?.animate)return
@@ -33,6 +33,7 @@ watch(()=>props.gain,(cue,_,cleanup)=>{
   </i>
   <span v-if="card.kind==='unit'&&card.keywords?.includes('taunt')" class="unit-guard" title="Провокация">Провок.</span>
   <span v-if="unit.marked" class="unit-mark" :class="{'hunt-mark':fxVariant!=='classic'}" aria-label="Метка" title="Метка. Каждое попадание наносит существу на 1 урон больше. Метки не складываются">{{fxVariant==='classic'?'Метка':''}}</span>
+  <span v-if="covered" class="cover-tag" title="Прикрыт передним отрядом от обычных атак">Прикрыт</span>
   <b class="unit-atk" :class="statTone(unit.attack,card.kind==='unit'?card.attack:unit.attack)">{{unit.attack}}</b><b class="unit-hp" :class="statTone(unit.health,card.kind==='unit'?card.health:unit.maxHealth)">{{Math.max(0,unit.health)}}</b>
   <small v-if="unit.armor" class="unit-armor">{{unit.armor}}</small>
  </div>
@@ -65,4 +66,5 @@ watch(()=>props.gain,(cue,_,cleanup)=>{
 [data-flying-from]::before{content:attr(data-cost);transform-origin:top left;left:0;top:0;background:#375784;border:1px solid #e2c58d;border-radius:50%;font:bold 11px/16px Georgia;width:16px}
 [data-flying-from]::after{content:attr(title);inset:27% 0 15%;display:grid;place-content:center;background:linear-gradient(transparent,#10121be0 42%,#10121b);font:700 8px/1.08 system-ui;overflow-wrap:anywhere}
 [data-flying-from] span,[data-flying-from] b,[data-flying-from] small{opacity:calc(1 - var(--card-fade))}
+.cover-tag{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);font:700 8px/1.3 system-ui;color:#d6effc;background:#193745ec;border:1px solid #75a8bf;border-radius:4px;padding:1px 3px;z-index:2;white-space:nowrap;pointer-events:none}
 </style>

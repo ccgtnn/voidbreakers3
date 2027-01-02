@@ -18,6 +18,7 @@ jobs:
       - run: npm run verify
       - run: npm run standalone
       - run: npm run smoke
+      - run: node tests/fixtures/m06-browser.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: vb3-preview
