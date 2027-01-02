@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>База 01 · Семь фракций</title>
+<title>VoidBreakers III · FX-08</title>
 <style>
 #demo nav:not([hidden]){display:flex;justify-content:center;align-items:center;gap:4px;height:44px;background:#171b25}
 #demo nav :is(button,select){height:36px;border-radius:6px;background:#262d3c;color:#ffe1a9;border:1px solid #806c48;padding:0 7px;font-size:13px}
@@ -24,6 +24,7 @@
 #factions img{width:56px;height:56px;object-fit:cover;border-radius:50%}
 #factions input{margin-left:auto;accent-color:#ecbd74;width:18px;height:18px}
 #factions button{width:100%;padding:12px;background:#edc786;color:#211a12;border:0;border-radius:9px;cursor:pointer;font-weight:700}
+#hunt-controls:not([hidden]){display:flex;justify-content:center;align-items:center;gap:4px;height:44px;background:#171b25} #hunt-controls button{min-height:36px;border-radius:6px;background:#262d3c;color:#ffe1a9;border:1px solid #806c48;padding:0 7px;font-size:12px;white-space:nowrap} #hunt-controls button[aria-pressed="true"]{background:#e8c18a;color:#211a12} #demo:has(#hunt-controls:not([hidden])) .battle-screen{min-height:calc(100dvh - 44px)} #demo:has(#hunt-controls:not([hidden])) .combat-shell{height:calc(100dvh - 44px)} #probe-start:not([hidden]){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin:8px 0 2px} #factions #probe-start button{margin:0;flex:1 1 0;min-width:0;font-size:12px;line-height:1.05;padding:4px 0;background:#3c3025;color:#ffe1a9;border:1px solid #b28a56;min-height:40px}
 #factions #view-deck{background:#202838;border:1px solid #8c7957;color:#ffe1a9;min-height:44px}
 #deck-preview{width:min(94vw,480px);max-height:92dvh;padding:0;border:1px solid #ac8753;border-radius:16px;background:#141924;color:#eee9e0;box-shadow:0 18px 64px #0009}
 #deck-preview[open]{display:flex;flex-direction:column}
@@ -53,6 +54,8 @@
 @media(prefers-reduced-motion:reduce){
  #demo.normal .battle-fx,#demo.normal .event-float{display:block}
  #demo.normal .event-float{animation-name:combat-float!important;animation-duration:.8s!important;animation-timing-function:ease-out!important;animation-fill-mode:both!important;animation-delay:calc(var(--event-delay,0ms) + var(--event-index,0) * 50ms)!important}
+ #demo.normal .event-float.hunt-contact{animation-name:hunt-number!important;animation-duration:.165s!important;animation-delay:0ms!important}
+ #demo.normal .event-float.melee-contact{animation-name:melee-number!important;animation-duration:.222s!important;animation-delay:0ms!important}
  #demo.normal .event-float.summon{animation-name:combat-summon!important;animation-duration:.65s!important}
 }
 @media(max-height:920px){
@@ -62,7 +65,7 @@
 @media(max-width:360px),(max-height:640px){
  #factions{padding:6px 8px}
  #factions h1{font-size:23px}
- #faction-list{max-height:calc(100dvh - 255px);min-height:120px;overflow-y:auto;overscroll-behavior:contain;padding-inline:2px;scrollbar-width:thin}
+ #faction-list{max-height:calc(100dvh - 343px);min-height:120px;overflow-y:auto;overscroll-behavior:contain;padding-inline:2px;scrollbar-width:thin}
  #factions .faction-choice small{font-size:12px;line-height:1.2}
  #opponent-row{margin:8px 0}
  #factions .faction-choice{grid-template-columns:42px 1fr 18px;gap:8px;padding:3px 7px;margin:3px 0}
@@ -89,6 +92,7 @@
 </nav>
 <form id="factions" hidden aria-labelledby="pick-title">
 <h1 id="pick-title">Выберите фракцию</h1>
+<div id="probe-start" hidden role="group" aria-label="Демонстрации эффектов"><button id="show-hunt" type="button" aria-label="Показать охоту">Охота</button><button id="show-melee" type="button" aria-label="Показать удар">Удар</button><button id="show-death" type="button" aria-label="Показать гибель">Гибель</button><button id="show-frost" type="button" aria-label="Показать Полярную ночь">Мороз</button><button type="button" id="show-ward">Щит</button><button type="button" id="show-fire">Огонь</button><button type="button" id="show-heal" aria-label="Показать лечение">Жизнь</button><button id="show-armor" type="button">Броня</button></div>
 <div id="faction-list"></div>
 <button type="button" id="view-deck" aria-haspopup="dialog" aria-controls="deck-preview" hidden>Посмотреть колоду</button>
 <div id="opponent-row"><label for="opponent">Соперник · бот</label><select id="opponent"></select></div>
@@ -105,6 +109,7 @@
 <header><h2 id="deck-title"></h2><p></p><button type="button" aria-label="Закрыть колоду" autofocus>×</button></header>
 <ul aria-label="Карты по стоимости маны" tabindex="0"></ul>
 </dialog>
+<div id="hunt-controls" hidden role="group" aria-label="Сравнение охоты"><button id="hunt-old" aria-pressed="false">Было</button><button id="hunt-new" aria-pressed="true">Стало</button><button id="hunt-repeat">Повтор</button><button id="hunt-manual">Сыграть самому</button></div>
 <div id="arena"></div>
 <dialog id="leave-match" class="combat-dialog" aria-labelledby="leave-title" aria-describedby="leave-detail">
 <h2 id="leave-title">Покинуть бой?</h2>
@@ -114,12 +119,12 @@
 </dialog>
 </div>
 <script type="module">
-import {createApp,h,shallowRef} from 'vue'
+import {computed,createApp,h,shallowRef} from 'vue'
 import '../../../src/style.css'
 import {setupDeckPreview} from './deck-preview.mjs'
 import {BattleArena,opponentDelay} from '../../../src/modules/battle-view/index.ts'
 import {cardArtUrl} from '../../../src/modules/cards/index.ts'
-import {apply,botCommand,botTurn,isFull,catalog,facing,fullMatch,newSeed,position,positions,run} from './scene.mjs'
+import {apply,botCommand,botTurn,isFull,catalog,facing,fullMatch,newSeed,position,positions,run,armorPosition,armorSteps,healingPosition,healingSteps,wardPosition,firePosition,fireSteps,huntPosition,meleePosition,meleeLine,deathPosition,deathLine,frostPosition,frostLine} from './scene.mjs'
 const params=new URLSearchParams(location.search)
 const direct=params.get('pve')==='1'
 const select=document.querySelector('#position')
@@ -197,10 +202,139 @@ names.forEach((name,i)=>{
 })
 if(direct)setupDeckPreview(picker,factions)
 const current=shallowRef()
+// UI-only phase changes must not manufacture a second projection of a completed command.
+const presented=computed(()=>current.value?facing(current.value):undefined)
 const trace=!direct&&!reducedMotion.value
 // Observe every emission before the fixture can discard stale commands.
 if(trace)window.arenaCommands=[]
-let generation=0,timer
+let generation=0,timer,huntTimer
+const sequenceMode=shallowRef('')
+const huntMode=shallowRef(false),meleeMode=shallowRef(false),deathMode=shallowRef(false),frostMode=shallowRef(false),frostVariant=shallowRef('frost'),deathVariant=shallowRef('fracture'),variant=shallowRef('hunt'),meleeVariant=shallowRef('melee'),phase=shallowRef('idle')
+const controls=document.querySelector('#hunt-controls')
+const lock=()=>!!sequenceMode.value||(huntMode.value||meleeMode.value||deathMode.value||frostMode.value)&&['waiting','mark','pause','shots','strike','frost-cast','frozen'].includes(phase.value)
+function stopHunt(){
+ sequenceMode.value=''
+ for(const el of controls.querySelectorAll('button'))el.hidden=false
+ clearTimeout(huntTimer);huntTimer=undefined
+ huntMode.value=false;meleeMode.value=false;deathMode.value=false;frostMode.value=false;frostVariant.value='frost';deathVariant.value='fracture';phase.value='idle';variant.value='hunt';meleeVariant.value='melee';controls.hidden=true
+}
+function later(callback,ms){
+ const token=generation
+ huntTimer=setTimeout(()=>{if(generation===token&&(sequenceMode.value||huntMode.value||meleeMode.value||deathMode.value||frostMode.value))callback()},ms)
+}
+function startHunt(mode='hunt',auto=true){
+ clearTimeout(timer);timer=undefined;stopHunt()
+ if(leaveDialog.open){confirmAction.onclick=null;leaveDialog.close()}
+ faction=7;opponent=4;dealSeed=46;select.value='full'
+ picker.hidden=true;choose.hidden=true;controls.hidden=false
+ huntMode.value=true;frostVariant.value='classic';deathVariant.value='classic';variant.value=mode;meleeVariant.value='classic';phase.value=auto?'waiting':'manual'
+ controls.setAttribute('aria-label','Сравнение охоты')
+ document.querySelector('#demo').classList.toggle('normal',reduceChoice===false)
+ document.querySelector('#hunt-old').setAttribute('aria-pressed',String(mode==='classic'))
+ document.querySelector('#hunt-new').setAttribute('aria-pressed',String(mode==='hunt'))
+ generation++;current.value=huntPosition()
+ if(auto)later(()=>{phase.value='mark';current.value=run(current.value,'189::e0')},550)
+}
+function startMelee(mode='melee',auto=true){
+ clearTimeout(timer);timer=undefined;stopHunt()
+ if(leaveDialog.open){confirmAction.onclick=null;leaveDialog.close()}
+ faction=7;opponent=4;dealSeed=46;select.value='full'
+ picker.hidden=true;choose.hidden=true;controls.hidden=false
+ meleeMode.value=true;frostVariant.value='classic';deathVariant.value='classic';meleeVariant.value=mode;phase.value=auto?'waiting':'manual'
+ controls.setAttribute('aria-label','Сравнение удара')
+ document.querySelector('#demo').classList.toggle('normal',reduceChoice===false)
+ document.querySelector('#hunt-old').setAttribute('aria-pressed',String(mode==='classic'))
+ document.querySelector('#hunt-new').setAttribute('aria-pressed',String(mode==='melee'))
+ generation++;current.value=meleePosition()
+ if(auto)later(()=>{phase.value='strike';current.value=run(current.value,meleeLine)},630)
+}
+function startDeath(mode='fracture',auto=true){
+ clearTimeout(timer);timer=undefined;stopHunt()
+ if(leaveDialog.open){confirmAction.onclick=null;leaveDialog.close()}
+ faction=7;opponent=4;dealSeed=46;select.value='full'
+ picker.hidden=true;choose.hidden=true;controls.hidden=false
+ deathMode.value=true;frostVariant.value='classic';deathVariant.value=mode;phase.value=auto?'waiting':'manual'
+ controls.setAttribute('aria-label','Сравнение гибели')
+ document.querySelector('#demo').classList.toggle('normal',reduceChoice===false)
+ document.querySelector('#hunt-old').setAttribute('aria-pressed',String(mode==='classic'))
+ document.querySelector('#hunt-new').setAttribute('aria-pressed',String(mode==='fracture'))
+ generation++;current.value=deathPosition()
+ if(auto)later(()=>{phase.value='strike';current.value=run(current.value,deathLine)},630)
+}
+function startFrost(mode='frost',auto=true){
+ clearTimeout(timer);timer=undefined;stopHunt()
+ if(leaveDialog.open){confirmAction.onclick=null;leaveDialog.close()}
+ faction=1;opponent=2;dealSeed=46;select.value='full'
+ picker.hidden=true;choose.hidden=true;controls.hidden=false
+ frostMode.value=true;frostVariant.value=mode;phase.value=auto?'waiting':'manual'
+ controls.setAttribute('aria-label','Сравнение Полярной ночи')
+ document.querySelector('#demo').classList.toggle('normal',reduceChoice===false)
+ document.querySelector('#hunt-old').setAttribute('aria-pressed',String(mode==='classic'))
+ document.querySelector('#hunt-new').setAttribute('aria-pressed',String(mode==='frost'))
+ generation++;current.value=frostPosition()
+ if(auto)later(()=>{phase.value='frost-cast';current.value=run(current.value,frostLine)},950)
+}
+function startSequence(mode){
+ const scenes={
+  armor:{side:2,title:'Броня Легионов',position:armorPosition,steps:armorSteps},
+  heal:{side:4,title:'Лечение отрядов и героя',position:healingPosition,steps:healingSteps},
+  fire:{side:0,title:'Огненная сфера и Пламенный вихрь',position:firePosition,steps:fireSteps},
+  ward:{side:0,title:'Щит и заморозка',position:wardPosition,steps:[['223:5:ar1',550],['end',1700],['24::er1',680],['hit:6:e4',1450],['hit:4:e4',1500]]}
+ }
+ const scene=scenes[mode]
+ clearTimeout(timer);timer=undefined;stopHunt()
+ faction=scene.side;opponent=1;select.value='full'
+ picker.hidden=true;choose.hidden=true;controls.hidden=false
+ controls.setAttribute('aria-label',scene.title)
+ for(const el of controls.querySelectorAll('button'))el.hidden=el.id!=='hunt-repeat'
+ document.querySelector('#demo').classList.toggle('normal',reduceChoice===false)
+ sequenceMode.value=mode
+ generation++;current.value=scene.position()
+ const sequence=[...scene.steps]
+ function step(){
+  const item=sequence.shift()
+  if(item)later(()=>{current.value=run(current.value,item[0]);step()},item[1])
+ }
+ step()
+}
+document.querySelector('#show-armor').onclick=()=>startSequence('armor')
+document.querySelector('#show-heal').onclick=()=>startSequence('heal')
+document.querySelector('#show-ward').onclick=()=>startSequence('ward')
+document.querySelector('#show-fire').onclick=()=>startSequence('fire')
+function restartProbe(mode,auto=true){
+ if(sequenceMode.value)return startSequence(sequenceMode.value)
+ if(frostMode.value)startFrost(mode??frostVariant.value,auto)
+ else if(deathMode.value)startDeath(mode??deathVariant.value,auto)
+ else if(meleeMode.value)startMelee(mode??meleeVariant.value,auto)
+ else startHunt(mode??variant.value,auto)
+}
+function settled(revision){
+ if(current.value?.revision!==revision)return
+ if(frostMode.value){
+  if(phase.value==='frost-cast'){
+   phase.value='frozen'
+   // Reading pause in the comparison only. The normal PvE bot then plays its own legal turn.
+   later(()=>{
+    phase.value='release';current.value=run(current.value,'end');scheduleBot(current.value)
+   },1350)
+  }else if(phase.value==='release'&&current.value.active===0)phase.value='done'
+  return
+ }
+ if(meleeMode.value||deathMode.value){if(phase.value==='strike')phase.value='done';return}
+ if(!huntMode.value)return
+ if(phase.value==='mark'){
+  phase.value='pause'
+  later(()=>{phase.value='shots';current.value=run(current.value,'220::e0')},520)
+ }else if(phase.value==='shots')phase.value='done'
+}
+document.querySelector('#show-hunt').onclick=()=>startHunt()
+document.querySelector('#show-melee').onclick=()=>startMelee()
+document.querySelector('#show-death').onclick=()=>startDeath()
+document.querySelector('#show-frost').onclick=()=>startFrost()
+document.querySelector('#hunt-old').onclick=()=>restartProbe('classic')
+document.querySelector('#hunt-new').onclick=()=>restartProbe(frostMode.value?'frost':deathMode.value?'fracture':meleeMode.value?'melee':'hunt')
+document.querySelector('#hunt-repeat').onclick=()=>restartProbe()
+document.querySelector('#hunt-manual').onclick=()=>restartProbe(undefined,false)
 function advance(state,command){
  const next=apply(state,command)
  current.value=next
@@ -216,6 +350,7 @@ function scheduleBot(next){
  },opponentDelay(next.events,false))
 }
 function reset(line,picking=false){
+ stopHunt()
  clearTimeout(timer)
  timer=undefined
  const index=select.selectedIndex
@@ -257,7 +392,7 @@ function askToEnd(title,detail,label,accept){
  leaveDialog.showModal()
 }
 function requestLeave(){
- if(!direct||current.value.winner!==null)return showPicker()
+ if(sequenceMode.value||huntMode.value||meleeMode.value||deathMode.value||frostMode.value||!direct||current.value.winner!==null)return showPicker()
  askToEnd('Покинуть бой?','Текущая партия не сохранится.','Выйти к выбору фракции',()=>{
   showPicker()
   picker.querySelector('input[name=faction]:checked').focus()
@@ -293,6 +428,7 @@ document.querySelector('#reset').onclick=()=>reset()
 document.querySelector('#a').onclick=()=>reset(0)
 document.querySelector('#b').onclick=()=>reset(1)
 if(direct){
+ document.querySelector('#probe-start').hidden=false
  select.value='full'
  showPicker()
 }else{
@@ -303,13 +439,14 @@ const app=createApp({render(){
  const state=current.value
  if(!state)return null
  const [side,enemy]=isFull(state)?[faction,opponent]:[state.active,1-state.active]
- const {view,legal,original}=facing(state)
+ const {view,legal,original}=presented.value
  return h(BattleArena,{key:generation+'-'+side,view,legal,catalog,art:sceneArt,
   playerName:names[side],enemyName:names[enemy],playerArt:factions[side].art,enemyArt:factions[enemy].art,
-  busy:botTurn(state),error:'',reducedMotion:reducedMotion.value,onLeave:isFull(state)?requestLeave:()=>reset(),onRestart:()=>reset(),
+  busy:!sequenceMode.value&&botTurn(state),error:'',reducedMotion:reducedMotion.value,onLeave:isFull(state)?requestLeave:()=>reset(),onRestart:()=>sequenceMode.value||huntMode.value||meleeMode.value||deathMode.value||frostMode.value?restartProbe():reset(),
+  fxVariant:variant.value,meleeVariant:meleeVariant.value,deathVariant:deathVariant.value,frostVariant:frostVariant.value,inputLocked:lock(),lockHint:sequenceMode.value?controls.getAttribute('aria-label'):frostMode.value?'Полярная ночь':deathMode.value?'Гибель отрядов':meleeMode.value?'Удар отряда':phase.value==='shots'?'Тройной выстрел':'Выбор добычи',onSettled:settled,
   confirmConcede:direct?confirmConcede:undefined,
   onCommand:a=>{
-   if(isFull(state)&&(state!==current.value||botTurn(state)))return
+   if(lock()||isFull(state)&&(state!==current.value||botTurn(state)))return
    if(trace)window.arenaCommands.push(a)
    const command=original(a)
    if(state===current.value&&command)advance(state,command)

@@ -51,8 +51,33 @@ export function fullMatch(faction=0,seed=newSeed(),opponent=faction===0?1:0){
 }
 
 export function position(index){
- const {top,prefix}=positions[index]
- const decks=[data.decks[0],data.decks[1]].map((list,i)=>{
+ return arranged(positions[index])
+}
+export function firePosition(){
+ const {top,prefix}=positions[0]
+ // Draw both copies of Fire Whirl without changing deck composition.
+ return arranged({top:[top[0],top[1].map((id,i)=>i===4?34:id)],prefix},'base01-full')
+}
+export const fireSteps=[['end',400],['42::e4',430],['end',1150],['223:5:ar0',400],['end',1350],['34::er0',460],['end',1200],['end',420],['34::er0',430]]
+export function wardPosition(){
+ const {top,prefix}=positions[0]
+ // Same legal decks, with Polar Night in the second draw position.
+ return arranged({top:[top[0],top[1].map((id,i)=>i===1?24:id)],prefix},'base01-full')
+}
+export function armorPosition(){
+ const top=[[13,15,67,71],[69,75,42,41]]
+ const prefix='end end end 69:1 end end 75:2 end 13:1 end end end end end'
+ return arranged({top,prefix},'base01-full',2)
+}
+export const armorSteps=[['42::e1',540],['hit:1:eh',1480],['hit:2:eh',1150],['end',1100],['15:2',360],['end',900],['41::eh',1170]]
+export function healingPosition(){
+ const top=[[67,69,76,62,210,77],[68,41,34,69]]
+ const prefix='67:0 end 68:5 end 69:1 end 41::eh end 76:2 end 69:1 end end end end end end'
+ return arranged({top,prefix},'base01-full',4)
+}
+export const healingSteps=[['34::er0',550],['end',1400],['62:5:a1',550],['210',1550],['77:6:ah',1450]]
+function arranged({top,prefix},matchId='base01',player=0){
+ const decks=[data.decks[player],data.decks[1]].map((list,i)=>{
   const tail=list.slice(),head=top[i].map(cardId)
   for(const id of head){
    const at=tail.indexOf(id)
@@ -61,7 +86,7 @@ export function position(index){
   }
   return head.concat(tail)
  })
- return run(startBattle(catalog,{matchId:'base01',catalogVersion:'base01-test',decks,seed:15,shuffle:false}),prefix)
+ return run(startBattle(catalog,{matchId,catalogVersion:'base01-test',decks,seed:15,shuffle:false}),prefix)
 }
 
 export const isFull=state=>state.matchId==='base01-full'
@@ -95,3 +120,41 @@ export function facing(state){
  const commands=new Map(legal(state).map(a=>[orient(a),a]))
  return {view,legal:[...commands.keys()],original:a=>commands.get(a)}
 }
+
+
+// Recreate the tested normal PvE line without displaying preparation turns.
+export function huntPosition(){
+ let state=fullMatch(7,46,4)
+ for(let i=0;i<3;i++){
+  state=run(state,'end')
+  while(botTurn(state))state=apply(state,botCommand(state))
+ }
+ return state
+}
+
+// Reuse the seed-46 normal PvE deal from FX-01. Prepare a genuine
+// surviving exchange using existing legal plays and the same opponent.
+export function meleePosition(){
+ let state=fullMatch(7,46,4)
+ for(const line of ['end','237:0 end','075:1 end']){
+  state=run(state,line)
+  while(botTurn(state))state=apply(state,botCommand(state))
+ }
+ return state
+}
+export const meleeLine='hit:1:e0'
+
+export const deathPosition=()=>run(meleePosition(),'220::e1')
+export const deathLine='hit:1:e1'
+
+// College against Free Legions, seed 46. The earlier legal magic bolt removes
+// the middle pirate, not the whole row. The bot played every preparation turn.
+export function frostPosition(){
+ let state=fullMatch(1,46,2)
+ for(let i=0;i<4;i++){
+  state=run(state,'end')
+  while(botTurn(state))state=apply(state,botCommand(state))
+ }
+ return run(state,'041::e5')
+}
+export const frostLine='24::er1'

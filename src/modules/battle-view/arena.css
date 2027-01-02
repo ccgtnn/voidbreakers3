@@ -14,7 +14,13 @@
 .hero-portrait{position:relative;justify-self:center;border-radius:50%;width:15.3cqw;height:15.3cqw;min-height:48px;min-width:48px;padding:0;border:2px solid #b69a62;background:#282c34;box-shadow:0 1px 6px #000b;cursor:pointer}
 .hero-portrait img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:center 30%;pointer-events:none}
 .hero-health,.hero-armor{position:absolute;display:grid;place-items:center;right:-5px;bottom:-3px;border-radius:50%;width:28px;height:28px;color:#fff;border:1px solid #eccc98;background:linear-gradient(145deg,#d8766e,#791f30);font:bold 16px Georgia,serif;text-shadow:0 1px 3px #000;box-shadow:0 2px 4px #0009}
-.hero-armor{bottom:23px;right:-5px;width:22px;height:22px;background:linear-gradient(135deg,#99b2cb,#38536f);font-size:13px}
+.hero-armor{bottom:auto;top:-4px;right:-9px;width:32px;height:32px;border:0;border-radius:0;background:url('./fx/plate.webp') center/contain no-repeat;box-shadow:none;filter:drop-shadow(0 2px 2px #000a);font-size:16px;text-shadow:0 1px 3px black}
+@media(prefers-reduced-motion:no-preference){
+ .combat-shell:not(.reduced-fx) .hero-armor{animation:plate-seat .4s both}
+ .combat-shell:not(.reduced-fx) .hero-armor.dented{animation:plate-jolt .31s both}
+}
+@keyframes plate-seat{from{transform:translateY(-8px) scale(1.5) rotate(-8deg)}35%{transform:translateY(2px) scale(.9)}65%{transform:scale(1.08)}to{transform:none}}
+@keyframes plate-jolt{0%{transform:translate(-4px,3px) rotate(-13deg) scale(.9)}32%{transform:translate(3px,-4px) rotate(9deg) scale(1.21)}63%{transform:rotate(-5deg)}to{transform:none}}
 .player-hud{background:linear-gradient(120deg,#323436,#171b21 48%,#282622)}
 .end-turn,.cast-button{cursor:pointer;min-height:44px;padding:6px;border:1px solid #ac8b53;border-radius:8px;background:linear-gradient(#e9c48e,#b48a52);color:#241c15;font-weight:800;font-size:clamp(11px,3cqw,14px);box-shadow:inset 0 0 0 1px #f0d4ab66,0 3px 5px #0007}
 .end-turn:disabled{background:#35363a;border-color:#555;color:#9c9d9f;box-shadow:none}
@@ -141,3 +147,20 @@
  outline:2px solid #ffe197;box-shadow:0 0 12px #ffbe49
 }
 .drag-ghost.row-drag{opacity:.42}
+
+.event-float.hunt-contact{top:36%;animation:hunt-number .165s ease-out both;animation-delay:0ms}
+@keyframes hunt-number{0%{opacity:1;transform:translate(-50%,-50%) scale(1.13)}60%{opacity:1}100%{opacity:0;transform:translate(-50%,-92%) scale(.96)}}
+
+/* FX-02: a single live token lifts above its grounded, moving shadow. */
+.board-slot[data-melee-lift]{z-index:3}
+.board-slot[data-melee-lift]::before{content:"";position:absolute;pointer-events:none;left:50%;top:50%;width:85%;height:48%;border-radius:50%;transform:translate(-50%,-20%) translate(var(--melee-ground-x,0px),var(--melee-ground-y,0px)) scale(var(--melee-shadow-scale,1));background:radial-gradient(ellipse,#07070bd9 0%,#07070b93 44%,#09070900 74%);z-index:0}
+.board-slot[data-melee-lift] .unit-portrait{z-index:2}
+.event-float.melee-contact{top:50%;left:50%;z-index:8;translate:var(--melee-label-x,0px) var(--melee-label-y,0px);animation:melee-number .222s ease-out both;animation-delay:0ms;color:#fff0d0;text-shadow:0 2px 1px #251218,0 -1px 1px #251218,2px 0 1px #251218,-2px 0 1px #251218,0 0 7px #b03924}
+.event-float.melee-contact.wardBreak{font-size:12px;line-height:1.1;max-width:58px;color:#e2f4ff;text-shadow:0 1px 2px #06101d,0 0 5px #4778b5;font-weight:850}
+@keyframes melee-number{0%{opacity:1;transform:translate(-50%,-50%) scale(1.13)}18%{transform:translate(-50%,-50%) scale(1)}68%{opacity:1}100%{opacity:0;transform:translate(-50%,-72%) scale(.97)}}
+.event-float.ward,.event-float.wardBreak{display:none}
+.event-float.heal{color:#edffcf;text-shadow:0 2px 2px #0a452a,0 0 5px #065b38,0 0 10px #79ffb0;top:25%}
+
+.hero-portrait .event-float.absorb,.hero-portrait .event-float.armor{left:22%;top:26%;font-size:21px;color:#d6f3ff;text-shadow:0 2px 2px #071125,0 0 5px #12346e,0 0 9px #4bb7ff;white-space:nowrap}
+.hero-portrait .event-float.absorb.melee-contact{animation-name:combat-float;animation-duration:.68s;translate:none}
+.health-spill{position:absolute;top:90%;left:0;color:#ffdfc0;text-shadow:0 1px 2px #380b09,0 0 6px #f21b0e}

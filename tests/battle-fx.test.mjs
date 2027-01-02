@@ -7,7 +7,7 @@ import { starterCatalog as c,CARD_CATALOG_VERSION } from '../src/modules/cards/i
 const make=(a,b)=>startBattle(c,{matchId:'fx',catalogVersion:CARD_CATALOG_VERSION,decks:[[...a,...Array(20).fill('VB2-067')],[...b,...Array(20).fill('VB2-067')]],seed:42,shuffle:false})
 function step(s,predicate){const a=getLegalActions(c,s,s.active).find(predicate);assert.ok(a);const r=dispatch(c,s,a);assert.ok(r.ok);return r.state}
 const end=s=>step(s,a=>a.kind==='end')
-const plan=s=>planFeedback(project(s,0).events)
+const plan=s=>planFeedback(project(s,0).events,undefined,{meleeVariant:'classic'})
 test('attack follows public source and target; damage and death follow contact, even when unit removed',()=>{
  let s=make(['VB2-067'],['VB2-068'])
  s=step(s,a=>a.kind==='play'&&a.slot===0)

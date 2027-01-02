@@ -11,12 +11,13 @@ import { eventFeedback, visibleMarks } from './eventFeedback'
 import FxLayer from './fx/FxLayer.vue'
 import { presentImpact, type Display } from './fx/impact'
 import { deployment } from './fx/landing'
-import { planFeedback } from './fx/plan'
+import { planFeedback, type FxVariant, type MeleeVariant, type DeathVariant } from './fx/plan'
+import type { FrostVariant } from './fx/frost'
 import { useBattleGesture } from './useBattleGesture'
 import './arena.css'
 import './hand.css'
-const props=defineProps<{view:BattleView;legal:readonly Command[];catalog:Catalog;art:(id:ArtId)=>string|undefined;playerName:string;enemyName:string;playerArt:ArtId;enemyArt:ArtId;busy:boolean;error:string;reducedMotion:boolean;confirmConcede?:(accept:()=>void)=>void}>()
-const emit=defineEmits<{command:[Command];restart:[];leave:[]}>()
+const props=defineProps<{view:BattleView;legal:readonly Command[];catalog:Catalog;art:(id:ArtId)=>string|undefined;playerName:string;enemyName:string;playerArt:ArtId;enemyArt:ArtId;busy:boolean;error:string;reducedMotion:boolean;fxVariant?:FxVariant;meleeVariant?:MeleeVariant;deathVariant?:DeathVariant;frostVariant?:FrostVariant;inputLocked?:boolean;lockHint?:string;confirmConcede?:(accept:()=>void)=>void}>()
+const emit=defineEmits<{command:[Command];restart:[];leave:[];settled:[number]}>()
 const forge=new URL('./art/forge.webp',import.meta.url).href
 type Play=Extract<Command,{kind:'play'}>
 type Attack=Extract<Command,{kind:'attack'}>
@@ -28,7 +29,7 @@ const frame=shallowRef<Display>({fighters:props.view.fighters,pending:false,land
 const fighters=computed(()=>frame.value.fighters)
 const player=computed(()=>fighters.value[0]),enemy=computed(()=>fighters.value[1])
 const queued=shallowRef<Command>()
-const active=computed(()=>props.view.active===0&&!props.busy&&props.view.winner===null)
+const active=computed(()=>props.view.active===0&&!props.busy&&!props.inputLocked&&props.view.winner===null)
 const selected=computed(()=>props.view.hand.find(h=>h.uid===handUid.value))
 const card=computed(()=>props.catalog[selected.value?.cardId??inspected.value??''])
 const inspectedMarked=computed(()=>{
@@ -96,7 +97,7 @@ function leave(){
  emit('leave')
 }
 function selectHand(uid:number){
- if(queued.value)return
+ if(queued.value||props.inputLocked)return
  if(handUid.value!==uid){clear();handUid.value=uid}
 }
 function selectUnit(side:Side,slot:Slot){
@@ -114,7 +115,7 @@ function chooseTarget(t:CharacterTarget){
  if(attacker.value)send(attacks.value.find(a=>same(a.target,t)))
 }
 function chooseSlot(side:Side,slot:Slot){
- if(queued.value)return
+ if(queued.value||props.inputLocked)return
  const t=unitTarget(side,slot)
  if(t&&targetable(t)){chooseTarget(t);return}
  if(side===0&&handUid.value!==undefined&&placeable(slot)&&!t){
@@ -127,6 +128,7 @@ function chooseSlot(side:Side,slot:Slot){
 const hasAction=(uid:number)=>props.legal.some(a=>a.kind==='play'&&a.handUid===uid)
 const hint=computed(()=>{
  if(props.error)return props.error
+ if(props.inputLocked)return props.lockHint||'Показ охоты'
  if(queued.value)return queued.value.kind==='end'?'Завершаем ход…':'Действие принято'
  if(props.view.winner!==null)return 'Бой завершён'
  if(!active.value)return action.value?.play?'Противник разыгрывает карту':action.value?'Атака противника':'Противник делает ход…'
@@ -148,9 +150,30 @@ const winnerText=computed(()=>props.view.winner===0?'Победа':props.view.wi
 const feedback=computed(()=>eventFeedback(props.view.events,props.catalog))
 const fxPlan=shallowRef(planFeedback([]))
 const markStyle=(id:string,index:number)=>({'--event-index':index,'--event-delay':(fxPlan.value.delays.get(id)??0)+'ms'})
-const marks=(side:Side,slot?:Slot)=>visibleMarks(
- feedback.value.marks.get(slot===undefined?'hero:'+side:side+':'+slot),
- slot===undefined?undefined:fighters.value[side].board[slot]?.uid)
+const armorHit=(side:Side)=>feedback.value.marks.get('hero:'+side)?.some(m=>m.kind==='absorb')
+const meleeContact=(id:string)=>fxPlan.value.melee?.contacts.includes(id)
+const huntContact=(id:string)=>fxPlan.value.hunt?.contacts.some(c=>c.event.id===id)
+const marks=(side:Side,slot?:Slot)=>{
+ const batch=feedback.value.marks.get(slot===undefined?'hero:'+side:side+':'+slot)
+ const occupant=slot===undefined?undefined:fighters.value[side].board[slot]?.uid
+ const hunt=fxPlan.value.hunt
+ if(hunt&&hunt.target.side===side&&hunt.target.slot===slot){
+  const mark=batch?.find(m=>m.id===frame.value.contactId&&m.uid===hunt.target.uid&&(occupant===undefined||occupant===m.uid))
+  return mark?[mark]:[]
+ }
+ const melee=fxPlan.value.melee
+ if(melee&&batch){
+  // Render these numbers only on the RAF contact, not on a parallel CSS delay.
+  // Exclude a redundant death cross for the two participants.
+  const participant=(m:{uid?:number})=>slot===undefined?melee.target.kind==='hero'&&melee.target.side===side:
+   m.uid===melee.source.uid||melee.target.kind==='unit'&&m.uid===melee.target.uid
+  return batch.filter(m=>(occupant===undefined||m.uid===occupant)&&
+   (props.fxVariant==='classic'||m.kind!=='mark')&&(props.frostVariant==='classic'||m.kind!=='freeze')&&
+   !(m.kind==='death'&&participant(m))&&(!meleeContact(m.id)||frame.value.landed)).slice(-3)
+ }
+ return visibleMarks(batch,occupant).filter(m=>(props.fxVariant==='classic'||m.kind!=='mark')&&(props.frostVariant==='classic'||m.kind!=='freeze')&&
+  !(m.kind==='death'&&fxPlan.value.deathHandoff!==undefined&&fxPlan.value.departures?.some(u=>u.uid===m.uid)))
+}
 const attacking=(side:Side,slot:Slot)=>feedback.value.attackers.has(fighters.value[side].board[slot]?.uid??-1)
 const {drag,released,down:beginDrag,move:moveGesture,up,cancel,captureClick,resetClick,finishTouch}=useBattleGesture(
  origin=>origin.kind==='card'?selectHand(origin.value):selectUnit(0,origin.value as Slot),
@@ -200,7 +223,7 @@ watch(()=>props.view,(view,before,onCleanup)=>{
  const from=transfer && (submitted?.handUid===transfer.handUid ? submitted.from :
   hand.value?.querySelector<HTMLElement>(`[data-hand-uid="${transfer.handUid}"]`)?.getBoundingClientRect())
  submitted=undefined
- fxPlan.value=planFeedback(view.events,transfer&&from?{...transfer,from}:undefined)
+ fxPlan.value=planFeedback(view.events,transfer&&from?{...transfer,from}:undefined,{variant:props.fxVariant,meleeVariant:props.meleeVariant,deathVariant:props.deathVariant,frostVariant:props.frostVariant,catalog:props.catalog,before,after:view})
  action.value=describeAction(view,before,props.catalog)
  if(view.active===1 && before?.active===1)turnEvents.push(...view.events)
  else if(view.active===1 || before?.active!==1)turnEvents=[]
@@ -208,6 +231,7 @@ watch(()=>props.view,(view,before,onCleanup)=>{
  const impact=presentImpact(before,view,fxPlan.value,props.reducedMotion,value=>{
   frame.value=value
   if(value.landed)summary.value=nextSummary
+  if(!value.pending)emit('settled',view.revision)
  })
  tick=impact.tick
  onCleanup(()=>{impact.cancel();queued.value=undefined})
@@ -235,8 +259,8 @@ function concede(){
    <div class="fighter-hud foe-hud" :style="{'--fighter-art':'url('+art(enemyArt)+')'}">
     <div class="fighter-info"><strong>{{enemyName}}</strong><span>Рука {{enemy.handCount}} · Колода {{enemy.deckCount}}</span></div>
     <button class="hero-portrait" :class="{...focus('hero:1'),targetable:targetable({kind:'hero',side:1})}" data-hero="1" aria-label="Герой противника" @click="chooseTarget({kind:'hero',side:1})">
-     <img :src="art(enemyArt)" alt="" draggable="false"><b class="hero-health">{{Math.max(0,enemy.health)}}</b><b v-if="enemy.armor" class="hero-armor">{{enemy.armor}}</b>
-     <span v-for="(mark,i) in marks(1)" :key="mark.id" class="event-float" :class="mark.kind" :style="markStyle(mark.id,i)">{{mark.label}}</span>
+     <img :src="art(enemyArt)" alt="" draggable="false"><b class="hero-health">{{Math.max(0,enemy.health)}}</b><b v-if="enemy.armor" :key="enemy.armor" class="hero-armor" :class="{dented:armorHit(1)}" :title="'Броня · '+enemy.armor">{{enemy.armor}}</b>
+     <span v-for="(mark,i) in marks(1)" :key="mark.id" class="event-float" :class="[mark.kind,{'melee-contact':meleeContact(mark.id)}]" :style="markStyle(mark.id,i)">{{mark.label}}<strong v-if="mark.healthLoss" class="health-spill">−{{mark.healthLoss}}</strong></span>
     </button>
     <div class="mana-hud"><span>Мана</span><b>{{enemy.mana}}/{{enemy.maxMana}}</b></div>
    </div>
@@ -244,10 +268,10 @@ function concede(){
     <template v-for="side in ([1,0] as const)" :key="side">
      <div v-for="(row,r) in ROWS" :key="side+':'+r" class="board-row" :data-row="side+':row:'+r" :class="[focus(side+':row:'+r),side===1?'foe-row':'own-row',{'row-legal':rowPlays.has(side+':row:'+r),'row-aim':aimedRow===side+':row:'+r}]">
       <button v-if="rowPlays.has(side+':row:'+r)" class="row-choice" :aria-label="(side===1?'Ряд противника ':'Ваш ряд ')+(Number(r)+1)" @click="send(rowPlays.get(side+':row:'+r))"></button>
-      <button v-for="slot in row" :key="slot" class="board-slot" :inert="rowPlays.size>0" :class="{...focus(side+':'+slot),occupied:!!fighters[side].board[slot],attacking:attacking(side,slot),ready:side===0&&ready(slot),placeable:side===0&&placeable(slot),targetable:targetable(unitTarget(side,slot)),chosen:side===0&&(attacker?.slot===slot||placement===slot)}" :data-slot="side+':'+slot" :data-unit-uid="fighters[side].board[slot]?.uid" :aria-label="(side===0?'Ваш':'Вражеский')+' слот '+(slot+1)+(fighters[side].board[slot]?' · '+catalog[fighters[side].board[slot]!.cardId]?.name+(fighters[side].board[slot]!.marked?' · Метка':''):'')" @pointerdown="side===0&&down($event,'unit',slot)" @click="chooseSlot(side,slot)">
-       <UnitToken v-if="fighters[side].board[slot]" :key="fighters[side].board[slot]!.uid" :unit="fighters[side].board[slot]!" :card="catalog[fighters[side].board[slot]!.cardId]!" :url="art(catalog[fighters[side].board[slot]!.cardId]!.artId)"/>
+      <button v-for="slot in row" :key="slot" class="board-slot" :inert="rowPlays.size>0" :class="{...focus(side+':'+slot),occupied:!!fighters[side].board[slot],attacking:attacking(side,slot),ready:side===0&&ready(slot),placeable:side===0&&placeable(slot),targetable:targetable(unitTarget(side,slot)),chosen:side===0&&(attacker?.slot===slot||placement===slot)}" :data-slot="side+':'+slot" :data-unit-uid="fighters[side].board[slot]?.uid" :aria-label="(side===0?'Ваш':'Вражеский')+' слот '+(slot+1)+(fighters[side].board[slot]?' · '+catalog[fighters[side].board[slot]!.cardId]?.name+(fighters[side].board[slot]!.marked?' · Метка':'')+(fighters[side].board[slot]!.frozenUntil?' · Заморожен':''):'')" @pointerdown="side===0&&down($event,'unit',slot)" @click="chooseSlot(side,slot)">
+       <UnitToken v-if="fighters[side].board[slot]" :key="fighters[side].board[slot]!.uid" :unit="fighters[side].board[slot]!" :fx-variant="fxVariant" :frost-variant="frostVariant" :card="catalog[fighters[side].board[slot]!.cardId]!" :url="art(catalog[fighters[side].board[slot]!.cardId]!.artId)"/>
        <span v-else class="empty-slot"></span>
-       <span v-for="(mark,i) in marks(side,slot)" :key="mark.id" class="event-float" :class="mark.kind" :style="markStyle(mark.id,i)">{{mark.label}}</span>
+       <span v-for="(mark,i) in marks(side,slot)" :key="mark.id" class="event-float" :class="[mark.kind,{'hunt-contact':huntContact(mark.id),'melee-contact':meleeContact(mark.id)}]" :style="markStyle(mark.id,i)">{{mark.label}}</span>
       </button>
      </div>
      <div v-if="side===1" class="board-divider" aria-hidden="true"><i></i><span>◇</span><i></i></div>
@@ -256,14 +280,14 @@ function concede(){
    <div class="fighter-hud player-hud" :style="{'--fighter-art':'url('+art(playerArt)+')'}">
     <div class="fighter-info"><strong>{{playerName}}</strong><div class="player-mana"><b>{{player.mana}}/{{player.maxMana}}</b> <span>маны · колода {{player.deckCount}}</span></div></div>
     <button class="hero-portrait" :class="{...focus('hero:0'),targetable:targetable({kind:'hero',side:0})}" data-hero="0" aria-label="Ваш герой" @click="chooseTarget({kind:'hero',side:0})">
-     <img :src="art(playerArt)" alt="" draggable="false"><b class="hero-health">{{Math.max(0,player.health)}}</b><b v-if="player.armor" class="hero-armor">{{player.armor}}</b>
-     <span v-for="(mark,i) in marks(0)" :key="mark.id" class="event-float" :class="mark.kind" :style="markStyle(mark.id,i)">{{mark.label}}</span>
+     <img :src="art(playerArt)" alt="" draggable="false"><b class="hero-health">{{Math.max(0,player.health)}}</b><b v-if="player.armor" :key="player.armor" class="hero-armor" :class="{dented:armorHit(0)}" :title="'Броня · '+player.armor">{{player.armor}}</b>
+     <span v-for="(mark,i) in marks(0)" :key="mark.id" class="event-float" :class="[mark.kind,{'melee-contact':meleeContact(mark.id)}]" :style="markStyle(mark.id,i)">{{mark.label}}<strong v-if="mark.healthLoss" class="health-spill">−{{mark.healthLoss}}</strong></span>
     </button>
     <button class="end-turn" :disabled="!active || !!queued" @click="end">{{active?'Конец хода':'Ожидание'}}</button>
    </div>
    <div class="card-detail" aria-live="polite">
     <template v-if="card">
-     <div class="hand-preview" :style="{'--preview-art':'url('+art(card.artId)+')'}">
+     <div class="hand-preview" :style="{'--preview-art':art(card.artId)?'url('+art(card.artId)+')':'none'}">
       <strong><b class="preview-price" :aria-label="card.cost+' маны'">{{card.cost}}</b>{{card.name}}
        <small v-if="card.kind==='unit'" aria-label="Атака и здоровье">{{card.attack}} / {{card.health}}</small>
       </strong>
@@ -278,7 +302,7 @@ function concede(){
      <strong>{{action?.line || ('Ваш ход · ' + (summary.cards || 'Итог атаки'))}}</strong>
      <span>{{summary.changes || (active ? 'Карты противника за ход' : 'Ход противника')}}</span>
     </div>
-    <div v-else><strong>{{active?'Ваш ход':'Ход противника'}} · {{Math.ceil(view.turn/2)}}</strong><span>Нажми карту или перетащи её на поле.</span></div>
+    <div v-else><strong>{{view.active===0?'Ваш ход':'Ход противника'}} · {{Math.ceil(view.turn/2)}}</strong><span>Нажми карту или перетащи её на поле.</span></div>
    </div>
    <div ref="hand" class="combat-hand" :class="{'crowded':view.hand.length>5}" aria-label="Ваша рука">
     <button v-for="h in view.hand" :key="h.uid" class="hand-card" :class="{selected:h.uid===handUid,playable:hasAction(h.uid)}" :aria-pressed="h.uid===handUid" :aria-label="catalog[h.cardId]?.name" @pointerdown="down($event,'card',h.uid)" @click="selectHand(h.uid)" :data-hand-uid="h.uid" :data-card-id="h.cardId">

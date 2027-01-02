@@ -33,7 +33,7 @@ for(const asset of output){
  html=html.replace(links[0],()=>inline)
 }
 assert.ok(!html.match(/<script\b[^>]*\bsrc=|<link\b[^>]*\bhref=|__base01Deal|arenaCommands/i),'External dependencies or debug hooks remain')
-const target='preview/VB3-Base01-8F-PvE.html'
+const target=process.argv.includes('--frost')?'preview/VB3-FX-04-Polar-Night.html':process.argv.includes('--death')?'preview/VB3-FX-03-Death.html':process.argv.includes('--melee')?'preview/VB3-FX-02-Melee.html':process.argv.includes('--hunt')?'preview/VB3-FX-01-Hunt.html':'preview/VB3-Base01-8F-PvE.html'
 await mkdir('preview',{recursive:true})
 await writeFile(target,html)
 console.log(target,Buffer.byteLength(html),'bytes')

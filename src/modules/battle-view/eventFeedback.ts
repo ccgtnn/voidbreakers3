@@ -2,7 +2,7 @@ import type { BattleEvent, Target } from '../../shared/contracts/battle.ts'
 import type { Catalog } from '../../shared/contracts/cards.ts'
 
 export const targetKey=(target:Target)=>target.kind==='hero'?'hero:'+target.side:target.kind==='unit'?target.side+':'+target.slot:target.side+':row:'+target.row
-export interface EventMark { uid?:number;id:string;kind:string;label:string }
+export interface EventMark { uid?:number;id:string;kind:string;label:string;healthLoss?:number }
 const name=(catalog:Catalog,id:string)=>catalog[id]?.name??id
 function destination(t:Target){return t.kind==='hero'?(t.side===0?'ваш герой':'вражеский герой'):t.kind==='unit'?(t.side===0?'ваш':'вражеский')+' отряд '+(t.slot+1):'ряд '+(t.row+1)}
 const actual=(e:Extract<BattleEvent,{kind:'damage'|'heal'|'armor'}>)=>e.kind==='damage'?Math.max(0,e.before.health+e.before.armor-e.after.health-e.after.armor):e.kind==='heal'?e.after.health-e.before.health:e.after.armor-e.before.armor
@@ -20,7 +20,12 @@ export function eventFeedback(events:readonly BattleEvent[],catalog:Catalog){
    case 'death':mark={id:e.id,kind:e.kind,label:'×'};message='Погиб: '+name(catalog,e.cardId);break
    case 'damage':case 'heal':case 'armor':{
     const amount=actual(e)
-    if(amount>0){mark={id:e.id,kind:e.kind,label:(e.kind==='damage'?'−':'+')+amount};message=destination(e.target)+': '+(e.kind==='damage'?'урон ':e.kind==='heal'?'лечение ':'броня ')+amount}
+    if(e.kind==='damage'&&e.target.kind==='hero'&&e.before.armor>e.after.armor){
+     const absorbed=e.before.armor-e.after.armor
+     const healthLoss=Math.max(0,e.before.health-e.after.health)
+     mark={id:e.id,kind:'absorb',label:'−'+absorbed,healthLoss}
+     message=destination(e.target)+': броня −'+absorbed+(healthLoss?', ОЗ −'+healthLoss:'')
+    }else if(amount>0){mark={id:e.id,kind:e.kind,label:(e.kind==='damage'?'−':'+')+amount};message=destination(e.target)+': '+(e.kind==='damage'?'урон ':e.kind==='heal'?'лечение ':'броня ')+amount}
     break
    }
    case 'wardBreak':case 'ward':case 'freeze':case 'buff':case 'mark':

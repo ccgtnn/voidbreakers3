@@ -4,7 +4,7 @@ import { meleePose } from '../src/modules/battle-view/fx/melee.ts'
 import { planFeedback } from '../src/modules/battle-view/fx/plan.ts'
 
 const source={kind:'unit',side:0,slot:4,uid:3},target={kind:'unit',side:1,slot:0,uid:8}
-const plan=planFeedback([{kind:'attack',source,target},{kind:'death',target:source}])
+const plan=planFeedback([{kind:'attack',source,target},{kind:'death',target:source}],undefined,{meleeVariant:'classic'})
 const strike=plan.cues[0],death=plan.cues[1]
 const pose=(ms,a=false,b=false)=>meleePose(ms,plan.contact,strike.duration,220,50,a,b)
 

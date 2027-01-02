@@ -14,7 +14,7 @@ const events = [
  ...[target,source].map(target=>({kind:'death',target,cardId:'unit'}))
 ].map((e,index)=>({...e,index,revision:6,id:'A:6:'+index}))
 const after = {...before,revision:6,events,fighters:before.fighters.map(f=>({...f,board:[null]}))}
-const plan = planFeedback(events)
+const plan = planFeedback(events,undefined,{meleeVariant:'classic'})
 
 test('double KO: both portraits, simultaneous contact, canvas takeover, slot reuse',()=>{
  let frame

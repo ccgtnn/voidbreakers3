@@ -1,10 +1,12 @@
+import type { FractureFrame } from './fracture'
+import { isFrostCue, validFrostCue, paintFrost, type FrostFrames } from './frost'
 import { bake } from './light'
 import { paint } from './painter'
 import type { Anchors, Portraits } from './painter'
 import { rasterSize } from './plan'
 import type { FxPlan } from './plan'
 
-interface Run { motion?:(ms:number)=>boolean; tick:(elapsed:number)=>void; plan:FxPlan; anchors:Anchors; images:Portraits; began:number }
+interface Run { motion?:(ms:number)=>boolean; tick:(elapsed:number)=>void; plan:FxPlan; anchors:Anchors; images:Portraits; fractures:Map<number,FractureFrame>; frostFrames:FrostFrames; began:number }
 const MAX_RUNS=3
 /** One bounded canvas, one animation frame subscription, no combat-state writes. */
 export class FxPlayer {
@@ -18,8 +20,18 @@ export class FxPlayer {
  constructor(private canvas:HTMLCanvasElement){
   this.pen=canvas.getContext('2d')
  }
- play(plan:FxPlan,anchors:Anchors,images:Portraits,w:number,h:number,tick:Run['tick'],motion?:Run['motion']){
-  if(!this.pen||!plan.cues.length||!w||!h)return tick(Infinity)
+ play(plan:FxPlan,anchors:Anchors,images:Portraits,w:number,h:number,tick:Run['tick'],motion?:Run['motion'],fractures=new Map<number,FractureFrame>(),frostFrames:FrostFrames=new Map()){
+  if(!this.pen||!w||!h)return tick(Infinity)
+  // Even a revision without visual cues can end/kill/reapply a frost effect.
+  let frostRepaint=false
+  if(plan.frostState)for(const run of this.runs){
+   const cues=run.plan.cues.filter(c=>!isFrostCue(c)||
+    validFrostCue(c,plan.frostState!)&&!plan.cues.some(next=>
+     isFrostCue(next)&&next.uid===c.uid||next.kind==='strike'&&(next.uid===c.uid||next.targetUid===c.uid)))
+   if(cues.length!==run.plan.cues.length){run.plan={...run.plan,cues};frostRepaint=true}
+  }
+  if(frostRepaint&&this.atlas)this.render(performance.now(),this.pen,this.atlas)
+  if(!plan.cues.length)return tick(Infinity)
   if(this.w!==w||this.h!==h)this.clear()
   if(!this.runs.length){
    const raster=rasterSize(w,h,window.devicePixelRatio)
@@ -35,6 +47,18 @@ export class FxPlayer {
    const origin=run.anchors.get('strike-origin')
    const strike=run.plan.cues.find(c=>c.kind==='strike')
    const cues=run.plan.cues.filter(c=>{
+    if(c.fracture&&c.uid!==undefined){
+     const f=run.fractures.get(c.uid)
+     if(!f)return !occupied.has(c.at)
+     for(const key of occupied){
+      const p=anchors.get(key)
+      if(!p)continue
+      const dist=Math.hypot(p.x-f.point.x,p.y-f.point.y)
+      if(key===c.at&&dist<2.2*f.point.r)return false
+      if(dist<4*f.point.r)f.obstacles.push({point:p,width:p.r*2.2,height:p.r*2.2})
+     }
+     return true
+    }
     if(!occupied.has(c.at)&&!(c.from&&occupied.has(c.from)))return true
     if(c.kind!=='death'||!origin||strike?.uid!==c.uid)return false
     const at=run.anchors.get(c.at)
@@ -47,7 +71,7 @@ export class FxPlayer {
   // A queued summon can mount after draw() but before the browser paints.
   // Erase stale pixels now, preserving the other half of a simultaneous KO.
   if(repaint&&this.atlas)this.render(performance.now(),this.pen,this.atlas)
-  this.runs.push({tick,motion,plan,anchors,images,began:performance.now()})
+  this.runs.push({tick,motion,plan,anchors,images,fractures,frostFrames,began:performance.now()})
   if(this.runs.length>MAX_RUNS)this.runs.shift()?.motion?.(Infinity)
   this.canvas.dataset.running='true'
   if(!this.frame)this.frame=requestAnimationFrame(this.draw)
@@ -74,7 +98,11 @@ export class FxPlayer {
    const elapsed=now-run.began
    for(const cue of run.plan.cues){
     const t=(elapsed-cue.start)/cue.duration
-    if(t>=0&&t<1)paint({g,atlas,seed:cue.seed,light:this.w<=360||this.runs.length>1},cue,t,run.anchors,run.images,run.plan.contact)
+    if(t>=0&&t<1){
+     const s={g,atlas,seed:cue.seed,light:this.w<=360||this.runs.length>1||run.fractures.size>3}
+     if(isFrostCue(cue))paintFrost(s,cue,t,run.frostFrames)
+     else paint(s,cue,t,run.anchors,run.images,run.plan.contact,run.fractures)
+    }
    }
   }
  }
