@@ -7,6 +7,8 @@ export const SLOTS = [0,1,2,3,4,5,6,7] as const
 export const ROWS = [[0,1,2,3],[4,5,6,7]] as const
 export const other = (side: Side): Side => side === 0 ? 1 : 0
 export const rowOf = (slot: Slot): Row => slot < 4 ? 0 : 1
+// The rows are drawn top-to-bottom on both sides. Front faces the center.
+export const frontRow = (side: Side): Row => side === 0 ? 0 : 1
 export const columnOf = (slot: Slot): number => slot % 4
 export type HeroTarget = { readonly kind: 'hero'; readonly side: Side }
 export type UnitTarget = { readonly kind: 'unit'; readonly side: Side; readonly slot: Slot; readonly uid: UnitId }
