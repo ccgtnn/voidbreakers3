@@ -10,17 +10,19 @@ import {tempest,tempestDeck} from './tempest.mjs'
 import {mammoths,mammothDeck} from './mammoths.mjs'
 import {symbiosis,symDeck} from './symbiosis.mjs'
 import {memories,memoryDeck} from './mnemosyne.mjs'
-export const decks=[...data.decks,fanaticsDeck,tempestDeck,mammothDeck,symDeck,memoryDeck]
+import {venom,venomDeck} from './venom.mjs'
+export const decks=[...data.decks,fanaticsDeck,tempestDeck,mammothDeck,symDeck,memoryDeck,venomDeck]
 export const sunVariant=data.decks.length
 export const stormVariant=sunVariant+1
 export const mammothVariant=stormVariant+1
 export const symVariant=mammothVariant+1
 export const memoryVariant=symVariant+1
-const parentFaction=new Map([[sunVariant,0],[stormVariant,1],[mammothVariant,2],[symVariant,3],[memoryVariant,4]])
+export const venomVariant=memoryVariant+1
+const parentFaction=new Map([[sunVariant,0],[stormVariant,1],[mammothVariant,2],[symVariant,3],[memoryVariant,4],[venomVariant,5]])
 export const factionOf=i=>parentFaction.get(i)??i
 const required=new Set([...data.decks.flat(),'VB2-TOKEN-HOUND-PIRATE'])
 const shared=Array.from(required,id=>starterCatalog[id]).filter(Boolean)
-export const catalog=createCatalog([...data.cards,...shared,...fanatics,...tempest,...mammoths,...symbiosis,...memories])
+export const catalog=createCatalog([...data.cards,...shared,...fanatics,...tempest,...mammoths,...symbiosis,...memories,...venom])
 export const positions=data.positions
 const cardId=n=>String(n).startsWith('VB3-')?n:'VB2-'+String(n).padStart(3,'0')
 export const legal=s=>getLegalActions(catalog,s,s.active)
@@ -209,3 +211,10 @@ export function memoryPosition(){
  return arranged({top,prefix},'base01-full',memoryVariant)
 }
 export const memorySteps=[['VB3-MNE-04',1200],['hit:0:e1',2450],['hit:1:e1',1650]]
+
+export function venomPosition(){
+ const top=[['VB3-VEN-02','VB3-VEN-03','VB3-VEN-04','VB3-VEN-01'],[67,69,85]]
+ const prefix='end 67:0 end end 69:2 end end end end end VB3-VEN-02:4 end 85:1 end'
+ return arranged({top,prefix},'base01-full',venomVariant,0)
+}
+export const venomSteps=[['VB3-VEN-03::e1',750],['VB3-VEN-04::e1',1600],['VB3-VEN-01:5',1550],['end',1350]]

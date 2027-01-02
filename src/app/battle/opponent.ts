@@ -1,3 +1,4 @@
+import { venomScore } from './venom.ts'
 import type { BattleView, Command, CharacterTarget } from '../../shared/contracts/battle.ts'
 import type { Catalog, CardDefinition } from '../../shared/contracts/cards.ts'
 
@@ -21,6 +22,10 @@ export function chooseOpponent(view:BattleView,actions:readonly Command[],catalo
   }
   if(a.kind==='play'){
    const d=cardFor(a);if(!d)return -10000
+   if(d.id.startsWith('VB3-VEN-')){
+    const score=venomScore(view,d.id,a.target)
+    if(score!==undefined)return score
+   }
    let s=18+d.cost
    let e=d.kind==='spell'?d.effect:d.abilities.find(e=>e.on==='deploy')?.effect
    while(e?.kind==='combo')e=view.playedThisTurn?e.bonus:e.base

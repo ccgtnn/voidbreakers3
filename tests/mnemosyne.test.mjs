@@ -39,7 +39,7 @@ test('Bot takes the sweep, skips an empty enemy board and recognises lethal echo
 })
 test('Mnemosyne is ten pairs, Genesis remains distinct',()=>{
  const list=decks[memoryVariant]
- assert.equal(new Set(decks.flat()).size,70)
+ assert.equal(new Set(decks.slice(0,memoryVariant+1).flat()).size,70)
  assert.equal(list.length,20)
  for(const id of list)assert.equal(list.filter(c=>c===id).length,2)
  assert.equal(decks[4].includes(wave),false)
