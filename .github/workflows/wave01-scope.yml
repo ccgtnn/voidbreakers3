@@ -1,0 +1,33 @@
+name: Wave 01 scope
+on:
+  pull_request:
+    branches: [checkpoint/wave01, checkpoint/wave01-village]
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    steps:
+      # Scope guard is read from the frozen base, not the candidate code.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check lane and committed paths
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -eu
+          test "$HEAD_REPO" = "$REPO"
+          git fetch --no-tags origin "refs/pull/$PR_NUMBER/head"
+          test "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA"
+          node scripts/check-wave01-scope.mjs "$HEAD_REF" HEAD "$HEAD_SHA"

@@ -1,0 +1,41 @@
+{
+  "source": "ccgtnn/shtab2@bb37fb5f480d1deee69a1dd25f00d6f1eb799752",
+  "card": "VB2-024",
+  "recipe": {"version":2,"keywords":[],"effects":[{"when":"play","steps":[{"action":"freezeGroup","target":"free","scope":"units","limit":3}]}]},
+  "heroes": [1, 2],
+  "allies": [3, 4],
+  "positions": {
+    "empty": { "enemyRow": [], "pool": [] },
+    "blocked": {
+      "enemyRow": [11, 12, 13, 14, 15],
+      "barrier": [11], "busy": [12], "spent": [13], "hpZero": [14], "shownZero": [15],
+      "pool": []
+    },
+    "one": {
+      "enemyRow": [9, 6], "barrier": [9], "ward": [6], "cloak": [6], "divine": [6],
+      "pool": [6]
+    },
+    "frozenOnly": { "enemyRow": [7], "frozen": [7], "pool": [7] },
+    "three": {
+      "enemyRow": [31, 10, 19, 8], "barrier": [10], "frozen": [19],
+      "pool": [31, 19, 8]
+    },
+    "four": { "enemyRow": [20, 8, 35, 9], "pool": [20, 8, 35, 9] },
+    "five": {
+      "enemyRow": [51, 17, 12, 88, 29, 63], "busy": [12], "frozen": [17],
+      "pool": [51, 17, 88, 29, 63]
+    }
+  },
+  "examples": [
+    { "position": "empty",      "result": "reject",  "rolls": [], "targets": [] },
+    { "position": "blocked",    "result": "reject",  "rolls": [], "targets": [] },
+    { "position": "one",        "result": "cast",    "rolls": [], "targets": [6] },
+    { "position": "frozenOnly", "result": "cast",    "rolls": [], "targets": [7] },
+    { "position": "three",      "result": "cast",    "rolls": [], "targets": [31, 19, 8] },
+    { "position": "four",       "result": "preview", "rolls": [], "targets": [] },
+    { "position": "four",       "result": "reject",  "explicitTarget": 2, "rolls": [], "targets": [] },
+    { "position": "four",       "result": "reject",  "explicitTarget": 8, "rolls": [], "targets": [] },
+    { "position": "four",       "result": "cast",    "rolls": [0.5, 0.5, 0.5], "targets": [35, 8, 9] },
+    { "position": "five",       "result": "cast",    "rolls": [0.6, 0.25, 0.875], "targets": [29, 17, 63] }
+  ]
+}

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campaign component test</title>
+<div id="test" class="app-shell"></div>
+<script type="module">
+  import { createApp, h, shallowRef } from 'vue'
+  import '/src/style.css'
+  import { CampaignScreen, zeroPier, applyBattleResult } from '/src/modules/campaign/index.ts'
+  import { cardArtUrl, starterCatalog, starterDecks } from '/src/modules/cards/index.ts'
+
+  // Leave the requesting screen visible until the simulated app accepts the request.
+  // On return, remount it with the scenario id and the app's actual progress.
+  const progress = shallowRef([])
+  const route = shallowRef({ key: 0 })
+  let attempt
+  window.requests = []
+  window.completed = () => progress.value.length
+  window.finish = (winner, matchId = attempt.matchId) => {
+    progress.value = applyBattleResult(zeroPier, progress.value, attempt, { matchId, winner })
+    if (matchId !== attempt.matchId) return
+    route.value = { key: route.value.key + 1, initialScenarioId: attempt.scenarioId }
+    attempt = undefined
+  }
+  createApp(() => h(CampaignScreen, {
+    ...route.value, story: zeroPier, progress: progress.value, catalog: starterCatalog, decks: starterDecks,
+    art: cardArtUrl, onLeave: () => window.left = true,
+    onRequestBattle: scenarioId => {
+      window.requests.push(scenarioId)
+      attempt = { scenarioId, matchId: 'test-' + window.requests.length }
+    },
+  })).mount('#test')
+</script>
+</html>

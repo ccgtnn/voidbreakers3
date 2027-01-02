@@ -1,0 +1,20 @@
+.combat-hand{padding-top:10px}
+.hand-card.playable{transform:translateY(-5px);box-shadow:0 2px 7px #e4b66055}
+.hand-card.selected{outline:2px solid #ffda86;outline-offset:1px;box-shadow:0 0 9px #ffba44b0}
+.card-detail{height:100px;padding:0 8px;position:relative;isolation:isolate}
+.card-detail .hand-preview{gap:4px;pointer-events:none}
+.hand-preview::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#12161cf7 15%,#17191ed9 68%,#14141977),var(--preview-art) right 32% / 56% auto no-repeat}
+.hand-preview strong{display:flex;align-items:center;gap:6px;font:600 clamp(16px,4.6cqw,20px)/1.05 Georgia,serif;color:#ffe6b3}
+.hand-preview span{font-size:clamp(14px,4cqw,17px);line-height:1.2;color:#fff4df;text-shadow:0 1px 3px #000}
+.hand-preview small,.preview-price{font:bold 15px Georgia,serif;white-space:nowrap}
+.hand-preview small{margin-left:auto;color:#ffe6b3}
+.preview-price{flex:none;display:grid;place-items:center;width:26px;height:26px;border:1px solid #d9bd82;border-radius:50%;background:linear-gradient(#587cb0,#1e355c);color:white}
+.preview-controls{display:grid;justify-items:end;gap:2px}
+.drag-ghost{width:clamp(68px,22vw,88px)}
+@media(max-height:660px) and (max-width:500px){
+ .combat-shell{min-height:568px;grid-template-rows:auto auto minmax(200px,1fr) auto auto auto}
+ .combat-board{padding-block:5px;gap:3px}
+ .board-slot{grid-template-rows:minmax(0,1fr)}
+ .combat-hand{padding-bottom:6px}
+ .card-detail{height:90px}
+}

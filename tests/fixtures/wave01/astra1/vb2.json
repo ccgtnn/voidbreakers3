@@ -1,0 +1,106 @@
+{
+  "source": "ccgtnn/shtab2@bb37fb5f480d1deee69a1dd25f00d6f1eb799752",
+  "cards": [
+    {
+      "card": {
+        "id": "VB2-041",
+        "name": "Магический разряд",
+        "faction": "Коллегия стихий",
+        "archetype": "Общие",
+        "type": "Заклинание",
+        "rarity": "Обычная",
+        "cost": 2,
+        "stats": null,
+        "text": "Нанесите 3 урона любой цели.",
+        "needs": []
+      },
+      "recipe": {
+        "version": 2,
+        "keywords": [],
+        "effects": [
+          {
+            "when": "play",
+            "steps": [
+              {
+                "action": "damage",
+                "target": "chosenCharacter",
+                "amount": 3
+              }
+            ]
+          }
+        ]
+      },
+      "artId": "vb2-041",
+      "path": "card-game/public/art/cards/vb2-041.webp",
+      "sha": "bbaf003160666c180e77dff2e35a82474d2cf32a"
+    },
+    {
+      "card": {
+        "id": "VB2-042",
+        "name": "Огненная сфера",
+        "faction": "Коллегия стихий",
+        "archetype": "Общие",
+        "type": "Заклинание",
+        "rarity": "Обычная",
+        "cost": 4,
+        "stats": null,
+        "text": "Нанесите 6 урона любой цели.",
+        "needs": []
+      },
+      "recipe": {
+        "version": 2,
+        "keywords": [],
+        "effects": [
+          {
+            "when": "play",
+            "steps": [
+              {
+                "action": "damage",
+                "target": "chosenCharacter",
+                "amount": 6
+              }
+            ]
+          }
+        ]
+      },
+      "artId": "vb2-042",
+      "path": "card-game/public/art/cards/vb2-042.webp",
+      "sha": "13c040ee0809c95710edfbf766857c704cb92fbb"
+    },
+    {
+      "card": {
+        "id": "VB2-205",
+        "faction": "college",
+        "archetype": "ice",
+        "rarity": "common",
+        "name": "Ледяной фамильяр",
+        "cost": 3,
+        "stats": "3/3",
+        "text": "При выходе заморозьте вражеское существо."
+      },
+      "recipe": {
+        "version": 3,
+        "keywords": [],
+        "auras": [],
+        "effects": [
+          {
+            "when": "enter",
+            "steps": [
+              {
+                "action": "freeze",
+                "target": "chosenUnit",
+                "filter": {
+                  "side": "enemy",
+                  "health": "any"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "artId": "vb2-r1-005",
+      "path": "card-game/public/art/cards/vb2-r1-005.webp",
+      "sha": "568bb2f38ce48ddf13680c53bd3b73382669f173"
+    }
+  ]
+}

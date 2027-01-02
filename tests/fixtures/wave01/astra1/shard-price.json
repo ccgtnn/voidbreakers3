@@ -1,0 +1,59 @@
+{
+  "source": "ccgtnn/shtab2@bb37fb5f480d1deee69a1dd25f00d6f1eb799752",
+  "card": {"id":"VB2-022","name":"Ледяной осколок","faction":"Коллегия стихий","archetype":"Лёд","type":"Заклинание","rarity":"Обычная","cost":2,"stats":null,"text":"Нанесите 2 урона. Стоит на 1 меньше, если есть замороженный противник.","needs":[]},
+  "recipe": {"version":2,"keywords":[],"effects":[{"when":"play","price":{"delta":-1,"test":{"side":"enemy","health":"any","frozen":true}},"steps":[{"action":"damage","target":"chosenCharacter","amount":2}]}]},
+  "boards": {
+    "warm":     { "frozen": [] },
+    "own":      { "frozen": ["ownHero", "ally"] },
+    "hero":     { "frozen": ["enemyHero"] },
+    "one":      { "frozen": ["enemyA"] },
+    "two":      { "frozen": ["enemyA", "enemyB"] },
+    "oneLeft":  { "frozen": ["enemyB"], "dead": ["enemyA"] },
+    "lastDied": { "frozen": ["enemyA"], "dead": ["enemyA"] }
+  },
+  "sequences": [
+    {
+      "id": "freeze-thaw", "mana": 1,
+      "steps": [
+        { "board": "warm", "cost": 2, "affordable": false },
+        { "board": "one",  "cost": 1, "affordable": true },
+        { "board": "warm", "cost": 2, "affordable": false }
+      ]
+    },
+    {
+      "id": "already-frozen", "mana": 1,
+      "steps": [
+        { "board": "one", "cost": 1, "affordable": true },
+        { "board": "two", "cost": 1, "affordable": true },
+        { "board": "oneLeft", "cost": 1, "affordable": true }
+      ]
+    },
+    {
+      "id": "last-death", "mana": 1,
+      "steps": [
+        { "board": "one", "cost": 1, "affordable": true },
+        { "board": "lastDied", "cost": 2, "affordable": false }
+      ]
+    },
+    {
+      "id": "owner", "mana": 1,
+      "steps": [
+        { "board": "own", "cost": 2, "affordable": false },
+        { "board": "hero", "cost": 1, "affordable": true },
+        { "board": "warm", "cost": 2, "affordable": false }
+      ]
+    }
+  ],
+  "payments": [
+    { "id": "full",      "board": "warm", "mana": 2, "cost": 2, "paid": true,  "left": 0 },
+    { "id": "short",     "board": "one",  "mana": 0, "cost": 1, "paid": false, "left": 0 },
+    { "id": "other",     "board": "one",  "mana": 1, "cost": 1, "paid": true,  "left": 0 },
+    { "id": "tax",       "board": "two",  "mana": 2, "cost": 3, "paid": false, "left": 2, "auraNet": -2 },
+    { "id": "combined",  "board": "two",  "mana": 0, "cost": 0, "paid": true,  "left": 0, "auraNet": 1 },
+    { "id": "auraFloor", "board": "warm", "mana": 1, "cost": 1, "paid": true,  "left": 0, "auraNet": 3 },
+    { "id": "ice",       "board": "one",  "mana": 0, "cost": 0, "paid": true,  "left": 0, "schoolDelta": -2 },
+    { "id": "hand",      "board": "one",  "mana": 4, "cost": 3, "paid": true,  "left": 1, "handDelta": 2 },
+    { "id": "first",     "board": "one",  "mana": 0, "cost": 0, "paid": true,  "left": 0, "firstDelta": -1 },
+    { "id": "fixed",     "board": "one",  "mana": 4, "cost": 4, "paid": true,  "left": 0, "fixed": 4, "auraNet": 1, "handDelta": 2, "schoolDelta": -2 }
+  ]
+}

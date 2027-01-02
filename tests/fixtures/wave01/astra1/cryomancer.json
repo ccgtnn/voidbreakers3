@@ -1,0 +1,68 @@
+{
+  "source": "ccgtnn/shtab2@bb37fb5f480d1deee69a1dd25f00d6f1eb799752",
+  "card": "VB2-023",
+  "text": "Когда вы впервые за ход замораживаете противника, получите 2 брони.",
+  "recipe": {"version":3,"keywords":[],"auras":[],"effects":[{"when":"freezeEnemy","steps":[{"action":"armor","target":"ownHero","amount":2}],"first":true}]},
+  "cases": [
+    {
+      "id":"repeat", "mages":["a1"], "frozen":["y"],
+      "steps":[
+        {"hits":["y"], "signals":0, "seen":[0,0], "armor":[0,0]},
+        {"hits":["z"], "signals":1, "seen":[1,0], "armor":[2,0]},
+        {"hits":["z"], "signals":0, "seen":[1,0], "armor":[2,0]}
+      ]
+    },
+    {
+      "id":"group", "mages":["a1"], "frozen":["y"],
+      "steps":[
+        {"hits":["y","z","w"], "signals":2, "seen":[1,0], "armor":[2,0]},
+        {"hits":["B"], "signals":1, "seen":[1,0], "armor":[2,0]}
+      ]
+    },
+    {
+      "id":"sides", "mages":["a1","b1"],
+      "steps":[
+        {"hits":["x","A"], "signals":0, "seen":[0,0], "armor":[0,0]},
+        {"hits":["B"], "signals":1, "seen":[1,0], "armor":[2,0]}
+      ]
+    },
+    {
+      "id":"invalid", "mages":["a1"], "dead":["y"], "barrier":["z"],
+      "steps":[
+        {"hits":["y","missing","z"], "signals":0, "seen":[0,0], "armor":[0,0]},
+        {"hits":["w"], "signals":1, "seen":[1,0], "armor":[2,0]}
+      ]
+    },
+    {
+      "id":"copies", "mages":["a1","a2","b1"],
+      "steps":[
+        {"hits":["y","z"], "signals":2, "seen":[1,0], "armor":[4,0]},
+        {"hits":["w"], "signals":1, "seen":[1,0], "armor":[4,0]}
+      ]
+    },
+    {
+      "id":"inactive", "mages":["a1","a2"], "dead":["a1"], "silenced":["a2"],
+      "steps":[
+        {"hits":["y"], "signals":1, "seen":[1,0], "armor":[0,0]}
+      ]
+    },
+    {
+      "id":"late", "mages":[],
+      "steps":[
+        {"hits":["y"], "signals":1, "seen":[1,0], "armor":[0,0]},
+        {"place":"a1", "signals":0, "seen":[1,0], "armor":[0,0]},
+        {"hits":["z"], "signals":1, "seen":[1,0], "armor":[0,0]}
+      ]
+    },
+    {
+      "id":"duel", "mages":["a1","b1"],
+      "steps":[
+        {"hits":["y"], "signals":1, "seen":[1,0], "armor":[2,0]},
+        {"passTo":"B", "signals":0, "seen":[0,0], "armor":[2,0]},
+        {"hits":["x"], "signals":1, "seen":[0,1], "armor":[2,2]},
+        {"passTo":"A", "signals":0, "seen":[0,0], "armor":[2,2]},
+        {"hits":["y"], "signals":1, "seen":[1,0], "armor":[4,2]}
+      ]
+    }
+  ]
+}
