@@ -286,11 +286,17 @@ async function crowdedHandAndTimers(browser,base){
   const fx=normal.p.locator('.battle-fx')
   const visibleFx=async name=>{
    await normal.p.waitForFunction(()=>document.querySelector('.battle-fx')?.dataset.running==='true')
-   await normal.p.waitForTimeout(65)
-   const result=await fx.evaluate(el=>{
-    const data=el.getContext('2d').getImageData(0,0,el.width,el.height).data
+   // During wind-up the portrait moves in the DOM. Sample the first
+   // painted frame instead of assuming a hit at a fixed wall-clock offset.
+   const result=await fx.evaluate(async el=>{
+    const until=performance.now()+1200
     let lit=0
-    for(let i=3;i<data.length;i+=4)if(data[i]>8)lit++
+    do{
+     await new Promise(requestAnimationFrame)
+     lit=0
+     const data=el.getContext('2d').getImageData(0,0,el.width,el.height).data
+     for(let i=3;i<data.length;i+=4)if(data[i]>8)lit++
+    }while(lit<=40&&el.dataset.running==='true'&&performance.now()<until)
     return {pixels:el.width*el.height,lit,pointer:getComputedStyle(el).pointerEvents}
    })
    assert.ok(result.lit>40,name+' canvas was blank: '+JSON.stringify(result))
