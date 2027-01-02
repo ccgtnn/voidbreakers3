@@ -21,6 +21,7 @@ export function validateSetup(c:Catalog,config:BattleSetup):BattleRules{
   if(!Array.isArray(config.decks)||config.decks.length!==2||config.decks.some(d=>!Array.isArray(d)||d.length===0||d.length>100||d.some(id=>id===coin.id||!Object.hasOwn(c,id)||!c[id]||(c[id]?.kind==='unit'&&c[id].token))))throw Error('Invalid decks')
   const rules:BattleRules={...DEFAULT_RULES,...config.rules,version:'vb3-core-v1'}
   if(!bounded(rules.heroHealth,1,1000)||!bounded(rules.openingHand,0,10)||!bounded(rules.maxMana,1,10)||!bounded(rules.handLimit,1,10)||rules.openingHand>rules.handLimit)throw Error('Invalid battle rules')
+  if(rules.cover!==undefined&&typeof rules.cover!=='boolean')throw Error('Invalid cover rule')
   if(config.coinOpeningFirst!==undefined){
     const token=c[coin.id]
     if((config.coinOpeningFirst!==0&&config.coinOpeningFirst!==1)||token?.kind!=='spell'||

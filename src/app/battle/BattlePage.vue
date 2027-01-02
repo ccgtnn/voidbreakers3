@@ -14,6 +14,8 @@ const fight=props.fight // keyed by matchId for the lifetime of this page
 const classic=ref(!!fight)
 const faction=ref(template.value%8)
 const first=ref<0|1>(0)
+const cover=ref(true)
+const comparisonSeed=ref('482')
 const enemy=ref(faction.value===0?1:0)
 const rivals=computed(()=>pveDecks.map((d,i)=>({...d,i})).filter(d=>d.i%8!==faction.value))
 function changeFaction(){
@@ -40,9 +42,13 @@ function start(index=selectedDeck.value,legacy=classic.value,edited=custom.value
  if(fight || (edited && !playable(index)))return
  classic.value=legacy;custom.value=edited
  clearTimer();selectedDeck.value=index;error.value='';botSteps=0
- if(!replay) seed=crypto.getRandomValues(new Uint32Array(1))[0]!
+ if(!replay){
+  const chosen=Number(comparisonSeed.value)
+  seed=!legacy&&comparisonSeed.value.trim()&&Number.isSafeInteger(chosen)&&chosen>=0&&chosen<=0xffffffff
+   ?chosen:crypto.getRandomValues(new Uint32Array(1))[0]!
+ }
  state.value=startBattle(catalog.value,{matchId:'match-'+Date.now()+'-'+seed,catalogVersion:legacy?CARD_CATALOG_VERSION:PVE_VERSION,seed,
-  ...(legacy?{}:{coinOpeningFirst:first.value}),decks:[playerDeck.value.cards,enemyDeck.value.cards]})
+  ...(legacy?{}:{coinOpeningFirst:first.value,rules:{cover:cover.value}}),decks:[playerDeck.value.cards,enemyDeck.value.cards]})
  scheduleBot()
 }
 if(fight) state.value=startBattle(starterCatalog,fight.setup)
@@ -92,7 +98,7 @@ onUnmounted(clearTimer)
  <main v-else class="battle-select">
   <a class="pick-back" href="#/">← Главное меню</a>
   <a class="pick-back editor-link" href="#/decks">Мои колоды →</a>
-  <h1>Сражение</h1><p class="pick-subtitle">База 02 · 8 фракций · 16 колод</p>
+  <h1>Сражение</h1><p class="pick-subtitle">M06 · Эксперимент · 8 фракций · 16 колод</p>
   <label>Моя фракция
    <select v-model="faction" @change="changeFaction">
     <option v-for="(d,i) in pveDecks.slice(0,8)" :key="d.id" :value="i">{{d.factionName}}</option>
@@ -108,6 +114,13 @@ onUnmounted(clearTimer)
     <option :value="0">Хожу первым</option>
     <option :value="1">Хожу вторым · +1 карта и Монетка</option>
    </select>
+  </label>
+  <label>Правило рядов
+   <select v-model="cover"><option :value="true">Прикрытие включено</option><option :value="false">Прикрытие выключено</option></select>
+   <small>Передний отряд прикрывает задний в той же колонке от атак. Заклинания игнорируют прикрытие.</small>
+  </label>
+  <label>Seed раздачи (пусто — случайная)
+   <input v-model="comparisonSeed" type="number" min="0" max="4294967295" inputmode="numeric">
   </label>
   <template v-for="i in [faction,faction+8]" :key="i">
    <button class="pve-choice" @click="start(i,false,false)">
@@ -131,7 +144,7 @@ onUnmounted(clearTimer)
 .pick-back{display:inline-flex;min-height:44px;align-items:center;color:#dfc78f;font-size:14px}.battle-select h1{font:500 44px/1.1 Georgia,serif;margin:22px 0 5px;color:#fff1d9}.pick-subtitle{color:#b8b4b1;margin:0 0 25px}:is(.deck-choice,.pve-choice){position:relative;isolation:isolate;width:100%;min-height:184px;display:flex;align-items:end;text-align:left;overflow:hidden;border:1px solid #bc9664;border-radius:14px;background:#20242c;color:#fff0d5;margin-bottom:15px;cursor:pointer;box-shadow:0 8px 26px #0007}:is(.deck-choice,.pve-choice) img{position:absolute;z-index:-2;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 33%}:is(.deck-choice,.pve-choice):after{content:'';position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,#10131be8,#11172270 68%,transparent),linear-gradient(0deg,#050608d9,transparent 75%)}.deck-choice-info{display:grid;gap:6px;padding:20px 14px;width:75%;text-shadow:0 1px 4px #000}.deck-choice-info strong{font:600 27px/1 Georgia,serif}.deck-choice-info span{line-height:1.25;font-size:13px;color:#e6dbcb}.deck-choice-info small{font-size:12px;color:#efce8b;margin-top:8px}:is(.deck-choice,.pve-choice):active{filter:brightness(1.2)}
 .editor-link{float:right}
 label{display:grid;gap:5px;color:#dfc78f;font-size:13px;margin-bottom:14px}
-select,.custom button{background:#1c232f;border:1px solid #826d4d;color:#f8e4c4;border-radius:9px;padding:8px;min-height:44px;min-width:0;width:100%;font-size:15px}
+select,input,.custom button{background:#1c232f;border:1px solid #826d4d;color:#f8e4c4;border-radius:9px;padding:8px;min-height:44px;min-width:0;width:100%;font-size:15px}
 .custom{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;margin:-12px 0 18px}
 .custom a{color:#dfc78f;display:grid;align-items:center;min-height:44px}
 .custom button{width:auto;cursor:pointer}.custom button:disabled{opacity:.6}
