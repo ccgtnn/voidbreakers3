@@ -36,6 +36,7 @@ watch(()=>props.gain,(cue,_,cleanup)=>{
   </i>
   <span v-if="card.kind==='unit'&&card.keywords?.includes('taunt')" class="unit-guard" title="Провокация">Провок.</span>
   <span v-if="unit.marked" class="unit-mark" :class="{'hunt-mark':fxVariant!=='classic'}" aria-label="Метка" title="Метка. Каждое попадание наносит существу на 1 урон больше. Метки не складываются">{{fxVariant==='classic'?'Метка':''}}</span>
+  <span v-if="card.kind==='unit'&&card.legend==='heart'" class="spore-meter" :title="'Заряды Грибницы: '+(unit.charges??0)">{{unit.charges??0}}/6</span>
   <FlurryVortex v-if="unit.flurry" :remaining="remaining"/>
   <span v-if="covered" class="cover-tag" title="Прикрыт передним отрядом от обычных атак">Прикрыт</span>
   <b class="unit-atk" :class="statTone(unit.attack,card.kind==='unit'?card.attack:unit.attack)">{{unit.attack}}</b><b class="unit-hp" :class="statTone(unit.health,card.kind==='unit'?card.health:unit.maxHealth)">{{Math.max(0,unit.health)}}</b>
@@ -43,6 +44,7 @@ watch(()=>props.gain,(cue,_,cleanup)=>{
  </div>
 </template>
 <style scoped>
+.spore-meter{position:absolute;top:40%;left:50%;transform:translateX(-50%);z-index:3;border:1px solid #9bc378;background:#172918ef;color:#ddffb9;border-radius:8px;padding:1px 4px;font:bold 11px/1.1 system-ui;pointer-events:none}
 .unit-portrait{position:relative;width:100%;height:100%;max-width:72px;max-height:72px;margin:auto;border:2px solid #b4a084;border-radius:44% 44% 28% 28%;background:#1c1c20;box-shadow:0 3px 5px #000b,inset 0 0 0 2px #1f2027;isolation:isolate}.unit-portrait img{width:100%;height:100%;object-fit:cover;object-position:center 40%;border-radius:inherit;pointer-events:none}.unit-portrait.guard{border:3px double #e2c38e;border-radius:30% 30% 36% 36%;box-shadow:0 0 7px #b9975877,0 3px 5px #000c}.unit-portrait.shield{box-shadow:0 2px 9px #000b,0 0 12px #f8ae505e}
 .aegis{position:absolute;inset:-19%;pointer-events:none;animation:condense .46s cubic-bezier(.2,.72,.26,1) both}
 

@@ -3,7 +3,7 @@ import { computed, onUnmounted, ref, shallowRef } from 'vue'
 import { startBattle, dispatch, project, getLegalActions } from '../../modules/battle'
 import type { BattleState } from '../../modules/battle'
 import { draft, playable, template } from './pveDraft'
-import { pveCatalog, pveDecks, PVE_VERSION, CARD_CATALOG_VERSION, pveArtUrl, starterCatalog, starterDecks, trialCatalog, trialDecks, trialVersion } from '../../modules/cards'
+import { pveCatalog, pveDecks, PVE_VERSION, CARD_CATALOG_VERSION, pveArtUrl, starterCatalog, starterDecks, trialIndices, trialCatalog, trialDecks, trialVersion } from '../../modules/cards'
 import { BattleArena, opponentDelay } from '../../modules/battle-view'
 import type { BattleView, Command } from '../../shared/contracts/battle'
 import { chooseOpponent } from './opponent'
@@ -15,7 +15,7 @@ const classic=ref(!!fight)
 const trial=ref(false)
 const decks=computed(()=>trial.value?trialDecks:pveDecks)
 const faction=ref(template.value%8)
-const deckChoices=computed(()=>trial.value?[faction.value===7?7:faction.value+8]:[faction.value,faction.value+8])
+const deckChoices=computed(()=>trial.value?[trialIndices[faction.value]!,...(faction.value===7?[7]:faction.value===3?[11]:[])]:[faction.value,faction.value+8])
 const first=ref<0|1>(0)
 const cover=ref(true)
 const comparisonSeed=ref('482')
@@ -26,7 +26,7 @@ function changeFaction(){
 }
 function changeTrial(){
  if(String(comparisonSeed.value)===(trial.value?'482':'14'))comparisonSeed.value=trial.value?'14':'482'
- faction.value=trial.value?7:template.value%8
+ faction.value=trial.value?3:template.value%8
  enemy.value=faction.value===0?1:0
 }
 const custom=ref(false)
@@ -108,10 +108,10 @@ onUnmounted(clearTimer)
   <a v-if="!trial" class="pick-back editor-link" href="#/decks">Мои колоды →</a>
   <h1>Сражение</h1><p class="pick-subtitle">{{trial?'База 03 · эксперимент':'База 02 · 8 фракций · 16 колод'}}</p>
   <label class="trial-switch"><input v-model="trial" type="checkbox" @change="changeTrial"> <strong>Испытание Шквала и легендарок</strong></label>
-  <p v-if="trial" class="trial-note">Шквал — Безупречные и Поросль. Гелиос — Орден Солнца. Призма — Коллегия. Раздача 14 даёт пробную карту на старте при первом ходе. Арты временные.</p>
+  <p v-if="trial" class="trial-note">В каждой фракции своя легендарка. Ходите первым с раздачей 14, чтобы получить её сразу. У Поросли и Безупречных есть и колода Шквала. Арты временные.</p>
   <label>Моя фракция
    <select v-model="faction" @change="changeFaction">
-    <template v-if="trial"><option :value="7">Безупречные</option><option :value="3">Поросль</option><option :value="0">Орден Солнца · Гелиос</option><option :value="1">Коллегия · Призма</option></template>
+    <option v-for="(i,f) in trialIndices" v-if="trial" :key="i" :value="f">{{decks[i]!.factionName}}</option>
     <template v-else><option v-for="(d,i) in pveDecks.slice(0,8)" :key="d.id" :value="i">{{d.factionName}}</option></template>
    </select>
   </label>

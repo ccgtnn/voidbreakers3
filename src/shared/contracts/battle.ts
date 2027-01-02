@@ -58,6 +58,7 @@ export interface UnitView extends CharacterView {
   readonly ward: boolean
   readonly marked: boolean
   /** Present only for units with Flurry; attacks spent in their current/last turn. */
+  readonly charges?: number
   readonly flurry?: true
   readonly attacksUsed?: number
 }

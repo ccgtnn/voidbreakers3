@@ -5,6 +5,10 @@ import type { CardId, Catalog } from '../../shared/contracts/cards.ts'
 type Mutable<T> = { -readonly [K in keyof T]: T[K] }
 export type Unit = Mutable<UnitView> & { markedDeathDrawTurn?:number }
 export interface Fighter {
+  firstLoss?:CardId
+  comboUsed?:boolean
+  huntUsed?:boolean
+  debtCount?:number
   temporaryMana?:number
   health:number; maxHealth:number; armor:number; mana:number; maxMana:number; turns:number; fatigue:number
   deck:CardId[]; hand:HandCard[]; board:(Unit|null)[]
