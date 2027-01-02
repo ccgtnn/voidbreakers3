@@ -33,6 +33,7 @@ watch(()=>props.gain,(cue,_,cleanup)=>{
   </i>
   <span v-if="card.kind==='unit'&&card.keywords?.includes('taunt')" class="unit-guard" title="Провокация">Провок.</span>
   <span v-if="unit.marked" class="unit-mark" :class="{'hunt-mark':fxVariant!=='classic'}" aria-label="Метка" title="Метка. Каждое попадание наносит существу на 1 урон больше. Метки не складываются">{{fxVariant==='classic'?'Метка':''}}</span>
+  <span v-if="unit.flurry" class="unit-flurry" title="Шквал: может атаковать дважды за ход">Шквал</span>
   <b class="unit-atk" :class="statTone(unit.attack,card.kind==='unit'?card.attack:unit.attack)">{{unit.attack}}</b><b class="unit-hp" :class="statTone(unit.health,card.kind==='unit'?card.health:unit.maxHealth)">{{Math.max(0,unit.health)}}</b>
   <small v-if="unit.armor" class="unit-armor">{{unit.armor}}</small>
  </div>
@@ -60,6 +61,7 @@ watch(()=>props.gain,(cue,_,cleanup)=>{
 .unit-portrait b,.unit-portrait small,.unit-guard{z-index:2}
 .unit-mark{position:absolute;top:11px;left:50%;transform:translateX(-50%);z-index:1;background:#3d2025f5;color:#ffe1af;border:1px solid #f6ae71;border-radius:6px;padding:1px 4px;font:700 9px/1.1 system-ui;white-space:nowrap;pointer-events:none;box-shadow:0 1px 3px #000b}
 .unit-mark.hunt-mark{top:12px;left:-4px;transform:none;width:18px;height:18px;padding:0;border-radius:50%;border:1px solid #e6bd7d;background:#34251c;box-shadow:0 0 3px #efba72,0 2px 4px #000c}.hunt-mark::before{content:"";position:absolute;inset:3px;border:1px solid #ffdf99;border-radius:50%}.hunt-mark::after{content:"";position:absolute;inset:0;background:linear-gradient(#e7b976,#e7b976) center/1px 100% no-repeat,linear-gradient(90deg,#e7b976,#e7b976) center/100% 1px no-repeat;clip-path:polygon(0 38%,38% 38%,38% 0,62% 0,62% 38%,100% 38%,100% 62%,62% 62%,62% 100%,38% 100%,38% 62%,0 62%)}
+.unit-flurry{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);z-index:2;background:#29251f;color:#ffe3ae;border:1px solid #bba16d;border-radius:6px;padding:1px 3px;font:700 8px/1.1 system-ui;white-space:nowrap;pointer-events:none}
 .unit-portrait[data-flying-from]{pointer-events:none;z-index:9;transform-origin:center;box-shadow:0 4px 10px #000a,0 0 7px #ffce7780;border-color:#ecc37e}
 [data-flying-from]::before,[data-flying-from]::after{position:absolute;transform:scaleY(var(--text-scale));opacity:var(--card-fade);color:#fff4df;text-shadow:0 1px 2px #000}
 [data-flying-from]::before{content:attr(data-cost);transform-origin:top left;left:0;top:0;background:#375784;border:1px solid #e2c58d;border-radius:50%;font:bold 11px/16px Georgia;width:16px}

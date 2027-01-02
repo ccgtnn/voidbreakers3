@@ -47,6 +47,9 @@ export interface UnitView extends CharacterView {
   readonly frozenUntil: number
   readonly ward: boolean
   readonly marked: boolean
+  /** Present only for units with Flurry; attacks spent in their current/last turn. */
+  readonly flurry?: true
+  readonly attacksUsed?: number
 }
 export interface HandCard { readonly uid: number; readonly cardId: CardId }
 export interface FighterView extends CharacterView {
@@ -64,7 +67,7 @@ export type EventBody =
   | { readonly kind: 'attack'; readonly side: Side; readonly source: UnitTarget; readonly target: CharacterTarget }
   | { readonly kind: 'armorSpent'; readonly side: Side; readonly target: HeroTarget; readonly amount: number; readonly before: CharacterView; readonly after: CharacterView }
   | { readonly kind: 'damage' | 'heal' | 'armor'; readonly side: Side; readonly source?: UnitTarget; readonly target: CharacterTarget; readonly amount: number; readonly before: CharacterView; readonly after: CharacterView }
-  | { readonly kind: 'wardBreak' | 'ward' | 'freeze' | 'buff' | 'mark'; readonly side: Side; readonly source?: UnitTarget; readonly target: UnitTarget; readonly before: UnitView; readonly after: UnitView }
+  | { readonly kind: 'wardBreak' | 'ward' | 'freeze' | 'buff' | 'mark' | 'flurry'; readonly side: Side; readonly source?: UnitTarget; readonly target: UnitTarget; readonly before: UnitView; readonly after: UnitView }
   | { readonly kind: 'turn'; readonly side: Side; readonly turn: number; readonly mana: number }
   | { readonly kind: 'fatigue'; readonly side: Side; readonly amount: number }
   | { readonly kind: 'finish'; readonly side: Side; readonly winner: Winner; readonly reason: 'lethal' | 'concede' }

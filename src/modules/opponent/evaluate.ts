@@ -7,7 +7,7 @@ export const durability = (v: CharacterView) => v.health + v.armor
 
 // Scores are preferences, not combat results. Re-evaluate after each dispatch.
 function body(card: UnitCard) {
-  return 1.8 * card.attack + card.health + (card.keywords?.includes('ward') ? 2 : 0)
+  return 1.8 * card.attack + card.health + (card.keywords?.includes('ward') ? 2 : 0) + (card.keywords?.includes('flurry') ? card.attack : 0)
 }
 
 export function evaluate(view: BattleView, catalog: Catalog) {
@@ -89,6 +89,7 @@ export function evaluate(view: BattleView, catalog: Catalog) {
           case 'armor': return sign * e.amount * (danger && !unit ? 2 : 0.7)
           case 'freeze': return unit && !unit.frozenUntil ? -sign * unit.attack * 1.5 : 0
           case 'grantWard': return unit && !unit.ward ? sign * (2 + unit.attack) : 0
+          case 'grantFlurry': return unit && !unit.flurry ? sign * unit.attack * (unit.frozenUntil ? 0.8 : 1.5) : 0
           case 'buffStats': return sign * (e.attack * (unit?.canAttack ? 3 : 2) + e.health)
         }
       }
@@ -101,7 +102,7 @@ export function evaluate(view: BattleView, catalog: Catalog) {
           const v = target.kind === 'hero' ? f : f.board[target.slot]
           return v ? score(v, target.side === own) : 0
         }
-        case 'source': return e.kind === 'buffStats' ? 2 * e.attack + e.health : e.kind === 'grantWard' ? 2 : 0
+        case 'source': return e.kind === 'buffStats' ? 2 * e.attack + e.health : e.kind === 'grantWard' ? 2 : e.kind === 'grantFlurry' && card.kind === 'unit' && !card.keywords?.includes('flurry') ? card.attack : 0
         case 'otherBeasts':
           return us.board.reduce((sum,u) => {
             const ally = u && catalog[u.cardId]

@@ -145,7 +145,7 @@ export function chooseOpponent(view: BattleView, actions: readonly Command[], ca
       const u = us.board[a.source.slot]!
       if (a.target.kind === 'hero') {
         if (u.attack >= durability(them)) return a
-        face.set(u.uid, { action: a, score: u.attack, cost: 0 })
+        face.set(u.uid, { action: a, score: u.attack * (u.flurry ? 2 - (u.attacksUsed ?? 0) : 1), cost: 0 })
       } else {
         const slot = a.target.slot
         if (!attacks.has(slot)) attacks.set(slot, new Map())
