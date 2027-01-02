@@ -164,3 +164,14 @@
 .hero-portrait .event-float.absorb,.hero-portrait .event-float.armor{left:22%;top:26%;font-size:21px;color:#d6f3ff;text-shadow:0 2px 2px #071125,0 0 5px #12346e,0 0 9px #4bb7ff;white-space:nowrap}
 .hero-portrait .event-float.absorb.melee-contact{animation-name:combat-float;animation-duration:.68s;translate:none}
 .health-spill{position:absolute;top:90%;left:0;color:#ffdfc0;text-shadow:0 1px 2px #380b09,0 0 6px #f21b0e}
+
+/* Opaque ink behind the digits keeps red readable on a ruby badge. */
+:is(.unit-atk,.unit-hp,.hero-health):is(.stat-base,.stat-up,.stat-down){
+ text-shadow:-1px 0 1px #120906,1px 0 1px #120906,0 -1px 1px #120906,0 1px 1px #120906,0 0 4px #120906
+}
+:is(.unit-atk,.unit-hp,.hero-health):is(.stat-up,.stat-down){
+ background:radial-gradient(circle,#201315 36%,#53282b 75%,#8c5940)
+}
+:is(.unit-atk,.unit-hp,.hero-health,.card-detail b).stat-base{color:#fff}
+:is(.unit-atk,.unit-hp,.hero-health,.card-detail b).stat-up{color:#76ff87}
+:is(.unit-atk,.unit-hp,.hero-health,.card-detail b).stat-down{color:#ff6262}

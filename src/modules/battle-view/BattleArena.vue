@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {statTone} from './statTone'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { ROWS } from '../../shared/contracts/battle.ts'
 import type { BattleView, Command, Side, Slot, Target, UnitTarget, CharacterTarget } from '../../shared/contracts/battle.ts'
@@ -32,10 +33,11 @@ const queued=shallowRef<Command>()
 const active=computed(()=>props.view.active===0&&!props.busy&&!props.inputLocked&&props.view.winner===null)
 const selected=computed(()=>props.view.hand.find(h=>h.uid===handUid.value))
 const card=computed(()=>props.catalog[selected.value?.cardId??inspected.value??''])
-const inspectedMarked=computed(()=>{
- const t=inspectedTarget.value,u=t&&props.view.fighters[t.side].board[t.slot]
- return !selected.value&&u&&u.uid===t?.uid&&u.marked
+const inspectedUnit=computed(()=>{
+ const t=inspectedTarget.value,u=t&&fighters.value[t.side].board[t.slot]
+ return !selected.value&&u&&u.uid===t?.uid?u:undefined
 })
+const inspectedMarked=computed(()=>inspectedUnit.value?.marked)
 const previewText=computed(()=>{
  const c=card.value
  if(!c||!selected.value||!active.value||!props.view.playedThisTurn)return c?.text
@@ -261,7 +263,7 @@ function concede(){
    <div class="fighter-hud foe-hud" :style="{'--fighter-art':'url('+art(enemyArt)+')'}">
     <div class="fighter-info"><strong>{{enemyName}}</strong><span>Рука {{enemy.handCount}} · Колода {{enemy.deckCount}}</span></div>
     <button class="hero-portrait" :class="{...focus('hero:1'),targetable:targetable({kind:'hero',side:1})}" data-hero="1" aria-label="Герой противника" @click="chooseTarget({kind:'hero',side:1})">
-     <img :src="art(enemyArt)" alt="" draggable="false"><b class="hero-health">{{Math.max(0,enemy.health)}}</b><b v-if="enemy.armor" :key="enemy.armor" class="hero-armor" :class="{dented:armorHit(1)}" :title="'Броня · '+enemy.armor">{{enemy.armor}}</b>
+     <img :src="art(enemyArt)" alt="" draggable="false"><b class="hero-health" :class="statTone(enemy.health,enemy.maxHealth)">{{Math.max(0,enemy.health)}}</b><b v-if="enemy.armor" :key="enemy.armor" class="hero-armor" :class="{dented:armorHit(1)}" :title="'Броня · '+enemy.armor">{{enemy.armor}}</b>
      <span v-for="(mark,i) in marks(1)" :key="mark.id" class="event-float" :class="[mark.kind,{'melee-contact':meleeContact(mark.id)}]" :style="markStyle(mark.id,i)">{{mark.label}}<strong v-if="mark.healthLoss" class="health-spill">−{{mark.healthLoss}}</strong></span>
     </button>
     <div class="mana-hud"><span>Мана</span><b>{{enemy.mana}}/{{enemy.maxMana}}</b></div>
@@ -282,7 +284,7 @@ function concede(){
    <div class="fighter-hud player-hud" :style="{'--fighter-art':'url('+art(playerArt)+')'}">
     <div class="fighter-info"><strong>{{playerName}}</strong><div class="player-mana"><b>{{player.mana}}/{{player.maxMana}}</b> <span>маны · колода {{player.deckCount}}</span></div></div>
     <button class="hero-portrait" :class="{...focus('hero:0'),targetable:targetable({kind:'hero',side:0})}" data-hero="0" aria-label="Ваш герой" @click="chooseTarget({kind:'hero',side:0})">
-     <img :src="art(playerArt)" alt="" draggable="false"><b class="hero-health">{{Math.max(0,player.health)}}</b><b v-if="player.armor" :key="player.armor" class="hero-armor" :class="{dented:armorHit(0)}" :title="'Броня · '+player.armor">{{player.armor}}</b>
+     <img :src="art(playerArt)" alt="" draggable="false"><b class="hero-health" :class="statTone(player.health,player.maxHealth)">{{Math.max(0,player.health)}}</b><b v-if="player.armor" :key="player.armor" class="hero-armor" :class="{dented:armorHit(0)}" :title="'Броня · '+player.armor">{{player.armor}}</b>
      <span v-for="(mark,i) in marks(0)" :key="mark.id" class="event-float" :class="[mark.kind,{'melee-contact':meleeContact(mark.id)}]" :style="markStyle(mark.id,i)">{{mark.label}}<strong v-if="mark.healthLoss" class="health-spill">−{{mark.healthLoss}}</strong></span>
     </button>
     <button class="end-turn" :disabled="!active || !!queued" @click="end">{{active?'Конец хода':'Ожидание'}}</button>
@@ -291,7 +293,7 @@ function concede(){
     <template v-if="card">
      <div class="hand-preview" :style="{'--preview-art':art(card.artId)?'url('+art(card.artId)+')':'none'}">
       <strong><b class="preview-price" :aria-label="card.cost+' маны'">{{card.cost}}</b>{{card.name}}
-       <small v-if="card.kind==='unit'" aria-label="Атака и здоровье">{{card.attack}} / {{card.health}}</small>
+       <small v-if="card.kind==='unit'" aria-label="Атака и здоровье"><b :class="statTone(inspectedUnit?.attack??card.attack,card.attack)">{{inspectedUnit?.attack??card.attack}}</b> / <b :class="statTone(inspectedUnit?.health??card.health,card.health)">{{inspectedUnit?.health??card.health}}</b></small>
       </strong>
       <span>{{inspectedMarked?'Метка. Каждое попадание наносит существу на 1 урон больше. Метки не складываются':previewText}}</span>
      </div>

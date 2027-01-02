@@ -164,4 +164,4 @@ export function buffPosition(){
  const prefix='67:1 end 68:5 end 129:4 end 69:1 end '+ 'end end '.repeat(4).trim()
  return arranged({top,prefix},'base01-full',3)
 }
-export const buffSteps=[['131:2:a1',650],['135',1950]]
+export const buffSteps=[['131:2:a1',650],['135',1950],['end',1300],['hit:1:e1',450],['hit:5:e1',1350],['34::er0',1350]]

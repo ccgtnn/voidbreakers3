@@ -7,7 +7,7 @@ import {presentImpact} from '../src/modules/battle-view/fx/impact.ts'
 
 test('Pollinator then selection: exact recipients, one shared stat contact',()=>{
  let s=buffPosition()
- for(const [i,[command]] of buffSteps.entries()){
+ for(const [i,[command]] of buffSteps.slice(0,2).entries()){
   const before=project(s,0)
   s=run(s,command)
   const after=project(s,0),plan=planFeedback(after.events,undefined,{before,after})
@@ -41,4 +41,18 @@ test('Victory parade excludes the three later recruits',()=>{
  const cues=planFeedback(s.events).cues
  assert.equal(cues.filter(c=>c.kind==='summon').length,3)
  assert.deepEqual(cues.filter(c=>c.kind==='buff').map(c=>c.targetUid),[s.sides[0].board[1].uid])
+})
+
+test('Power replay uses printed stats even when damaged above base',async()=>{
+ const {statTone}=await import('../src/modules/battle-view/statTone.ts')
+ const {catalog}=await import('./fixtures/base01/scene.mjs')
+ let s=buffPosition()
+ const trace=[]
+ for(const [command] of buffSteps){
+  s=run(s,command)
+  const u=s.sides[0].board[1],card=catalog[u.cardId]
+  assert.equal(statTone(u.attack,card.attack),'stat-up')
+  trace.push([u.health,statTone(u.health,card.health)])
+ }
+ assert.deepEqual(trace,[[4,'stat-up'],[6,'stat-up'],[6,'stat-up'],[4,'stat-up'],[3,'stat-base'],[1,'stat-down']])
 })

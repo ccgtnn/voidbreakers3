@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {statTone} from './statTone'
 import type { UnitView } from '../../shared/contracts/battle.ts'
 import type { CardDefinition } from '../../shared/contracts/cards.ts'
 import {ref,watch} from 'vue'
@@ -32,7 +33,7 @@ watch(()=>props.gain,(cue,_,cleanup)=>{
   </i>
   <span v-if="card.kind==='unit'&&card.keywords?.includes('taunt')" class="unit-guard" title="Провокация">Провок.</span>
   <span v-if="unit.marked" class="unit-mark" :class="{'hunt-mark':fxVariant!=='classic'}" aria-label="Метка" title="Метка. Каждое попадание наносит существу на 1 урон больше. Метки не складываются">{{fxVariant==='classic'?'Метка':''}}</span>
-  <b class="unit-atk">{{unit.attack}}</b><b class="unit-hp" :class="{wounded:unit.health<unit.maxHealth}">{{Math.max(0,unit.health)}}</b>
+  <b class="unit-atk" :class="statTone(unit.attack,card.kind==='unit'?card.attack:unit.attack)">{{unit.attack}}</b><b class="unit-hp" :class="statTone(unit.health,card.kind==='unit'?card.health:unit.maxHealth)">{{Math.max(0,unit.health)}}</b>
   <small v-if="unit.armor" class="unit-armor">{{unit.armor}}</small>
  </div>
 </template>
@@ -48,7 +49,7 @@ watch(()=>props.gain,(cue,_,cleanup)=>{
 @keyframes glint{from{transform:rotate(-9deg)}to{transform:rotate(24deg)}}
 :global(.reduced-fx .aegis),:global(.reduced-fx .aegis::after){animation:none!important}
 @media(prefers-reduced-motion:reduce){.aegis,.aegis::after{animation:none!important}}
-.unit-portrait.frost{filter:contrast(.85) saturate(.5);outline:2px solid #9dd6ef}.unit-atk,.unit-hp,.unit-armor{position:absolute;bottom:-3px;display:grid;place-items:center;width:23px;height:23px;border:1px solid #ead7b4;border-radius:50%;box-shadow:0 2px 4px #000b;text-shadow:0 1px 2px #000;font:bold 15px Georgia,serif;color:#fff}.unit-atk{left:-3px;background:linear-gradient(135deg,#e5b36b,#8c4a1d)}.unit-hp{right:-3px;background:linear-gradient(135deg,#e37e71,#802c35)}.unit-hp.wounded{color:#ffd2a7}.unit-armor{bottom:22px;right:-3px;background:#435b75;width:19px;height:19px;font-size:11px}.unit-guard{position:absolute;top:-4px;left:50%;transform:translateX(-50%);background:#232321;color:#f4d798;border:1px solid #bba16d;border-radius:8px;padding:1px 4px;font-size:8px;line-height:1.2;white-space:nowrap}
+.unit-portrait.frost{filter:contrast(.85) saturate(.5);outline:2px solid #9dd6ef}.unit-atk,.unit-hp,.unit-armor{position:absolute;bottom:-3px;display:grid;place-items:center;width:23px;height:23px;border:1px solid #ead7b4;border-radius:50%;box-shadow:0 2px 4px #000b;text-shadow:0 1px 2px #000;font:bold 15px Georgia,serif;color:#fff}.unit-atk{left:-3px;background:linear-gradient(135deg,#e5b36b,#8c4a1d)}.unit-hp{right:-3px;background:linear-gradient(135deg,#e37e71,#802c35)}.unit-armor{bottom:22px;right:-3px;background:#435b75;width:19px;height:19px;font-size:11px}.unit-guard{position:absolute;top:-4px;left:50%;transform:translateX(-50%);background:#232321;color:#f4d798;border:1px solid #bba16d;border-radius:8px;padding:1px 4px;font-size:8px;line-height:1.2;white-space:nowrap}
 
 .frost-rim{position:absolute;inset:-17% -8% -6%;pointer-events:none;background:url('./fx/frost-rim.webp') center/100% 100% no-repeat;animation:crystallize .34s ease-out both}
 .shield .frost-rim{inset:-20% -1% 0;filter:saturate(1.38) brightness(1.18)}
