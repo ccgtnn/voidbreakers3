@@ -1,3 +1,5 @@
+import { coinScore } from './coin.ts'
+import { coin } from '../../shared/contracts/coin.ts'
 import { seriesOpener } from './mirage.ts'
 import { packScore } from './pack.ts'
 import { eclipseScore } from './eclipse.ts'
@@ -25,6 +27,7 @@ export function chooseOpponent(view:BattleView,actions:readonly Command[],catalo
   }
   if(a.kind==='play'){
    const d=cardFor(a);if(!d)return -10000
+   if(d.id===coin.id)return coinScore(view,catalog)
    if(d.id.startsWith('VB3-PACK-'))return packScore(view,d.id,catalog)
    if(d.id.startsWith('VB3-ASH-'))return eclipseScore(view,d.id)
    if(d.id.startsWith('VB3-VEN-')){

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import CoinBurst from './fx/CoinBurst.vue'
+import { coin } from '../../shared/contracts/coin.ts'
 import {statTone} from './statTone'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { ROWS } from '../../shared/contracts/battle.ts'
@@ -272,7 +274,7 @@ function concede(){
      <img :src="art(enemyArt)" alt="" draggable="false"><b class="hero-health" :class="statTone(enemy.health,enemy.maxHealth)">{{Math.max(0,enemy.health)}}</b><b v-if="enemy.armor" :key="enemy.armor" class="hero-armor" :class="{dented:armorHit(1)}" :title="'Броня · '+enemy.armor">{{enemy.armor}}</b>
      <span v-for="(mark,i) in marks(1)" :key="mark.id" class="event-float" :class="[mark.kind,{'melee-contact':meleeContact(mark.id)}]" :style="markStyle(mark.id,i)">{{mark.label}}<strong v-if="mark.healthLoss" class="health-spill">−{{mark.healthLoss}}</strong></span>
     </button>
-    <div class="mana-hud"><span>Мана</span><b>{{enemy.mana}}/{{enemy.maxMana}}</b></div>
+    <div class="mana-hud"><span>Мана</span><b>{{Math.min(enemy.mana,enemy.maxMana)}}/{{enemy.maxMana}}<span v-if="enemy.mana>enemy.maxMana" style="color:#81f4ff"> +1</span></b></div>
    </div>
    <div class="combat-board" data-field :style="{backgroundImage:'url('+forge+')'}">
     <template v-for="side in ([1,0] as const)" :key="side">
@@ -288,7 +290,7 @@ function concede(){
     </template>
    </div>
    <div class="fighter-hud player-hud" :style="{'--fighter-art':'url('+art(playerArt)+')'}">
-    <div class="fighter-info"><strong>{{playerName}}</strong><div class="player-mana"><b>{{player.mana}}/{{player.maxMana}}</b> <span>маны · колода {{player.deckCount}}</span></div></div>
+    <div class="fighter-info"><strong>{{playerName}}</strong><div class="player-mana"><b>{{Math.min(player.mana,player.maxMana)}}/{{player.maxMana}}<span v-if="player.mana>player.maxMana" style="color:#81f4ff"> +1</span></b> <span>маны · колода {{player.deckCount}}</span></div></div>
     <button class="hero-portrait" :class="{...focus('hero:0'),targetable:targetable({kind:'hero',side:0})}" data-hero="0" aria-label="Ваш герой" @click="chooseTarget({kind:'hero',side:0})">
      <img :src="art(playerArt)" alt="" draggable="false"><b class="hero-health" :class="statTone(player.health,player.maxHealth)">{{Math.max(0,player.health)}}</b><b v-if="player.armor" :key="player.armor" class="hero-armor" :class="{dented:armorHit(0)}" :title="'Броня · '+player.armor">{{player.armor}}</b>
      <span v-for="(mark,i) in marks(0)" :key="mark.id" class="event-float" :class="[mark.kind,{'melee-contact':meleeContact(mark.id)}]" :style="markStyle(mark.id,i)">{{mark.label}}<strong v-if="mark.healthLoss" class="health-spill">−{{mark.healthLoss}}</strong></span>
@@ -319,6 +321,7 @@ function concede(){
      <CardFace :card="catalog[h.cardId]!" :url="art(catalog[h.cardId]!.artId)"/>
     </button>
    </div>
+   <CoinBurst :view="view" :url="art(coin.artId)" :reduced="reducedMotion"/>
    <FxLayer :tick="tick" :plan="fxPlan" :reduced-motion="reducedMotion"/>
   </div>
   <div ref="ghost" v-if="floating?.moved&&floating.kind==='card'&&card" class="drag-ghost" :class="{'row-drag':rowPlays.size}" :style="{left:floating.x+'px',top:floating.y+'px'}"><CardFace :card="card" :url="art(card.artId)"/></div>

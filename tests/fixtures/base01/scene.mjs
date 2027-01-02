@@ -1,4 +1,5 @@
 // Only test data. All changes to the match go through the public engine.
+import {coin} from '../../../src/shared/contracts/coin.ts'
 import {startBattle,dispatch,getLegalActions,project} from '../../../src/modules/battle/index.ts'
 import {chooseOpponent} from '../../../src/app/battle/opponent.ts'
 import {createCatalog} from '../../../src/shared/contracts/catalog.ts'
@@ -26,7 +27,7 @@ const parentFaction=new Map([[sunVariant,0],[stormVariant,1],[mammothVariant,2],
 export const factionOf=i=>parentFaction.get(i)??i
 const required=new Set([...data.decks.flat(),'VB2-TOKEN-HOUND-PIRATE'])
 const shared=Array.from(required,id=>starterCatalog[id]).filter(Boolean)
-export const catalog=createCatalog([...data.cards,...shared,...fanatics,...tempest,...mammoths,...symbiosis,...memories,...venom,...ashes,...pack])
+export const catalog=createCatalog([coin,...data.cards,...shared,...fanatics,...tempest,...mammoths,...symbiosis,...memories,...venom,...ashes,...pack])
 export const positions=data.positions
 const cardId=n=>String(n).startsWith('VB3-')?n:'VB2-'+String(n).padStart(3,'0')
 export const legal=s=>getLegalActions(catalog,s,s.active)
@@ -63,10 +64,10 @@ export function newSeed(previous){
  return value===previous?(value+1)>>>0:value
 }
 
-export function fullMatch(faction=0,seed=newSeed(),opponent=factionOf(faction)===0?1:0){
+export function fullMatch(faction=0,seed=newSeed(),opponent=factionOf(faction)===0?1:0,coinOpeningFirst){
  if(factionOf(faction)===factionOf(opponent)||!decks[faction]||!decks[opponent])throw Error('Invalid faction pair')
  return startBattle(catalog,{matchId:'base01-full',catalogVersion:'base01-test',
-  decks:[decks[faction],decks[opponent]],seed,shuffle:true})
+  decks:[decks[faction],decks[opponent]],seed,shuffle:true,coinOpeningFirst})
 }
 
 export function position(index){

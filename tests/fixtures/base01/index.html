@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VoidBreakers III · Чёрные мамонты</title>
+<title>VoidBreakers III · Монетка</title>
 <style>
 #demo nav:not([hidden]){display:flex;justify-content:center;align-items:center;gap:4px;height:44px;background:#171b25}
 #demo nav :is(button,select){height:36px;border-radius:6px;background:#262d3c;color:#ffe1a9;border:1px solid #806c48;padding:0 7px;font-size:13px}
@@ -12,8 +12,10 @@
 #demo .unit-portrait:not(:has(img))::before{content:attr(title);display:block;text-align:center;font-size:9px;line-height:1.05;overflow-wrap:anywhere;max-height:3.2em;overflow:hidden;margin:5px 1px 0}
 #factions{max-width:400px;margin:clamp(0px,calc(50dvh - 430px),120px) auto;padding:14px}
 #factions h1{font:28px Georgia,serif;color:#ffe1a9;margin:0}
+#initiative-row:not([hidden]){display:flex;gap:12px;align-items:center}
+#factions #initiative-row label{background:none;border:none;padding:0;margin:0}
 #opponent-row{display:flex;align-items:center;gap:12px;margin:12px 0}
-#deck-choice,#opponent{flex:1;min-width:0;padding:8px;background:#202838;color:#ffe1a9;border:1px solid #8c7957;border-radius:8px;font:inherit}
+#deck-choice,#initiative,#opponent{flex:1;min-width:0;padding:8px;background:#202838;color:#ffe1a9;border:1px solid #8c7957;border-radius:8px;font:inherit}
 #factions #opponent-row label{background:none;border:none;padding:0;margin:0}
 #factions label{display:flex;align-items:center;gap:14px;padding:7px;border:1px solid #50596b;background:#1b2130;border-radius:12px;margin:8px 0;cursor:pointer}
 #factions label:has(:checked){border-color:#ecbd74;background:#32291f;color:#ffe1a9}
@@ -109,7 +111,8 @@
 </div>
 <button type="button" id="view-deck" aria-haspopup="dialog" aria-controls="deck-preview" hidden>Посмотреть колоду</button>
 <div id="opponent-row"><label for="opponent">Соперник · бот</label><select id="opponent"></select></div>
-<fieldset id="effects" hidden>
+<div id="initiative-row" hidden><label for="initiative">Ходить</label><select id="initiative"><option value="0">Первым</option><option value="1">Вторым · с Монеткой</option></select></div>
+<fieldset id="effects"  hidden>
 <legend>Эффекты боя</legend>
 <div>
 <label>Обычные<input type="radio" name="effects" value="normal"></label>
@@ -217,7 +220,7 @@ picker.addEventListener('change',event=>{
  if(event.target.name==='faction')showOpponents(Number(rival.value))
 })
 // The engine advances its own seed while shuffling. Keep the original for replay.
-let dealSeed
+let first=0,dealSeed
 const seedParam=params.get('seed')??''
 const control=/^\d+$/.test(seedParam)&&Number(seedParam)<=0xffffffff?Number(seedParam):undefined
 function newDeal(){
@@ -228,6 +231,7 @@ const effects=document.querySelector('#effects')
 const reducedMotion=shallowRef(params.get('fx')!=='normal')
 let reduceChoice=reducedMotion.value?undefined:false
 if(direct){
+ document.querySelector('#initiative-row').hidden=false
  effects.hidden=false
  const system=matchMedia('(prefers-reduced-motion: reduce)')
  function syncChoice(){
@@ -443,10 +447,11 @@ function reset(line,picking=false){
  }
  if(full)line=undefined
  if(trace&&(full||current.value?.matchId==='base01-full'))window.arenaCommands=[]
- const state=full?fullMatch(faction,dealSeed,opponent):position(index)
+ const state=full?fullMatch(faction,dealSeed,opponent,direct?first:undefined):position(index)
  // Only the Chromium test installs this observer. Never pass private decks to the arena.
  if(full&&!direct)window.__base01Deal?.(dealSeed,state.sides.map(({hand,deck})=>({hand,deck})))
  current.value=line===undefined?state:run(state,positions[index].lines[line])
+ if(full&&direct)scheduleBot(current.value)
 }
 function showPicker(){reset(undefined,true)}
 const leaveDialog=document.querySelector('#leave-match')
@@ -496,6 +501,7 @@ picker.onsubmit=event=>{
  }
  faction=selectedDeck()
  opponent=Number(rival.value)
+ first=Number(picker.elements.initiative.value)
  dealSeed=control??newSeed(dealSeed)
  reset()
 }
