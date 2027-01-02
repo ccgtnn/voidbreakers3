@@ -7,3 +7,5 @@ export const starterCatalog=createCatalog([...legions,...neutral])
 export { starterDecks } from './starter.ts'
 export type { StarterDeck } from './starter.ts'
 export { cardArtUrl } from './art.ts'
+export { pveDecks, pveCatalog, collectibles, PVE_VERSION } from './pve.ts'
+export { pveArtUrl } from './pveArt.ts'

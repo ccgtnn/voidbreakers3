@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {install, installGame, offline} from "../install"
 import { routes, routeHref } from '../../shared/routes'
 import { featuredTiles, utilityTiles } from './entries'
 import mirage from './art/vb2-mirage-20.webp'
@@ -34,10 +35,11 @@ const version = import.meta.env.VITE_GAME_VERSION
         <span class="tile-arrow" aria-hidden="true">›</span>
       </a>
     </nav>
-    <footer class="menu-footer"><span>Версия {{ version }}</span><span>Ранняя разработка</span></footer>
+    <footer class="menu-footer"><span>Версия {{ version }}</span><button v-if="install" class="install" @click="installGame">Установить игру</button><span role="status">{{offline || "Ранняя разработка"}}</span></footer>
   </main>
 </template>
 <style scoped>
+.menu-footer{flex-wrap:wrap;align-items:center;gap:6px}.install{background:#ecc988;color:#151523;border:0;border-radius:9px;padding:11px 13px;font-weight:700;cursor:pointer}
 .menu{width:min(100% - 44px,1100px);margin:auto;position:relative;padding:24px 0 max(28px,env(safe-area-inset-bottom))}
 .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
 .brand{display:inline-flex;align-items:center;gap:9px;font-weight:800;letter-spacing:.12em;font-size:13px;color:#e9e2cf;white-space:nowrap}
