@@ -9,16 +9,18 @@ import {fanatics,fanaticsDeck} from './fanatics.mjs'
 import {tempest,tempestDeck} from './tempest.mjs'
 import {mammoths,mammothDeck} from './mammoths.mjs'
 import {symbiosis,symDeck} from './symbiosis.mjs'
-export const decks=[...data.decks,fanaticsDeck,tempestDeck,mammothDeck,symDeck]
+import {memories,memoryDeck} from './mnemosyne.mjs'
+export const decks=[...data.decks,fanaticsDeck,tempestDeck,mammothDeck,symDeck,memoryDeck]
 export const sunVariant=data.decks.length
 export const stormVariant=sunVariant+1
 export const mammothVariant=stormVariant+1
 export const symVariant=mammothVariant+1
-const parentFaction=new Map([[sunVariant,0],[stormVariant,1],[mammothVariant,2],[symVariant,3]])
+export const memoryVariant=symVariant+1
+const parentFaction=new Map([[sunVariant,0],[stormVariant,1],[mammothVariant,2],[symVariant,3],[memoryVariant,4]])
 export const factionOf=i=>parentFaction.get(i)??i
 const required=new Set([...data.decks.flat(),'VB2-TOKEN-HOUND-PIRATE'])
 const shared=Array.from(required,id=>starterCatalog[id]).filter(Boolean)
-export const catalog=createCatalog([...data.cards,...shared,...fanatics,...tempest,...mammoths,...symbiosis])
+export const catalog=createCatalog([...data.cards,...shared,...fanatics,...tempest,...mammoths,...symbiosis,...memories])
 export const positions=data.positions
 const cardId=n=>String(n).startsWith('VB3-')?n:'VB2-'+String(n).padStart(3,'0')
 export const legal=s=>getLegalActions(catalog,s,s.active)
@@ -200,3 +202,10 @@ export function symPosition(){
  return arranged({top,prefix},'base01-full',symVariant)
 }
 export const symSteps=[['VB3-SYM-04::a1',650],['end',1300],['87:1',500],['end',1050],['VB3-SYM-03::a1',1250],['hit:1:e1',1350]]
+
+export function memoryPosition(){
+ const top=[['VB3-MNE-02','VB3-MNE-03','VB3-MNE-04','VB3-MNE-01'],[69,75,87]]
+ const prefix='end end end 69:0 end VB3-MNE-02:0 end 75:2 end end end VB3-MNE-03:1 end end end 87:1 end'
+ return arranged({top,prefix},'base01-full',memoryVariant)
+}
+export const memorySteps=[['VB3-MNE-04',1200],['hit:0:e1',2450],['hit:1:e1',1650]]

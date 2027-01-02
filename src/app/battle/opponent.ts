@@ -48,6 +48,29 @@ export function chooseOpponent(view:BattleView,actions:readonly Command[],catalo
      return best
     }
    }
+   if(d.id==='VB3-MNE-04'&&e?.kind==='sequence'){
+    // Price the sweep before the death triggers refill the board.
+    let swing=0,pings=0
+    for(const side of [own,enemy] as const){
+     const hit=e.effects.find(x=>x.kind==='damage'&&x.scope===(side===own?'allyUnits':'enemyUnits'))
+     if(hit?.kind!=='damage')continue
+     for(const unit of view.fighters[side].board){
+      if(!unit)continue
+      const hp=unit.health+unit.armor,loss=hit.amount+Number(unit.marked)
+      const dies=!unit.ward&&loss>=hp
+      let score=unit.ward?1:Math.min(hp,loss)
+      if(dies){
+       score+=unit.attack
+       if(unit.cardId==='VB3-MNE-02')score-=4
+       if(unit.cardId==='VB3-MNE-03')score-=8
+       if(side===own&&unit.cardId==='VB3-MNE-01')pings++
+      }
+      swing+=side===own?-score:score
+     }
+    }
+    if(pings>=view.fighters[enemy].health+view.fighters[enemy].armor)return 990
+    return swing>0?Math.min(95,30+4*swing):-1
+   }
    if(e?.kind==='armorShot'&&a.target?.side===enemy){
     const spent=Math.min(e.cap,view.fighters[own].armor),power=e.amount+spent
     const t=a.target

@@ -37,7 +37,7 @@ test('Bot finds lethal mutation and protects a growing host before trading',()=>
 })
 test('Symbiosis keeps ten pairs and the original faction restriction',()=>{
  const list=decks[symVariant]
- assert.equal(new Set(decks.flat()).size,66)
+ assert.equal(new Set(decks.slice(0,symVariant+1).flat()).size,66)
  assert.equal(list.length,20)
  assert.equal(new Set(list).size,10)
  for(const id of list)assert.equal(list.filter(c=>c===id).length,2)
