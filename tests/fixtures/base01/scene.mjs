@@ -185,7 +185,7 @@ export const deathPosition=()=>run(meleePosition(),'220::e1')
 export const deathLine='hit:1:e1'
 
 // College against Free Legions, seed 46. The earlier legal magic bolt removes
-// the middle pirate, not the whole row. The bot played every preparation turn.
+// a pirate, not the whole row. The bot played every preparation turn.
 export function frostPosition(){
  let state=fullMatch(1,46,2)
  for(let i=0;i<4;i++){

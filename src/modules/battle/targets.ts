@@ -17,6 +17,12 @@ export function units(b:BattleState,side:Side):UnitTarget[]{
   return SLOTS.flatMap(slot=>{const u=b.sides[side].board[slot];return u&&u.health>0?[unitRef(side,slot,u)]:[]})
 }
 export const vacant=(b:BattleState,side:Side)=>SLOTS.filter(slot=>b.sides[side].board[slot]===null)
+// The visible front row is 0–3 for side 0 and 4–7 for side 1.
+export function autoSummonSlot(b:BattleState,side:Side):Slot|undefined{
+  const free=vacant(b,side)
+  const front=side===0?0:1
+  return free.find(slot=>rowOf(slot)===front)??free[0]
+}
 export function aims(b:BattleState,side:Side,aim:Aim):Target[]{
   const enemy=other(side)
   if(aim==='markedEnemyUnit')return units(b,enemy).filter(t=>unitAt(b,t)!.marked)
