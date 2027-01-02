@@ -3,7 +3,7 @@ import type { CharacterTarget, Side, Slot, UnitTarget } from '../../shared/contr
 import type { CardId, Catalog } from '../../shared/contracts/cards.ts'
 import { characterView, emit, unitView } from './events.ts'
 import { hero, unitAt, unitRef, units } from './targets.ts'
-import type { BattleState } from './state.ts'
+import type { BattleState, Unit } from './state.ts'
 export function buffStats(b:BattleState,t:UnitTarget,attack:number,health:number,source?:UnitTarget):void{
   const u=unitAt(b,t)
   if(!u||u.health<=0)return
@@ -65,7 +65,7 @@ export function summon(c:Catalog,b:BattleState,side:Side,id:CardId,slot:Slot):Un
   const card=c[id]
   if(card?.kind!=='unit'||b.sides[side].board[slot]!==null)throw Error('Invalid summon')
   const rush=card.keywords?.includes('rush')??false,charge=card.keywords?.includes('charge')??false
-  const u={uid:b.nextUid++,cardId:id,attack:card.attack,health:card.health,maxHealth:card.health,armor:0,ward:card.keywords?.includes('ward')??false,canAttack:rush||charge,heroRestricted:rush&&!charge,frozenUntil:0,marked:false}
+  const u:Unit={uid:b.nextUid++,cardId:id,attack:card.attack,health:card.health,maxHealth:card.health,armor:0,ward:card.keywords?.includes('ward')??false,canAttack:rush||charge,heroRestricted:rush&&!charge,frozenUntil:0,marked:false,...(card.keywords?.includes('flurry')?{flurry:true}:{})}
   b.sides[side].board[slot]=u
   const target=unitRef(side,slot,u);emit(b,{kind:'summon',side,cardId:id,target});return target
 }

@@ -7,7 +7,16 @@ export const SLOTS = [0,1,2,3,4,5,6,7] as const
 export const ROWS = [[0,1,2,3],[4,5,6,7]] as const
 export const other = (side: Side): Side => side === 0 ? 1 : 0
 export const rowOf = (slot: Slot): Row => slot < 4 ? 0 : 1
+// The rows are drawn top-to-bottom on both sides. Front faces the center.
+export const frontRow = (side: Side): Row => side === 0 ? 0 : 1
 export const columnOf = (slot: Slot): number => slot % 4
+/** M06 experiment: same-column living front unit, if this slot is in the rear. */
+export function coveringSlot(side:Side,slot:Slot,board:readonly ({health:number}|null)[]):Slot|undefined{
+  const front=side===0?0:1
+  if(rowOf(slot)===front)return
+  const candidate=(front*4+columnOf(slot)) as Slot
+  return (board[candidate]?.health??0)>0?candidate:undefined
+}
 export type HeroTarget = { readonly kind: 'hero'; readonly side: Side }
 export type UnitTarget = { readonly kind: 'unit'; readonly side: Side; readonly slot: Slot; readonly uid: UnitId }
 export type RowTarget = { readonly kind: 'row'; readonly side: Side; readonly row: Row }
@@ -19,6 +28,7 @@ export interface BattleRules {
   readonly openingHand: number
   readonly maxMana: number
   readonly handLimit: number
+  readonly cover?: boolean
 }
 export const DEFAULT_RULES: BattleRules = Object.freeze({version:'vb3-core-v1',heroHealth:24,openingHand:3,maxMana:10,handLimit:10})
 export interface BattleSetup {
@@ -47,6 +57,9 @@ export interface UnitView extends CharacterView {
   readonly frozenUntil: number
   readonly ward: boolean
   readonly marked: boolean
+  /** Present only for units with Flurry; attacks spent in their current/last turn. */
+  readonly flurry?: true
+  readonly attacksUsed?: number
 }
 export interface HandCard { readonly uid: number; readonly cardId: CardId }
 export interface FighterView extends CharacterView {
@@ -64,7 +77,7 @@ export type EventBody =
   | { readonly kind: 'attack'; readonly side: Side; readonly source: UnitTarget; readonly target: CharacterTarget }
   | { readonly kind: 'armorSpent'; readonly side: Side; readonly target: HeroTarget; readonly amount: number; readonly before: CharacterView; readonly after: CharacterView }
   | { readonly kind: 'damage' | 'heal' | 'armor'; readonly side: Side; readonly source?: UnitTarget; readonly target: CharacterTarget; readonly amount: number; readonly before: CharacterView; readonly after: CharacterView }
-  | { readonly kind: 'wardBreak' | 'ward' | 'freeze' | 'buff' | 'mark'; readonly side: Side; readonly source?: UnitTarget; readonly target: UnitTarget; readonly before: UnitView; readonly after: UnitView }
+  | { readonly kind: 'wardBreak' | 'ward' | 'freeze' | 'buff' | 'mark' | 'flurry'; readonly side: Side; readonly source?: UnitTarget; readonly target: UnitTarget; readonly before: UnitView; readonly after: UnitView }
   | { readonly kind: 'turn'; readonly side: Side; readonly turn: number; readonly mana: number }
   | { readonly kind: 'fatigue'; readonly side: Side; readonly amount: number }
   | { readonly kind: 'finish'; readonly side: Side; readonly winner: Winner; readonly reason: 'lethal' | 'concede' }

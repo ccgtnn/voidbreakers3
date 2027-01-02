@@ -34,9 +34,11 @@ export function sweep(c:Catalog,b:BattleState,budget:Resolution):void{
   }
   finish(b,b.active,'lethal')
 }
-function listeners(c:Catalog,b:BattleState,side:Side,budget:Resolution,on:'turnStart'|'turnEnd'){
+function listeners(c:Catalog,b:BattleState,side:Side,budget:Resolution,on:'turnStart'|'turnEnd'|'enemyTurnEnd'){
   for(const source of units(b,side)){
     const u=unitAt(b,source);if(!u||u.health<=0)continue
+    const card=c[u.cardId]
+    if(on==='enemyTurnEnd'&&(card?.kind!=='unit'||!card.abilities.some(a=>a.on===on)))continue
     trigger({catalog:c,state:b,side,source,budget},u.cardId,on);sweep(c,b,budget)
     if(b.winner!==null)break
   }
@@ -44,7 +46,7 @@ function listeners(c:Catalog,b:BattleState,side:Side,budget:Resolution,on:'turnS
 export function begin(c:Catalog,b:BattleState,side:Side,budget:Resolution,drawCard=true){
   b.active=side;b.playedThisTurn=false;b.turn++;const f=b.sides[side]
   f.turns++;f.maxMana=Math.min(b.rules.maxMana,f.maxMana+1);f.mana=f.maxMana
-  for(const u of f.board)if(u){u.canAttack=true;u.heroRestricted=false}
+  for(const u of f.board)if(u){u.canAttack=true;u.heroRestricted=false;delete u.attacksUsed}
   emit(b,{kind:'turn',side,turn:b.turn,mana:f.mana})
   if(drawCard)draw(c,b,side)
   sweep(c,b,budget)
@@ -52,6 +54,9 @@ export function begin(c:Catalog,b:BattleState,side:Side,budget:Resolution,drawCa
 }
 export function end(c:Catalog,b:BattleState,side:Side,budget:Resolution){
   listeners(c,b,side,budget,'turnEnd')
+  // Opponent end-of-turn reactions see frozen units before thaw. A final
+  // blow or lethal active-side ability stops further listeners.
+  if(b.winner===null)listeners(c,b,other(side),budget,'enemyTurnEnd')
   const f=b.sides[side]
   if(f.temporaryMana){f.mana-=f.temporaryMana;delete f.temporaryMana}
   for(const u of b.sides[side].board)if(u&&u.frozenUntil&&b.sides[side].turns>=u.frozenUntil)u.frozenUntil=0
