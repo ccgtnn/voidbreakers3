@@ -2,10 +2,12 @@
 import {statTone} from './statTone'
 import type { UnitView } from '../../shared/contracts/battle.ts'
 import type { CardDefinition } from '../../shared/contracts/cards.ts'
-import {ref,watch} from 'vue'
+import {computed,ref,watch} from 'vue'
 import type {Cue} from './fx/plan'
 const portrait=ref<HTMLElement>()
-const props=defineProps<{gain?:Cue;unit:UnitView;card:CardDefinition;url?:string;fxVariant?:'classic'|'hunt';frostVariant?:'classic'|'frost'}>()
+const props=defineProps<{gain?:Cue;active?:boolean;unit:UnitView;card:CardDefinition;url?:string;fxVariant?:'classic'|'hunt';frostVariant?:'classic'|'frost'}>()
+const remaining=computed(()=>props.active&&props.unit.canAttack&&!props.unit.frozenUntil&&props.unit.attack>0
+ ?2-(props.unit.attacksUsed??0):0)
 watch(()=>props.gain,(cue,_,cleanup)=>{
  const node=portrait.value
  if(!cue||!node?.animate)return
@@ -33,7 +35,7 @@ watch(()=>props.gain,(cue,_,cleanup)=>{
   </i>
   <span v-if="card.kind==='unit'&&card.keywords?.includes('taunt')" class="unit-guard" title="Провокация">Провок.</span>
   <span v-if="unit.marked" class="unit-mark" :class="{'hunt-mark':fxVariant!=='classic'}" aria-label="Метка" title="Метка. Каждое попадание наносит существу на 1 урон больше. Метки не складываются">{{fxVariant==='classic'?'Метка':''}}</span>
-  <span v-if="unit.flurry" class="unit-flurry" title="Шквал: может атаковать дважды за ход">Шквал</span>
+  <span v-if="unit.flurry" class="unit-flurry" :data-attacks-left="remaining" :title="'Шквал: две атаки за ход'+(active?'. Осталось: '+remaining:'')">Шквал{{remaining?' · '+remaining:''}}</span>
   <b class="unit-atk" :class="statTone(unit.attack,card.kind==='unit'?card.attack:unit.attack)">{{unit.attack}}</b><b class="unit-hp" :class="statTone(unit.health,card.kind==='unit'?card.health:unit.maxHealth)">{{Math.max(0,unit.health)}}</b>
   <small v-if="unit.armor" class="unit-armor">{{unit.armor}}</small>
  </div>

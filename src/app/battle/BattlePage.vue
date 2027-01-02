@@ -3,7 +3,7 @@ import { computed, onUnmounted, ref, shallowRef } from 'vue'
 import { startBattle, dispatch, project, getLegalActions } from '../../modules/battle'
 import type { BattleState } from '../../modules/battle'
 import { draft, playable, template } from './pveDraft'
-import { pveCatalog, pveDecks, PVE_VERSION, CARD_CATALOG_VERSION, pveArtUrl, starterCatalog, starterDecks } from '../../modules/cards'
+import { pveCatalog, pveDecks, PVE_VERSION, CARD_CATALOG_VERSION, pveArtUrl, starterCatalog, starterDecks, flurryTrialCatalog, flurryTrialDecks, FLURRY_TRIAL_VERSION } from '../../modules/cards'
 import { BattleArena, opponentDelay } from '../../modules/battle-view'
 import type { BattleView, Command } from '../../shared/contracts/battle'
 import { chooseOpponent } from './opponent'
@@ -12,36 +12,43 @@ const props=defineProps<{ reducedMotion:boolean; fight?:CampaignFight }>()
 const emit=defineEmits<{ finish:[BattleView]; leave:[string, boolean]; restart:[string] }>()
 const fight=props.fight // keyed by matchId for the lifetime of this page
 const classic=ref(!!fight)
+const trial=ref(false)
+const decks=computed(()=>trial.value?flurryTrialDecks:pveDecks)
 const faction=ref(template.value%8)
+const deckChoices=computed(()=>trial.value?[faction.value===3?11:7]:[faction.value,faction.value+8])
 const first=ref<0|1>(0)
 const enemy=ref(faction.value===0?1:0)
-const rivals=computed(()=>pveDecks.map((d,i)=>({...d,i})).filter(d=>d.i%8!==faction.value))
+const rivals=computed(()=>decks.value.map((d,i)=>({...d,i})).filter(d=>d.i%8!==faction.value))
 function changeFaction(){
  if(enemy.value%8===faction.value) enemy.value=rivals.value[0]!.i
 }
+function changeTrial(){
+ faction.value=trial.value?7:template.value%8
+ enemy.value=faction.value===0?1:0
+}
 const custom=ref(false)
 let seed=0
-const portrait=(id:string)=>pveDecks.find(d=>d.id===id)?.art ?? (id==='hounds'?'vb2-004':'vb2-015')
+const portrait=(id:string)=>decks.value.find(d=>d.id===id)?.art ?? (id==='hounds'?'vb2-004':'vb2-015')
 const state=shallowRef<BattleState>()
 const selectedDeck=ref(0),busy=ref(false),error=ref('')
 let timer:ReturnType<typeof setTimeout>|undefined,serial=0,botSteps=0
 const playerDeck=computed(()=>{
  if(fight) return fight.player
  if(classic.value) return starterDecks[selectedDeck.value]!
- const d=pveDecks[selectedDeck.value]!
+ const d=decks.value[selectedDeck.value]!
  return custom.value ? {...d, name:'Моя · '+d.name, cards:draft(selectedDeck.value)} : d
 })
-const catalog=computed(()=>classic.value?starterCatalog:pveCatalog)
-const enemyDeck=computed(()=>fight?.enemy ?? (classic.value?starterDecks[1-selectedDeck.value]!:pveDecks[enemy.value]!))
+const catalog=computed(()=>classic.value?starterCatalog:trial.value?flurryTrialCatalog:pveCatalog)
+const enemyDeck=computed(()=>fight?.enemy ?? (classic.value?starterDecks[1-selectedDeck.value]!:decks.value[enemy.value]!))
 const view=computed(()=>state.value?project(state.value,0):undefined)
 const actions=computed(()=>state.value&&!busy.value?getLegalActions(catalog.value,state.value,0):[])
 function clearTimer(){if(timer!==undefined)clearTimeout(timer);timer=undefined;serial++;busy.value=false}
 function start(index=selectedDeck.value,legacy=classic.value,edited=custom.value,replay=false){
- if(fight || (edited && !playable(index)))return
+ if(fight || (edited && (trial.value || !playable(index))))return
  classic.value=legacy;custom.value=edited
  clearTimer();selectedDeck.value=index;error.value='';botSteps=0
  if(!replay) seed=crypto.getRandomValues(new Uint32Array(1))[0]!
- state.value=startBattle(catalog.value,{matchId:'match-'+Date.now()+'-'+seed,catalogVersion:legacy?CARD_CATALOG_VERSION:PVE_VERSION,seed,
+ state.value=startBattle(catalog.value,{matchId:'match-'+Date.now()+'-'+seed,catalogVersion:legacy?CARD_CATALOG_VERSION:trial.value?FLURRY_TRIAL_VERSION:PVE_VERSION,seed,
   ...(legacy?{}:{coinOpeningFirst:first.value}),decks:[playerDeck.value.cards,enemyDeck.value.cards]})
  scheduleBot()
 }
@@ -91,11 +98,14 @@ onUnmounted(clearTimer)
  </BattleArena>
  <main v-else class="battle-select">
   <a class="pick-back" href="#/">← Главное меню</a>
-  <a class="pick-back editor-link" href="#/decks">Мои колоды →</a>
-  <h1>Сражение</h1><p class="pick-subtitle">База 02 · 8 фракций · 16 колод</p>
+  <a v-if="!trial" class="pick-back editor-link" href="#/decks">Мои колоды →</a>
+  <h1>Сражение</h1><p class="pick-subtitle">{{trial?'База 03 · эксперимент':'База 02 · 8 фракций · 16 колод'}}</p>
+  <label class="trial-switch"><input v-model="trial" type="checkbox" @change="changeTrial"> <strong>Испытание Шквала</strong></label>
+  <p v-if="trial" class="trial-note">Две пробные карты с временными артами. 20 карт в колоде, обычные правила и ИИ. Сохранённые составы не меняются.</p>
   <label>Моя фракция
    <select v-model="faction" @change="changeFaction">
-    <option v-for="(d,i) in pveDecks.slice(0,8)" :key="d.id" :value="i">{{d.factionName}}</option>
+    <template v-if="trial"><option :value="7">Безупречные</option><option :value="3">Поросль</option></template>
+    <template v-else><option v-for="(d,i) in pveDecks.slice(0,8)" :key="d.id" :value="i">{{d.factionName}}</option></template>
    </select>
   </label>
   <label>Противник
@@ -109,18 +119,18 @@ onUnmounted(clearTimer)
     <option :value="1">Хожу вторым · +1 карта и Монетка</option>
    </select>
   </label>
-  <template v-for="i in [faction,faction+8]" :key="i">
+  <template v-for="i in deckChoices" :key="i">
    <button class="pve-choice" @click="start(i,false,false)">
-    <img :src="pveArtUrl(pveDecks[i]!.art)" alt="">
-    <span class="deck-choice-info"><strong>{{pveDecks[i]!.name}}</strong><span>{{pveDecks[i]!.description}}</span><small>Начать бой →</small></span>
+    <img :src="pveArtUrl(decks[i]!.art)" alt="">
+    <span class="deck-choice-info"><strong>{{decks[i]!.name}}</strong><span>{{decks[i]!.description}}</span><small>Начать бой →</small></span>
    </button>
-   <div class="custom">
+   <div v-if="!trial" class="custom">
     <a href="#/decks" @click="template=i">Состав и изменения</a>
     <button v-if="draft(i)!==pveDecks[i]!.cards" :disabled="!playable(i)" @click="start(i,false,true)">{{playable(i)?'Играть своей':'Черновик · '+draft(i).length+'/20'}}</button>
    </div>
   </template>
-  <h2>Учебные бои</h2>
-  <button v-for="(deck,i) in starterDecks" :key="deck.id" class="deck-choice" @click="start(i,true,false)">
+  <h2 v-if="!trial">Учебные бои</h2>
+  <button v-for="(deck,i) in trial?[]:starterDecks" :key="deck.id" class="deck-choice" @click="start(i,true,false)">
    <img :src="pveArtUrl(i===0?'vb2-004':'vb2-015')" alt="">
    <span class="deck-choice-info"><strong>{{deck.name}}</strong><span>{{deck.description}}</span><small>{{deck.cards.length}} карт · Начать бой</small></span>
   </button>
@@ -130,6 +140,7 @@ onUnmounted(clearTimer)
 .battle-select{max-width:530px;margin:auto;padding:18px 20px 40px;min-height:100dvh;background:radial-gradient(ellipse at 50% 0,#45414b55,transparent 55%)}
 .pick-back{display:inline-flex;min-height:44px;align-items:center;color:#dfc78f;font-size:14px}.battle-select h1{font:500 44px/1.1 Georgia,serif;margin:22px 0 5px;color:#fff1d9}.pick-subtitle{color:#b8b4b1;margin:0 0 25px}:is(.deck-choice,.pve-choice){position:relative;isolation:isolate;width:100%;min-height:184px;display:flex;align-items:end;text-align:left;overflow:hidden;border:1px solid #bc9664;border-radius:14px;background:#20242c;color:#fff0d5;margin-bottom:15px;cursor:pointer;box-shadow:0 8px 26px #0007}:is(.deck-choice,.pve-choice) img{position:absolute;z-index:-2;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 33%}:is(.deck-choice,.pve-choice):after{content:'';position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,#10131be8,#11172270 68%,transparent),linear-gradient(0deg,#050608d9,transparent 75%)}.deck-choice-info{display:grid;gap:6px;padding:20px 14px;width:75%;text-shadow:0 1px 4px #000}.deck-choice-info strong{font:600 27px/1 Georgia,serif}.deck-choice-info span{line-height:1.25;font-size:13px;color:#e6dbcb}.deck-choice-info small{font-size:12px;color:#efce8b;margin-top:8px}:is(.deck-choice,.pve-choice):active{filter:brightness(1.2)}
 .editor-link{float:right}
+.trial-switch{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border:1px solid #826d4d;border-radius:9px;background:#24252b}.trial-switch input{width:22px;height:22px;accent-color:#c7a567}.trial-switch strong{font-size:15px}.trial-note{color:#cfbfa5;font-size:13px;line-height:1.45;margin:-4px 0 16px}
 label{display:grid;gap:5px;color:#dfc78f;font-size:13px;margin-bottom:14px}
 select,.custom button{background:#1c232f;border:1px solid #826d4d;color:#f8e4c4;border-radius:9px;padding:8px;min-height:44px;min-width:0;width:100%;font-size:15px}
 .custom{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;margin:-12px 0 18px}
