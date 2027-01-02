@@ -18,6 +18,12 @@ export const rarities = {
 }
 
 export function factionName(id: string) {
+  if (id === 'sun') return 'Орден Солнца'
+  if (id === 'growth') return 'Поросль'
+  if (id === 'arcanum') return 'Арканум'
+  if (id === 'mirage') return 'Мираж'
+  if (id === 'cult') return 'Культ Бездны'
+  if (id === 'flawless') return 'Безупречные'
   if (id === 'neutral') return 'Нейтральные'
   if (id === 'college') return 'Коллегия стихий'
   if (id === 'legions') return 'Вольные легионы'

@@ -1,3 +1,4 @@
+import './app/install'
 import { createApp } from 'vue'
 import App from './app/App.vue'
 import './style.css'
