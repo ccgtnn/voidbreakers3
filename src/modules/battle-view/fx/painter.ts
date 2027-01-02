@@ -1,3 +1,4 @@
+import {blade,dart,venom} from './venom'
 import {ordnance} from './ordnance'
 import {thunder} from './thunder'
 import {ascend} from './ascension'
@@ -165,7 +166,10 @@ export function paint(s:Scene,c:Cue,t:number,anchors:Anchors,images:Portraits,co
  if(!p)return
  const {g}=s,from=c.from?anchors.get(c.from):undefined,r=p.r,[,mid,hi]=colors[c.tint]
  g.save()
- if((c.kind==='shell'||c.kind==='rail')&&from){
+ if(c.kind==='huntShot'&&c.blade)blade(s,p,t*c.duration,c.blade)
+ else if(c.kind==='dart'&&from)dart(s,from,p,t)
+ else if((c.kind==='cobra'||c.kind==='acid')&&from)venom(s,from,p,t*c.duration,c.kind==='cobra')
+ else if((c.kind==='shell'||c.kind==='rail')&&from){
   ordnance(s,anchors.get('plate:'+c.from!)??from,p,t*c.duration,contact,c.kind==='rail')
  }else if(c.kind==='thunder')thunder(s,p,t,!!c.strong)
  else if(c.kind==='buff'){

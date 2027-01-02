@@ -1,3 +1,4 @@
+import { BLADE_CONTACT, BLADE_GAP, VENOM_CONTACT } from './venom.ts'
 import type { BattleEvent, BattleView, CharacterTarget, UnitTarget } from '../../../shared/contracts/battle.ts'
 import type { Catalog, Effect } from '../../../shared/contracts/cards.ts'
 import { LANDING_MS, type Landing } from './landing.ts'
@@ -5,11 +6,11 @@ import { targetKey } from '../eventFeedback.ts'
 import { frostFeedback, frostState, type FrostState, type FrostVariant, type FrostCueKind } from './frost.ts'
 
 export type Tint='ice'|'flame'|'gold'|'grove'|'violet'|'blight'|'steel'
-export type CueKind=FrostCueKind|'shell'|'rail'|'thunder'|'lifeStream'|'fireball'|'vortex'|'strike'|'bolt'|'impact'|'summon'|'death'|'heal'|'armor'|'wardBreak'|'ward'|'freeze'|'buff'|'markLock'|'huntShot'|'huntHit'|'huntWard'|'huntDeath'|'meleeWard'
+export type CueKind=FrostCueKind|'dart'|'acid'|'cobra'|'shell'|'rail'|'thunder'|'lifeStream'|'fireball'|'vortex'|'strike'|'bolt'|'impact'|'summon'|'death'|'heal'|'armor'|'wardBreak'|'ward'|'freeze'|'buff'|'markLock'|'huntShot'|'huntHit'|'huntWard'|'huntDeath'|'meleeWard'
 export type FxVariant='classic'|'hunt'
 export type MeleeVariant='classic'|'melee'
 export type DeathVariant='classic'|'fracture'
-export interface Cue { kind:CueKind; at:string; from?:string; uid?:number; targetUid?:number; tint:Tint; start:number; duration:number; seed:number; gainAttack?:number; gainHealth?:number; armorBroken?:boolean; strong?:boolean; marked?:boolean; melee?:boolean; fracture?:boolean; maskHealth?:boolean; side?:number }
+export interface Cue { kind:CueKind; blade?:1|-1; at:string; from?:string; uid?:number; targetUid?:number; tint:Tint; start:number; duration:number; seed:number; gainAttack?:number; gainHealth?:number; armorBroken?:boolean; strong?:boolean; marked?:boolean; melee?:boolean; fracture?:boolean; maskHealth?:boolean; side?:number }
 type HitEvent=BattleEvent & {kind:'damage'|'wardBreak';target:UnitTarget}
 export interface HuntSequence { kind:'shots'; target:UnitTarget; contacts:readonly {event:HitEvent;at:number}[]; settleAt:number; deathAt?:number }
 export interface MeleeSequence {
@@ -71,6 +72,9 @@ export function planFeedback(events:readonly BattleEvent[],landing?:Landing,opti
  const play=events.find(e=>e.kind==='play')
  const target=play?.target?.kind==='unit'?play.target:undefined
  const hitEvents=target?events.filter((e):e is HitEvent=>(e.kind==='damage'||e.kind==='wardBreak')&&sameUnit(e.target,target)):[]
+ const blades=play?.cardId==='VB3-VEN-04'
+ const travel=blades?BLADE_CONTACT:HUNT_TRAVEL
+ const gap=blades?BLADE_GAP:HUNT_GAP
  const card=play&&options.catalog?.[play.cardId]
  const squall=play?.cardId==='VB3-AIR-03'
  const storm=play?.cardId==='VB3-AIR-04'
@@ -83,7 +87,7 @@ export function planFeedback(events:readonly BattleEvent[],landing?:Landing,opti
  let hunt:HuntSequence|undefined
  if(enhanced&&target&&play?.slot===undefined&&hitEvents.length&&
    (hitEvents.length>1||card?.kind==='spell'&&chosenHits(card.effect)>1)){
-  const contacts=hitEvents.map((event,i)=>({event,at:effectStart+HUNT_TRAVEL+i*HUNT_GAP}))
+  const contacts=hitEvents.map((event,i)=>({event,at:effectStart+travel+i*gap}))
   const last=contacts.at(-1)!.at
   const deathAt=events.some(e=>e.kind==='death'&&sameUnit(e.target,target))?last+DEATH_DELAY:undefined
   hunt={kind:'shots',target,contacts,settleAt:deathAt??last,deathAt}
@@ -94,6 +98,20 @@ export function planFeedback(events:readonly BattleEvent[],landing?:Landing,opti
  const contactById=new Map(hunt?.contacts.map(c=>[c.event.id,c.at])??[])
  const push=(e:BattleEvent,c:Omit<Cue,'seed'>)=>{
   if(cues.length<MAX_CUES)cues.push({...c,seed:(e.revision*19+e.index*7)%257})
+ }
+ // Only end-of-turn triggers qualify. A normal attack by the same unit stays melee.
+ const venomHits=new Set<string>()
+ if(!play&&!attack&&enhanced&&options.before&&!events.some(e=>e.kind==='attack')){
+  for(const e of events){
+   if((e.kind!=='damage'&&e.kind!=='wardBreak')||e.source?.kind!=='unit')continue
+   const caster=options.before.fighters[e.source.side].board[e.source.slot]
+   if(!caster||caster.uid!==e.source.uid)continue
+   const kind=caster.cardId==='VB3-VEN-01'?'cobra':caster.cardId==='VB3-VEN-02'?'acid':undefined
+   if(!kind)continue
+   contact=VENOM_CONTACT
+   venomHits.add(e.id)
+   push(e,{kind,at:targetKey(e.target),from:targetKey(e.source),tint:'blight',start:0,duration:contact+520})
+  }
  }
  for(const e of events){
   if(e.kind==='attack'){
@@ -126,9 +144,14 @@ export function planFeedback(events:readonly BattleEvent[],landing?:Landing,opti
     contact=hunt.contacts[0]!.at
     for(const [i,hit] of hunt.contacts.entries()){
      const strong=i===hunt.contacts.length-1&&hunt.deathAt!==undefined
-     push(hit.event,{kind:'huntShot',from,at:targetKey(hunt.target),targetUid:hunt.target.uid,tint:'gold',start:hit.at-HUNT_TRAVEL,duration:HUNT_TRAVEL,strong})
+     push(hit.event,{kind:'huntShot',from,at:targetKey(hunt.target),targetUid:hunt.target.uid,tint:'gold',start:hit.at-travel,duration:blades?travel+355:travel,blade:blades?(i===0?1:-1):undefined,strong})
     }
     continue
+   }
+   if(enhanced&&e.cardId==='VB3-VEN-03'&&target){
+    contact=HUNT_LOCK
+    push(e,{kind:'dart',from,at:targetKey(target),tint:'blight',start:0,duration:contact})
+    if(!markEvent)continue
    }
    if(markEvent&&target){
     contact=effectStart+HUNT_LOCK
@@ -199,7 +222,7 @@ export function planFeedback(events:readonly BattleEvent[],landing?:Landing,opti
      push(e,{kind:'heal',at:destination,tint:'grove',start:at,duration:740,strong:amount>=3})
      continue
     }
-    if(e.kind==='damage'&&(storm||cues.some(c=>c.kind==='fireball'||c.kind==='vortex')))continue
+    if(e.kind==='damage'&&(venomHits.has(e.id)||storm||cues.some(c=>c.kind==='fireball'||c.kind==='vortex')))continue
     push(e,{kind:e.kind==='damage'?'impact':e.kind,at:targetKey(e.target),tint:squall?'ice':tintFor(e.kind),start:at,duration:e.kind==='damage'?390:520})
    }
   }else if(e.kind==='wardBreak'||e.kind==='ward'||e.kind==='freeze'||e.kind==='buff'){
