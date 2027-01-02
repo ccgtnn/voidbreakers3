@@ -1,7 +1,8 @@
 name: Deploy Pages
 on:
   push:
-    branches: [release/vb3-pwa-54]
+    branches: [main]
+    paths: [".github/releases/base02-pwa.txt"]
   workflow_dispatch:
 permissions:
   contents: read
