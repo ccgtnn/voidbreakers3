@@ -25,6 +25,6 @@ defineProps<{remaining:number}>()
 .flurry-rest .wind-first{opacity:.4;animation:none;transform:rotate(33deg)}
 .flurry-rest .wind-second{animation:none;transform:rotate(213deg)}
 @keyframes flurry-orbit{from{transform:rotate(var(--phase))}to{transform:rotate(calc(var(--phase) + 360deg))}}
-:global(.reduced-fx) .wind-stream,:global(.reduce-motion) .wind-stream{animation:none;transform:rotate(var(--phase));transition:none}
+:global(.reduced-fx .flurry-vortex .wind-stream),:global(.reduce-motion .flurry-vortex .wind-stream){animation:none;transform:rotate(var(--phase));transition:none}
 @media(prefers-reduced-motion:reduce){.wind-stream{animation:none;transform:rotate(var(--phase));transition:none}}
 </style>
