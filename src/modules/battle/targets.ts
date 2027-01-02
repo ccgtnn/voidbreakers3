@@ -1,4 +1,4 @@
-import { other, rowOf, SLOTS } from '../../shared/contracts/battle.ts'
+import { coveringSlot, other, rowOf, SLOTS } from '../../shared/contracts/battle.ts'
 import type { CharacterTarget, Side, Slot, Target, UnitTarget } from '../../shared/contracts/battle.ts'
 import type { Aim, Catalog } from '../../shared/contracts/cards.ts'
 import type { BattleState, Unit } from './state.ts'
@@ -17,6 +17,12 @@ export function units(b:BattleState,side:Side):UnitTarget[]{
   return SLOTS.flatMap(slot=>{const u=b.sides[side].board[slot];return u&&u.health>0?[unitRef(side,slot,u)]:[]})
 }
 export const vacant=(b:BattleState,side:Side)=>SLOTS.filter(slot=>b.sides[side].board[slot]===null)
+// The visible front row is 0–3 for side 0 and 4–7 for side 1.
+export function autoSummonSlot(b:BattleState,side:Side):Slot|undefined{
+  const free=vacant(b,side)
+  const front=side===0?0:1
+  return free.find(slot=>rowOf(slot)===front)??free[0]
+}
 export function aims(b:BattleState,side:Side,aim:Aim):Target[]{
   const enemy=other(side)
   if(aim==='markedEnemyUnit')return units(b,enemy).filter(t=>unitAt(b,t)!.marked)
@@ -32,7 +38,15 @@ export function attackTargets(c:Catalog,b:BattleState,side:Side,source:UnitTarge
   const u=unitAt(b,source)
   if(!u||source.side!==side||!u.canAttack||u.frozenUntil!==0||u.attack<=0||u.health<=0)return []
   const foes=units(b,other(side)),guards=foes.filter(t=>{const def=unitAt(b,t),card=def&&c[def.cardId];return card?.kind==='unit'&&card.keywords?.includes('taunt')})
-  return guards.length?guards:[...foes,...(!u.heroRestricted?[hero(other(side))]:[])]
+  if(!b.rules.cover)return guards.length?guards:[...foes,...(!u.heroRestricted?[hero(other(side))]:[])]
+  const enemy=other(side),board=b.sides[enemy].board
+  // A covered taunt remains meaningful: its adjacent front guard must be cleared first.
+  if(guards.length){
+    const slots=new Set(guards.map(t=>coveringSlot(enemy,t.slot,board)??t.slot))
+    return foes.filter(t=>slots.has(t.slot))
+  }
+  const exposed=foes.filter(t=>coveringSlot(enemy,t.slot,board)===undefined)
+  return [...exposed,...(!u.heroRestricted?[hero(enemy)]:[])]
 }
 export function rowUnits(b:BattleState,t:Target|undefined):UnitTarget[]{
   return t?.kind==='row'?units(b,t.side).filter(u=>rowOf(u.slot)===t.row):[]

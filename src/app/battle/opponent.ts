@@ -23,7 +23,10 @@ export function chooseOpponent(view:BattleView,actions:readonly Command[],catalo
   if(a.kind==='attack'){
    const u=view.fighters[own].board[a.source.slot],v=value(a.target)
    if(!u||!v)return -10000
-   if(a.target.kind==='hero')return u.attack>=v.health+v.armor?1000:38+u.attack
+   if(a.target.kind==='hero'){
+    const strikes=u.flurry?2-(u.attacksUsed??0):1
+    return u.attack*strikes>=v.health+v.armor?1000:38+u.attack
+   }
    const foe=view.fighters[enemy].board[a.target.slot]
    if(!foe)return -10000
    return 32+(u.attack>=foe.health+foe.armor?18:0)+(u.health>foe.attack?8:0)
@@ -45,6 +48,14 @@ export function chooseOpponent(view:BattleView,actions:readonly Command[],catalo
    // Preserve a growing host before trading. Only invest the claw before an attack.
    if(a.target?.kind==='unit'&&a.target.side===own){
     const host=view.fighters[own].board[a.target.slot]
+    if(host&&e?.kind==='grantFlurry'){
+     if(host.flurry||host.attack<=0)return -1
+     // Permanent grant: useful even when the recipient already spent its
+     // ordinary attack. Never guess hidden attack history from canAttack.
+     const slot=a.target.slot
+     const hasAttack=actions.some(x=>x.kind==='attack'&&x.source.slot===slot)
+     return (host.frozenUntil?15:hasAttack?48:23)+Math.min(14,host.attack*2)
+    }
     if(host&&d.id==='VB3-SYM-04'){
      if(host.ward)return -1
      const grows=host.cardId==='VB3-SYM-01'||host.cardId==='VB3-SYM-02'

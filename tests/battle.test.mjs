@@ -15,7 +15,7 @@ const defs=[unit('basic'),unit('tank',{health:8,keywords:['taunt']}),unit('rush'
  unit('clock',{abilities:[{on:'turnEnd',effect:effect('armor','ownHero',2)},{on:'turnStart',effect:{kind:'buffStats',scope:'source',attack:1,health:1}}]}),
  spell('hit',effect('damage','chosen',2),'enemyCharacter'),spell('row',effect('damage','chosenRow',2),'enemyRow'),
  spell('ice',{kind:'freeze',scope:'chosen'},'enemyUnit'),spell('armor',effect('armor','ownHero',3)),spell('heal',effect('heal','ownHero',3)),
- spell('draw',{kind:'draw',count:4}),spell('kill',effect('damage','enemyHero',1000)),spell('doubleKO',{kind:'sequence',effects:[effect('damage','enemyHero',1000),effect('damage','ownHero',1000)]})]
+ spell('swarm',{kind:'summon',cardId:'token',count:3}),spell('draw',{kind:'draw',count:4}),spell('kill',effect('damage','enemyHero',1000)),spell('doubleKO',{kind:'sequence',effects:[effect('damage','enemyHero',1000),effect('damage','ownHero',1000)]})]
 const c=createCatalog(defs)
 const deck=(...ids)=>[...ids,...Array(12).fill('basic')]
 const make=(a=deck(),b=deck(),opts={})=>startBattle(c,{matchId:'fixture',catalogVersion:'test-1',decks:[a,b],seed:42,shuffle:false,...opts})
@@ -87,6 +87,33 @@ test('full board rejects summons and occupied-slot play; mana grows and refills'
  assert.equal(legal(s).filter(a=>a.kind==='play').length,0);assert.equal(s.sides[0].board.filter(Boolean).length,8)
  s=end(end(s));assert.equal(s.sides[0].mana,2)
 })
+test('automatic summons fill mirrored front rows first, then rear; no replacement or overflow',()=>{
+ const swarmDeck=deck('swarm','swarm','swarm','swarm')
+ let s=make(swarmDeck,swarmDeck)
+ for(const expected of [[[0,1,2],[4,5,6]],[[3,4,5],[7,0,1]],[[6,7],[2,3]],[[],[]]]){
+  for(const side of [0,1]){
+   assert.equal(s.active,side)
+   const before=s.sides[side].board.map(u=>u?.uid)
+   s=play(s,'swarm')
+   assert.deepEqual(s.events.filter(e=>e.kind==='summon').map(e=>e.target.slot),expected[side])
+   assert.ok(before.every((uid,slot)=>uid===undefined||s.sides[side].board[slot]?.uid===uid))
+   s=end(s)
+  }
+ }
+ assert.deepEqual(s.sides.map(f=>f.board.filter(Boolean).length),[8,8])
+})
+test('automatic summon skips an occupied front slot without changing manual placement',()=>{
+ let s=make(deck('basic','swarm'),deck('basic','swarm'))
+ for(const side of [0,1]){
+  const occupied=side===0?1:5
+  s=play(s,'basic',occupied)
+  const uid=s.sides[side].board[occupied].uid
+  s=play(s,'swarm')
+  assert.deepEqual(s.events.filter(e=>e.kind==='summon').map(e=>e.target.slot),side===0?[0,2,3]:[4,6,7])
+  assert.equal(s.sides[side].board[occupied].uid,uid)
+  s=end(s)
+ }
+})
 test('row damage targets only the selected row',()=>{
  let s=make(deck('row'),deck('basic','basic'));s=end(s);s=play(s,'basic',0);s=play(s,'basic',4);s=end(s)
  s=play(s,'row',undefined,{kind:'row',side:1,row:1});assert.ok(s.sides[1].board[0]);assert.equal(s.sides[1].board[4],null)
@@ -105,13 +132,13 @@ test('freeze skips the next owner turn then clears',()=>{
  assert.equal(attacks(s,0).length,0);s=end(end(s));assert.ok(attacks(s,0).length)
 })
 test('simultaneous casualties removed before deathrattles and stale slot references cannot target replacement',()=>{
- let s=make(deck('deathling'),deck('deathling','hit'));s=play(s,'deathling',0);s=end(s);s=play(s,'deathling',0);s=end(s)
- const old=ref(s,1,0);s=attack(s,0,old)
+ let s=make(deck('deathling'),deck('deathling','hit'));s=play(s,'deathling',0);s=end(s);s=play(s,'deathling',4);s=end(s)
+ const old=ref(s,1,4),ownOld=ref(s,0,0);s=attack(s,0,old)
  const e=s.events.map(e=>e.kind);assert.deepEqual(e.filter(k=>k==='death'||k==='summon'),['death','death','summon','summon'])
- assert.equal(s.sides[0].board[0].cardId,'token');assert.equal(s.sides[1].board[0].cardId,'token')
- assert.notEqual(ref(s,1,0).uid,old.uid);s=end(s)
+ assert.equal(s.sides[0].board[0].cardId,'token');assert.equal(s.sides[1].board[4].cardId,'token')
+ assert.notEqual(ref(s,1,4).uid,old.uid);s=end(s)
  const h=s.sides[1].hand.find(h=>h.cardId==='hit')
- assert.equal(dispatch(c,s,{kind:'play',side:1,revision:s.revision,handUid:h.uid,target:{...old,side:0}}).reason,'illegal_command')
+ assert.equal(dispatch(c,s,{kind:'play',side:1,revision:s.revision,handUid:h.uid,target:ownOld}).reason,'illegal_command')
 })
 test('turn-start and turn-end effects execute exactly once',()=>{
  let s=make(deck('clock'));s=play(s,'clock',0);s=end(s);assert.equal(s.sides[0].armor,2)

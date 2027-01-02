@@ -52,20 +52,20 @@ function play(s,id,slot,target){
 function setup(right){
  let s=startBattle(C,{matchId:'death',catalogVersion:'test',decks:[['kill','mass',...Array(16).fill('u')],[...right,...Array(16).fill('u')]],seed:30,shuffle:false})
  s=go(s,a=>a.kind==='end')
- for(const [i,id] of right.entries())s=play(s,id,i)
+ for(const [i,id] of right.entries())s=play(s,id,i+4)
  return go(s,a=>a.kind==='end')
 }
 test('Actual spell lethal, ward, same-slot replacement and mass death; no phantom uid',()=>{
  for(const id of ['u','ward','spawn']){
-  const a=setup([id]),b=play(a,'kill',undefined,1),t=timeline(a,b,'fracture',false,C)
-  const old=t.u(1,0).uid
+  const a=setup([id]),b=play(a,'kill',undefined,5),t=timeline(a,b,'fracture',false,C)
+  const old=t.u(1,4).uid
   const death=t.plan.cues.find(c=>c.kind==='death')
   assert.equal(!!death,id==='u')
-  if(id==='ward'){assert.equal(t.after.fighters[1].board[0].health,2);assert.equal(t.after.fighters[1].board[0].ward,false);continue}
-  t.clock.tick(t.plan.contact);assert.equal(t.u(1,0).uid,old);assert.ok(t.u(1,0).health<=0)
+  if(id==='ward'){assert.equal(t.after.fighters[1].board[4].health,2);assert.equal(t.after.fighters[1].board[4].ward,false);continue}
+  t.clock.tick(t.plan.contact);assert.equal(t.u(1,4).uid,old);assert.ok(t.u(1,4).health<=0)
   t.clock.tick(t.plan.deathHandoff)
-  if(id==='spawn'){assert.notEqual(t.u(1,0).uid,old);assert.equal(t.plan.cues.find(c=>c.kind==='summon').start,t.plan.deathHandoff)}
-  else assert.equal(t.u(1,0),null)
+  if(id==='spawn'){assert.notEqual(t.u(1,4).uid,old);assert.equal(t.plan.cues.find(c=>c.kind==='summon').start,t.plan.deathHandoff)}
+  else assert.equal(t.u(1,4),null)
  }
  const a=setup(['u','u','u']),b=play(a,'mass'),t=timeline(a,b,'fracture',false,C)
  const deaths=t.plan.cues.filter(c=>c.fracture)

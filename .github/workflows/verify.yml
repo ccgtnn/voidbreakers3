@@ -21,7 +21,9 @@ jobs:
       - run: node scripts/flurry-vortex-smoke.mjs
       - run: node scripts/formation-preview.mjs
       - run: node scripts/formation-smoke.mjs
+      - run: node scripts/flurry-trial-smoke.mjs
       - run: npm run smoke
+      - run: node tests/fixtures/m06-browser.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: vb3-preview

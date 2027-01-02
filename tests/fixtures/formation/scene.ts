@@ -1,18 +1,13 @@
 // Experimental cards and preset positions; never imported into the application.
 import {pveCatalog} from '../../../src/modules/cards/pve.ts'
 import {createCatalog} from '../../../src/shared/contracts/catalog.ts'
-import type {UnitCard} from '../../../src/shared/contracts/cards.ts'
+import {prism,helios} from '../../../src/modules/cards/formationTrial.ts'
+export {prism,helios}
 import {frontRow,other} from '../../../src/shared/contracts/battle.ts'
 import type {Command,Side,Slot,Target,Row} from '../../../src/shared/contracts/battle.ts'
 import {startBattle,dispatch,getLegalActions} from '../../../src/modules/battle/index.ts'
 import type {BattleState} from '../../../src/modules/battle/index.ts'
 
-export const prism:UnitCard={id:'B03-L03',kind:'unit',faction:'college',rarity:'legendary',name:'Призма Мороза',artId:'tempest-courier',cost:3,attack:2,health:4,
- text:'Передний ряд: +1 к урону заклинаний по вражескому ряду. Задний ряд: в конце хода противника нанесите 2 урона всем его замороженным существам.',
- frontRowSpellDamage:1,abilities:[{on:'enemyTurnEnd',row:'back',effect:{kind:'damage',scope:'enemyFrozenUnits',amount:2}}]}
-export const helios:UnitCard={id:'B03-L02',kind:'unit',faction:'sun',rarity:'legendary',name:'Маршал Гелиос',artId:'sun-praetor',cost:7,attack:4,health:7,
- text:'В начале вашего хода, если в каждом ряду минимум два союзника со Щитом, снимите все союзные Щиты и дайте этим существам +2/+2 и Шквал.',
- abilities:[{on:'turnStart',effect:{kind:'wardFormation',minPerRow:2,attack:2,health:2,flurry:true}}]}
 const ids=['VB2-024','VB2-034','VB2-041','VB3-AIR-03','VB3-AIR-04','VB3-SUN-01','VB3-SUN-02','VB2-076','VB2-085','VB2-087'] as const
 export const catalog=createCatalog([prism,helios,...ids.map(id=>pveCatalog[id]!)])
 export const legal=(s:BattleState)=>getLegalActions(catalog,s,s.active)

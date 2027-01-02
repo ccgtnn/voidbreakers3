@@ -87,7 +87,7 @@ test('Growth: no spores, no pollination target, seven spores, full field and par
  assert.equal(big.events.filter(e=>e.kind==='death').length,7)
 })
 test('Growth: mushroom death summons one spore',()=>{
- const s=run(setup(),'end 129:0 end 129:0 end hit:0:e0')
- assert.deepEqual(s.sides.map(f=>f.board[0]?.cardId),[spore,spore])
+ const s=run(setup(),'end 129:4 end 129:0 end hit:4:e0')
+ assert.deepEqual(s.sides.map((f,side)=>f.board[side===0?0:4]?.cardId),[spore,spore])
  assert.equal(s.events.filter(e=>e.kind==='summon').length,2)
 })
