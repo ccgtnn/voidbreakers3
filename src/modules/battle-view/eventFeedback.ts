@@ -18,6 +18,10 @@ export function eventFeedback(events:readonly BattleEvent[],catalog:Catalog){
    case 'attack':attackers.add(e.source.uid);message=actor+': атака → '+destination(e.target);break
    case 'summon':mark={id:e.id,kind:e.kind,label:''};message='На поле: '+name(catalog,e.cardId);break
    case 'death':mark={id:e.id,kind:e.kind,label:'×'};message='Погиб: '+name(catalog,e.cardId);break
+   case 'armorSpent':
+    mark={id:e.id,kind:'absorb',label:'−'+e.amount}
+    message=destination(e.target)+': потрачено брони на выстрел — '+e.amount
+    break
    case 'damage':case 'heal':case 'armor':{
     const amount=actual(e)
     if(e.kind==='damage'&&e.target.kind==='hero'&&e.before.armor>e.after.armor){

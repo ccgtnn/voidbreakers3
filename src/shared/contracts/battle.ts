@@ -60,6 +60,7 @@ export type EventBody =
   | { readonly kind: 'play'; readonly side: Side; readonly cardId: CardId; readonly handUid: number; readonly slot?: Slot; readonly target?: Target }
   | { readonly kind: 'summon' | 'death'; readonly side: Side; readonly cardId: CardId; readonly target: UnitTarget }
   | { readonly kind: 'attack'; readonly side: Side; readonly source: UnitTarget; readonly target: CharacterTarget }
+  | { readonly kind: 'armorSpent'; readonly side: Side; readonly target: HeroTarget; readonly amount: number; readonly before: CharacterView; readonly after: CharacterView }
   | { readonly kind: 'damage' | 'heal' | 'armor'; readonly side: Side; readonly source?: UnitTarget; readonly target: CharacterTarget; readonly amount: number; readonly before: CharacterView; readonly after: CharacterView }
   | { readonly kind: 'wardBreak' | 'ward' | 'freeze' | 'buff' | 'mark'; readonly side: Side; readonly source?: UnitTarget; readonly target: UnitTarget; readonly before: UnitView; readonly after: UnitView }
   | { readonly kind: 'turn'; readonly side: Side; readonly turn: number; readonly mana: number }

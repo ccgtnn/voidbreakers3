@@ -8,6 +8,7 @@ export type Aim = 'markedEnemyUnit' | 'fullHealthEnemyUnit' | 'enemyUnit' | 'ene
 export type EffectScope = 'chosen' | 'source' | 'ownHero' | 'enemyHero' | 'allyUnits' | 'enemyUnits' | 'chosenRow'
 export type Effect =
   | { readonly kind: 'damage' | 'heal' | 'armor'; readonly scope: EffectScope; readonly amount: number }
+  | { readonly kind: 'armorShot'; readonly scope: 'chosen' | 'chosenRow'; readonly amount: number; readonly cap: number }
   | { readonly kind: 'woundedDamage'; readonly scope: EffectScope; readonly amount: number; readonly woundedAmount: number }
   | { readonly kind: 'buffStats'; readonly scope: EffectScope; readonly attack: number; readonly health: number }
   | { readonly kind: 'freeze' | 'grantWard'; readonly scope: EffectScope }

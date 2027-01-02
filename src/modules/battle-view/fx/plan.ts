@@ -156,6 +156,9 @@ export function planFeedback(events:readonly BattleEvent[],landing?:Landing,opti
    const cause=damage&&damage.kind==='damage'&&damage.source?targetKey(damage.source):from
    push(e,{kind:'death',at:targetKey(e.target),uid:e.target.uid,tint:'flame',start,duration:fracture?FRACTURE_MS:440,
     fracture,from:fracture?cause:undefined,side:e.target.side})
+  }else if(e.kind==='armorSpent'){
+   delays.set(e.id,contact)
+   push(e,{kind:'impact',at:targetKey(e.target),tint:'steel',start:contact,duration:480,armorBroken:e.after.armor===0})
   }else if(e.kind==='damage'||e.kind==='heal'||e.kind==='armor'){
    const amount=e.kind==='damage'?e.before.health+e.before.armor-e.after.health-e.after.armor:e.kind==='heal'?e.after.health-e.before.health:e.after.armor-e.before.armor
    if(amount<=0)continue

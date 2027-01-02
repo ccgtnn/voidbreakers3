@@ -27,6 +27,11 @@ function checkEffect(e: unknown, refs: {units:Set<string>;tokens:Set<string>}, c
   switch(e.kind){
     case 'damage': case 'heal': case 'armor':
       requireValue(integer(e.amount,1,1000),'amount');break
+    case 'armorShot':
+      requireValue(!context.source&&((scope==='chosenRow'&&context.aim==='enemyRow')||
+        (scope==='chosen'&&(context.aim==='enemyUnit'||context.aim==='enemyCharacter'))),'armor shot target')
+      requireValue(integer(e.amount,1,100)&&integer(e.cap,1,100),'armor shot values')
+      break
     case 'woundedDamage': requireValue(integer(e.amount,1,1000)&&integer(e.woundedAmount,1,1000),'wounded damage');break
     case 'consumeTokens':
       requireValue(context.deploy&&!context.aim&&id(e.cardId),'consume requires untargeted deploy and token ID')

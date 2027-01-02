@@ -36,7 +36,7 @@ export function turnSummary(events: readonly BattleEvent[], catalog: Catalog) {
       if (e.kind === 'play' && e.side === 1 && side === 1) cards.push(catalog[e.cardId]?.name ?? e.cardId)
       if (!('target' in e) || e.target?.side !== side) continue
       if (e.kind === 'death') deaths++
-      if (e.kind === 'damage' || e.kind === 'heal' || e.kind === 'armor') {
+      if (e.kind === 'damage' || e.kind === 'heal' || e.kind === 'armor' || e.kind === 'armorSpent') {
         health += Math.max(0, e.after.health) - e.before.health
         armor += e.after.armor - e.before.armor
       }

@@ -1,7 +1,7 @@
 import type { CharacterTarget, Side, Target, UnitTarget } from '../../shared/contracts/battle.ts'
 import { other } from '../../shared/contracts/battle.ts'
 import type { Catalog, Effect, EffectScope, Trigger } from '../../shared/contracts/cards.ts'
-import { emit, ResolutionLimit, unitView } from './events.ts'
+import { characterView, emit, ResolutionLimit, unitView } from './events.ts'
 import { armor, buffStats, damage, draw, heal, summon } from './mutations.ts'
 import { hero, rowUnits, unitAt, units, vacant } from './targets.ts'
 import type { BattleState } from './state.ts'
@@ -27,6 +27,19 @@ const handlers = {
   damage:(ctx:EffectContext,e:Extract<Effect,{scope:EffectScope;amount:number}>)=>{for(const t of resolveTargets(ctx,e.scope))damage(ctx.catalog,ctx.state,t,e.amount,ctx.source)},
   heal:(ctx:EffectContext,e:Extract<Effect,{scope:EffectScope;amount:number}>)=>{for(const t of resolveTargets(ctx,e.scope))heal(ctx.catalog,ctx.state,t,e.amount,ctx.source)},
   armor:(ctx:EffectContext,e:Extract<Effect,{scope:EffectScope;amount:number}>)=>{for(const t of resolveTargets(ctx,e.scope))armor(ctx.state,t,e.amount,ctx.source)},
+  armorShot:(ctx:EffectContext,e:Extract<Effect,{kind:'armorShot'}>)=>{
+    const {catalog,state,side}=ctx
+    const targets=resolveTargets(ctx,e.scope)
+    if(!targets.length)return
+    // One payment per volley, independent of shields, row size and overkill.
+    const fighter=state.sides[side],spent=Math.min(fighter.armor,e.cap)
+    if(spent){
+      const before=characterView(fighter)
+      fighter.armor-=spent
+      emit(state,{kind:'armorSpent',side,target:{kind:'hero',side},amount:spent,before,after:characterView(fighter)})
+    }
+    for(const t of targets)damage(catalog,state,t,e.amount+spent)
+  },
   woundedDamage:(ctx:EffectContext,e:Extract<Effect,{kind:'woundedDamage'}>)=>{
     for(const t of resolveTargets(ctx,e.scope)){const u=t.kind==='hero'?ctx.state.sides[t.side]:unitAt(ctx.state,t)
       if(u)damage(ctx.catalog,ctx.state,t,u.health<u.maxHealth?e.woundedAmount:e.amount,ctx.source)}
