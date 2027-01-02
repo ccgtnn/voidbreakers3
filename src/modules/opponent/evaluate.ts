@@ -49,6 +49,18 @@ export function evaluate(view: BattleView, catalog: Catalog) {
     let summonValue: number | undefined
     let slots = card.kind === 'unit' ? 1 : 0
     function effect(e: Effect): number {
+      if (e.kind === 'temporaryMana') {
+        return view.hand.some(h => catalog[h.cardId]?.cost === us.mana + 1) ? 2 : 0
+      }
+      if (e.kind === 'combo') return view.playedThisTurn ? effect(e.bonus) : e.base ? effect(e.base) : 0
+      if (e.kind === 'consumeTokens') {
+        return us.board.reduce((sum,u) => u?.cardId === e.cardId
+          ? sum + 2 * e.attack + e.health - value(u) : sum, 0)
+      }
+      if (e.kind === 'armorShot') {
+        const spent = Math.min(us.armor, e.cap)
+        return effect({ kind:'damage', scope:e.scope, amount:e.amount + spent }) - spent
+      }
       if (e.kind === 'sequence') return e.effects.reduce((n, part) => n + effect(part), 0)
       if (e.kind === 'summon') {
         const token = catalog[e.cardId]
@@ -71,6 +83,8 @@ export function evaluate(view: BattleView, catalog: Catalog) {
             const amount = e.kind === 'woundedDamage' && v.health < v.maxHealth ? e.woundedAmount : e.amount
             return -sign * (unit ? harm(unit, amount) : amount * (friendly ? 2 : 0.5))
           }
+          case 'markEnemy': return unit && !unit.marked ? -sign * 2 : 0
+          case 'destroyMarked': return unit?.marked ? -sign * (value(unit) + Math.min(unit.attack, e.maxHeroDamage)) : 0
           case 'heal': return sign * Math.min(e.amount, v.maxHealth - v.health) * (unit ? 1.6 : danger ? 3 : 0.65)
           case 'armor': return sign * e.amount * (danger && !unit ? 2 : 0.7)
           case 'freeze': return unit && !unit.frozenUntil ? -sign * unit.attack * 1.5 : 0
@@ -88,6 +102,11 @@ export function evaluate(view: BattleView, catalog: Catalog) {
           return v ? score(v, target.side === own) : 0
         }
         case 'source': return e.kind === 'buffStats' ? 2 * e.attack + e.health : e.kind === 'grantWard' ? 2 : 0
+        case 'otherBeasts':
+          return us.board.reduce((sum,u) => {
+            const ally = u && catalog[u.cardId]
+            return u && ally?.kind === 'unit' && ally.beast ? sum + score(u, true) : sum
+          }, 0)
         case 'chosenRow': case 'allyUnits': case 'enemyUnits': {
           const row = e.scope === 'chosenRow' && target?.kind === 'row' ? target : undefined
           const side = row?.side ?? (e.scope === 'allyUnits' ? own : enemy)
