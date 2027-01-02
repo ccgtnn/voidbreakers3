@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VoidBreakers III · Грозовой фронт</title>
+<title>VoidBreakers III · Чёрные мамонты</title>
 <style>
 #demo nav:not([hidden]){display:flex;justify-content:center;align-items:center;gap:4px;height:44px;background:#171b25}
 #demo nav :is(button,select){height:36px;border-radius:6px;background:#262d3c;color:#ffe1a9;border:1px solid #806c48;padding:0 7px;font-size:13px}
@@ -137,7 +137,7 @@ import '../../../src/style.css'
 import {setupDeckPreview} from './deck-preview.mjs'
 import {BattleArena,opponentDelay} from '../../../src/modules/battle-view/index.ts'
 import {cardArtUrl} from '../../../src/modules/cards/index.ts'
-import {apply,botCommand,botTurn,isFull,catalog,facing,fullMatch,newSeed,position,positions,run,sunVariant,stormVariant,factionOf,stormPosition,stormSteps,trialPosition,trialSteps,buffPosition,buffSteps,armorPosition,armorSteps,healingPosition,healingSteps,wardPosition,firePosition,fireSteps,huntPosition,meleePosition,meleeLine,deathPosition,deathLine,frostPosition,frostLine} from './scene.mjs'
+import {apply,botCommand,botTurn,isFull,catalog,facing,fullMatch,newSeed,position,positions,run,sunVariant,stormVariant,mammothVariant,mammothPosition,mammothSteps,factionOf,stormPosition,stormSteps,trialPosition,trialSteps,buffPosition,buffSteps,armorPosition,armorSteps,healingPosition,healingSteps,wardPosition,firePosition,fireSteps,huntPosition,meleePosition,meleeLine,deathPosition,deathLine,frostPosition,frostLine} from './scene.mjs'
 const params=new URLSearchParams(location.search)
 const direct=params.get('pve')==='1'
 const select=document.querySelector('#position')
@@ -153,6 +153,13 @@ const factions=[
 ]
 factions[sunVariant]={name:'Орден Солнца',deck:'Фанатики Солнца',art:'sun-vanguard',tip:'Соберите бойцов со щитами в одном ряду. «Испытание полудня» ударит по ним и даст выжившим +2 к атаке.'}
 factions[stormVariant]={name:'Коллегия стихий',deck:'Грозовой фронт',art:'tempest-courier',tip:'Сначала раните ряд «Ледяным шквалом». Затем «Грозовой фронт» ударит по раненым втрое сильнее.'}
+factions[mammothVariant]={name:'Вольные легионы',deck:'Чёрные мамонты',art:'mammoth-tusk',tip:'Копите броню. Потратьте её на залп по ряду или сохраните для выстрела в героя.'}
+const demos=[
+ {mode:'trial',label:'Демо фанатиков',symbol:'☀'},
+ {mode:'storm',label:'Демо грозового фронта',symbol:'⚡'},
+ {mode:'mammoth',label:'Демо Чёрных мамонтов',symbol:'💥'}
+]
+const rivalNames=new Map([[sunVariant,'Орден · Фанатики'],[stormVariant,'Коллегия · Гроза'],[mammothVariant,'Легионы · Мамонты']])
 const names=factions.map(f=>f.name)
 const extraArt=import.meta.glob('./art/*.webp',{eager:true,query:'?url',import:'default'})
 const sceneArt=id=>extraArt['./art/'+id+'.webp']??cardArtUrl(id)
@@ -179,8 +186,11 @@ function updateDeck(){
   tip.textContent=deck.tip
   tip.closest('label').querySelector('img').src=sceneArt(deck.art)
  }
- demoButton.textContent=group===0?'Демо ☀':'Демо ⚡'
- demoButton.setAttribute('aria-label',group===0?'Демо фанатиков':'Демо грозового фронта')
+ const demo=demos[group]
+ if(demo){
+  demoButton.textContent='Демо '+demo.symbol
+  demoButton.setAttribute('aria-label',demo.label)
+ }
 }
 deckChoice.onchange=()=>{
  const id=Number(deckChoice.value)
@@ -190,7 +200,7 @@ deckChoice.onchange=()=>{
 function showOpponents(preferred){
  updateDeck()
  const player=Number(picker.elements.faction.value)
- rival.replaceChildren(...names.flatMap((name,i)=>factionOf(i)===player?[]:[new Option(i===sunVariant?'Орден · Фанатики':i===stormVariant?'Коллегия · Гроза':name,String(i))]))
+ rival.replaceChildren(...names.flatMap((name,i)=>factionOf(i)===player?[]:[new Option(rivalNames.get(i)??name,String(i))]))
  if([...rival.options].some(o=>o.value===String(preferred)))rival.value=String(preferred)
 }
 picker.addEventListener('change',event=>{
@@ -319,6 +329,7 @@ function startFrost(mode='frost',auto=true){
 }
 function startSequence(mode){
  const scenes={
+  mammoth:{side:mammothVariant,title:'Чёрные мамонты',position:mammothPosition,steps:mammothSteps},
   storm:{side:stormVariant,enemy:sunVariant,title:'Грозовой фронт',position:stormPosition,steps:stormSteps},
   trial:{side:sunVariant,title:'Испытание полудня',position:trialPosition,steps:trialSteps},
   buff:{side:3,title:'Усиление отрядов',position:buffPosition,steps:buffSteps},
@@ -343,7 +354,7 @@ function startSequence(mode){
  }
  step()
 }
-demoButton.onclick=()=>startSequence(Number(picker.elements.faction.value)===0?'trial':'storm')
+demoButton.onclick=()=>startSequence(demos[Number(picker.elements.faction.value)].mode)
 document.querySelector('#show-buff').onclick=()=>startSequence('buff')
 document.querySelector('#show-armor').onclick=()=>startSequence('armor')
 document.querySelector('#show-heal').onclick=()=>startSequence('heal')

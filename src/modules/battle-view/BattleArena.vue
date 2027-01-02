@@ -40,6 +40,11 @@ const inspectedUnit=computed(()=>{
 const inspectedMarked=computed(()=>inspectedUnit.value?.marked)
 const previewText=computed(()=>{
  const c=card.value
+ if(c?.kind==='spell'&&c.effect.kind==='armorShot'&&selected.value){
+  const cost=Math.min(player.value.armor,c.effect.cap)
+  const target=c.effect.scope==='chosenRow'?'каждому врагу в ряду':'одному врагу'
+  return 'Урон '+(c.effect.amount+cost)+' '+target+'. Расход брони: '+cost+'. Останется: '+(player.value.armor-cost)+'.'
+ }
  if(!c||!selected.value||!active.value||!props.view.playedThisTurn)return c?.text
  const effect=c.kind==='spell'?c.effect:c.abilities.find(a=>a.on==='deploy')?.effect
  return effect?.kind==='combo'?effect.activeText:c.text

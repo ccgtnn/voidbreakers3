@@ -42,7 +42,7 @@ test('Death of the ram freezes living enemies, not allies',()=>{
 })
 test('Ten lists, eight factions, no College mirror',()=>{
  assert.equal(decks[stormVariant].length,20)
- assert.equal(new Set(decks.flat()).size,58)
+ assert.equal(new Set(decks.slice(0,stormVariant+1).flat()).size,58)
  assert.throws(()=>fullMatch(1,1,stormVariant))
  assert.throws(()=>fullMatch(stormVariant,1,1))
  assert.ok(fullMatch(sunVariant,1))

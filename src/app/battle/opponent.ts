@@ -24,6 +24,26 @@ export function chooseOpponent(view:BattleView,actions:readonly Command[],catalo
    let s=18+d.cost
    let e=d.kind==='spell'?d.effect:d.abilities.find(e=>e.on==='deploy')?.effect
    while(e?.kind==='combo')e=view.playedThisTurn?e.bonus:e.base
+   if(e?.kind==='armorShot'&&a.target?.side===enemy){
+    const spent=Math.min(e.cap,view.fighters[own].armor),power=e.amount+spent
+    const t=a.target
+    if(t.kind==='hero'){
+     const hp=view.fighters[enemy].health+view.fighters[enemy].armor
+     if(power>=hp)return 1000
+     return hp<=power*2?41:spent===e.cap?19:-1
+    }
+    const board=view.fighters[enemy].board
+    const targets=t.kind==='row'?board.slice(4*t.row,4*t.row+4):[board[t.slot]]
+    let gain=0
+    for(const u of targets){
+     if(!u)continue
+     if(u.ward){gain++;continue}
+     const hp=u.health+u.armor,hit=power+Number(u.marked)
+     gain+=Math.min(hit,hp)+(hit>=hp?u.attack+3:0)
+    }
+    // Preserve plating against empty rows, shields and low-value overkill.
+    return gain>spent?20+4*(gain-spent):-1
+   }
    if(a.target?.kind==='row'&&a.target.side===enemy){
     const hit=e?.kind==='sequence'?e.effects[0]:e
     const frost=e?.kind==='sequence'&&e.effects.some(x=>x.kind==='freeze')

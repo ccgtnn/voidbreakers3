@@ -5,7 +5,7 @@ import { targetKey } from '../eventFeedback.ts'
 import { frostFeedback, frostState, type FrostState, type FrostVariant, type FrostCueKind } from './frost.ts'
 
 export type Tint='ice'|'flame'|'gold'|'grove'|'violet'|'blight'|'steel'
-export type CueKind=FrostCueKind|'thunder'|'lifeStream'|'fireball'|'vortex'|'strike'|'bolt'|'impact'|'summon'|'death'|'heal'|'armor'|'wardBreak'|'ward'|'freeze'|'buff'|'markLock'|'huntShot'|'huntHit'|'huntWard'|'huntDeath'|'meleeWard'
+export type CueKind=FrostCueKind|'shell'|'rail'|'thunder'|'lifeStream'|'fireball'|'vortex'|'strike'|'bolt'|'impact'|'summon'|'death'|'heal'|'armor'|'wardBreak'|'ward'|'freeze'|'buff'|'markLock'|'huntShot'|'huntHit'|'huntWard'|'huntDeath'|'meleeWard'
 export type FxVariant='classic'|'hunt'
 export type MeleeVariant='classic'|'melee'
 export type DeathVariant='classic'|'fracture'
@@ -103,6 +103,17 @@ export function planFeedback(events:readonly BattleEvent[],landing?:Landing,opti
    // Only actual restoration produces a stream, even when the spell targets the whole board.
    if(events.some(x=>x.kind==='heal'&&x.after.health>x.before.health))contact=effectStart+290
   }else if(e.kind==='play'&&e.target){
+   if(card?.kind==='spell'&&card.effect.kind==='armorShot'){
+    const row=card.effect.scope==='chosenRow'
+    contact=row?350:295
+    for(const hit of events){
+     if((hit.kind==='damage'||hit.kind==='wardBreak')&&hit.target.side!==e.side){
+      push(hit,{kind:row?'shell':'rail',from,at:targetKey(hit.target),tint:'gold',
+       targetUid:hit.target.kind==='unit'?hit.target.uid:undefined,start:0,duration:contact+170})
+     }
+    }
+    continue
+   }
    if(storm){
     contact=200
     for(const hit of events){
