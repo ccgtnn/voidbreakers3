@@ -16,3 +16,6 @@
 
 ## Волна wave01 (4 параллельные ветки)
 На ветках `wave01/astra-*` сначала прочитать `docs/parallel-wave-01.md` и актуальную эстафету в Notion. Базовая ветка только `checkpoint/wave01`, закреплённая в Notion. Писать строго в свой allowlist. Перед отправкой проверять `node scripts/check-wave01-scope.mjs "$(git branch --show-current)" origin/checkpoint/wave01 HEAD` и `npm run verify`. Каждый агент открывает DRAFT PR на checkpoint, не на main/PR4 и не на соседнюю ветку. Не мержить checkpoint, не делать merge других веток и не менять собственный allowlist. Общие контракты, маршруты, подключения и приёмка — интегратор; если необходим общий файл, остановиться и сообщить точный запрос.
+
+### Дополнение Wave 01: Астра 5 (поселение)
+Только на `wave01/astra-5-village` действует дополнение `docs/parallel-wave-01-village.md`. Стартовая ветка и цель DRAFT PR — `checkpoint/wave01-village`, не `checkpoint/wave01`. Остальные четыре ветки остаются на первоначальном checkpoint без изменений. Проверка: `node scripts/check-wave01-scope.mjs wave01/astra-5-village origin/checkpoint/wave01-village HEAD`. Владелец пути `src/modules/village/`: Астра 5. Все остальные правила сохраняются.

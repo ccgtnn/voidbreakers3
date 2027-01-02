@@ -1,0 +1,84 @@
+{
+  "caster": 0,
+  "mana": 5,
+  "positions": {
+    "coldEnemy": {
+      "units": [
+        { "side": 0, "slot": 1, "uid": 11, "health": 9, "frozen": false },
+        { "side": 1, "slot": 6, "uid": 22, "health": 9, "frozen": true }
+      ],
+      "heroes": [
+        { "side": 0, "health": 24, "frozen": false },
+        { "side": 1, "health": 24, "frozen": true }
+      ]
+    },
+    "coldAlly": {
+      "units": [
+        { "side": 0, "slot": 1, "uid": 11, "health": 9, "frozen": true },
+        { "side": 1, "slot": 6, "uid": 22, "health": 9, "frozen": false }
+      ],
+      "heroes": [
+        { "side": 0, "health": 24, "frozen": true },
+        { "side": 1, "health": 24, "frozen": false }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "id": "enemy-plain", "position": "coldAlly", "target": { "kind": "unit", "side": 1, "slot": 6, "uid": 22 },
+      "VB2-021": { "action": "freeze", "target": "chosenUnit" },
+      "VB2-043": { "action": "damage", "target": "chosenCharacter", "amount": 4 }
+    },
+    {
+      "id": "enemy-frozen", "position": "coldEnemy", "target": { "kind": "unit", "side": 1, "slot": 6, "uid": 22 },
+      "VB2-021": { "action": "damage", "target": "chosenUnit", "amount": 4 },
+      "VB2-043": { "action": "damage", "target": "chosenCharacter", "amount": 7 }
+    },
+    {
+      "id": "ally-plain", "position": "coldEnemy", "target": { "kind": "unit", "side": 0, "slot": 1, "uid": 11 },
+      "VB2-021": { "action": "freeze", "target": "chosenUnit" },
+      "VB2-043": { "action": "damage", "target": "chosenCharacter", "amount": 4 }
+    },
+    {
+      "id": "ally-frozen", "position": "coldAlly", "target": { "kind": "unit", "side": 0, "slot": 1, "uid": 11 },
+      "VB2-021": { "action": "damage", "target": "chosenUnit", "amount": 4 },
+      "VB2-043": { "action": "damage", "target": "chosenCharacter", "amount": 7 }
+    },
+    {
+      "id": "enemy-hero-plain", "position": "coldAlly", "target": { "kind": "hero", "side": 1 },
+      "VB2-021": { "action": "reject" },
+      "VB2-043": { "action": "pending", "vb2": { "action": "damage", "target": "chosenCharacter", "amount": 4 } }
+    },
+    {
+      "id": "enemy-hero-frozen", "position": "coldEnemy", "target": { "kind": "hero", "side": 1 },
+      "VB2-021": { "action": "reject" },
+      "VB2-043": { "action": "pending", "vb2": { "action": "damage", "target": "chosenCharacter", "amount": 7 } }
+    },
+    {
+      "id": "ally-hero-plain", "position": "coldEnemy", "target": { "kind": "hero", "side": 0 },
+      "VB2-021": { "action": "reject" },
+      "VB2-043": { "action": "pending", "vb2": { "action": "damage", "target": "chosenCharacter", "amount": 4 } }
+    },
+    {
+      "id": "ally-hero-frozen", "position": "coldAlly", "target": { "kind": "hero", "side": 0 },
+      "VB2-021": { "action": "reject" },
+      "VB2-043": { "action": "pending", "vb2": { "action": "damage", "target": "chosenCharacter", "amount": 7 } }
+    },
+    {
+      "id": "missing", "position": "coldEnemy", "target": null,
+      "VB2-021": { "action": "reject" }, "VB2-043": { "action": "reject" }
+    },
+    {
+      "id": "row", "position": "coldEnemy", "target": { "kind": "row", "side": 1, "row": 1 },
+      "VB2-021": { "action": "reject" }, "VB2-043": { "action": "reject" }
+    },
+    {
+      "id": "empty-slot", "position": "coldEnemy", "target": { "kind": "unit", "side": 1, "slot": 5, "uid": 23 },
+      "VB2-021": { "action": "reject" }, "VB2-043": { "action": "reject" }
+    },
+    {
+      "id": "stale-uid", "position": "coldEnemy", "target": { "kind": "unit", "side": 1, "slot": 6, "uid": 20 },
+      "VB2-021": { "action": "reject" }, "VB2-043": { "action": "reject" }
+    }
+  ]
+}
