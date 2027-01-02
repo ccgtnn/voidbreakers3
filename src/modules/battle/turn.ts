@@ -1,3 +1,4 @@
+import { barrage,loss,revive } from './legends.ts'
 import { SLOTS, other } from '../../shared/contracts/battle.ts'
 import type { Side } from '../../shared/contracts/battle.ts'
 import type { Catalog } from '../../shared/contracts/cards.ts'
@@ -20,6 +21,7 @@ export function sweep(c:Catalog,b:BattleState,budget:Resolution):void{
       }
     }
     if(!dead.length)break
+    for(const d of dead)loss(c,b,d.target.side,d.cardId,budget)
     // Simultaneous casualties are absent before any living observer can draw.
     for(const side of [0,1] as const){
       if(!dead.some(d=>d.marked&&d.target.side!==side))continue
@@ -38,6 +40,11 @@ function listeners(c:Catalog,b:BattleState,side:Side,budget:Resolution,on:'turnS
   for(const source of units(b,side)){
     const u=unitAt(b,source);if(!u||u.health<=0)continue
     const card=c[u.cardId]
+    if(card?.kind==='unit'){
+      if(on==='turnStart'&&card.legend==='heart')barrage(c,b,source,()=>sweep(c,b,budget))
+      if(b.winner!==null)break
+      if(on==='turnEnd'&&card.legend==='memory')revive(c,b,side)
+    }
     if(on==='enemyTurnEnd'&&(card?.kind!=='unit'||!card.abilities.some(a=>a.on===on)))continue
     trigger({catalog:c,state:b,side,source,budget},u.cardId,on);sweep(c,b,budget)
     if(b.winner!==null)break
@@ -45,6 +52,7 @@ function listeners(c:Catalog,b:BattleState,side:Side,budget:Resolution,on:'turnS
 }
 export function begin(c:Catalog,b:BattleState,side:Side,budget:Resolution,drawCard=true){
   b.active=side;b.playedThisTurn=false;b.turn++;const f=b.sides[side]
+  delete f.firstLoss;delete f.huntUsed;delete f.comboUsed;delete f.debtCount
   f.turns++;f.maxMana=Math.min(b.rules.maxMana,f.maxMana+1);f.mana=f.maxMana
   for(const u of f.board)if(u){u.canAttack=true;u.heroRestricted=false;delete u.attacksUsed}
   emit(b,{kind:'turn',side,turn:b.turn,mana:f.mana})

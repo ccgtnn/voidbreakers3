@@ -9,7 +9,8 @@ import { damage, draw, finish, summon } from './mutations.ts'
 import { shuffleDeck } from './random.ts'
 import { fresh, validateSetup } from './state.ts'
 import type { BattleState } from './state.ts'
-import { unitAt } from './targets.ts'
+import { hunt,observer } from './legends.ts'
+import { unitAt,aims,sameTarget } from './targets.ts'
 import { begin, end, sweep } from './turn.ts'
 export type Result={readonly ok:true;readonly state:BattleState}|{readonly ok:false;readonly state:BattleState;readonly reason:Rejection}
 export function startBattle(c:Catalog,config:BattleSetup):BattleState{
@@ -44,7 +45,18 @@ export function dispatch(c:Catalog,b:BattleState,command:Command):Result{
         if(card.kind==='unit'){
           const source=summon(c,n,a.side,card.id,a.slot!)
           trigger({catalog:c,state:n,side:a.side,source,target:a.target,budget},card.id,'deploy')
-        }else applyEffect({catalog:c,state:n,side:a.side,target:a.target,budget},card.effect)
+        }else{
+          const ctx={catalog:c,state:n,side:a.side,target:a.target,budget}
+          const combo=card.effect.kind==='combo'&&n.playedThisTurn&&!f.comboUsed
+          if(combo)f.comboUsed=true
+          const echo=combo&&observer(c,n,a.side,'mirror')
+          applyEffect(ctx,card.effect)
+          if(echo&&card.effect.kind==='combo'){
+            sweep(c,n,budget)
+            if(n.winner===null&&(!card.aim||aims(n,a.side,card.aim).some(t=>sameTarget(t,a.target))))
+              applyEffect(ctx,card.effect.bonus)
+          }
+        }
         sweep(c,n,budget)
         n.playedThisTurn=true
         break
@@ -56,7 +68,10 @@ export function dispatch(c:Catalog,b:BattleState,command:Command):Result{
         source.canAttack=!!source.flurry&&source.attacksUsed<2
         emit(n,{kind:'attack',side:a.side,source:a.source,target:a.target})
         damage(c,n,a.target,source.attack,a.source)
-        if(defender)damage(c,n,a.source,retaliation,a.target.kind==='unit'?a.target:undefined)
+        if(defender&&a.target.kind==='unit'){
+          damage(c,n,a.source,retaliation,a.target,!!observer(c,n,a.side,'keel'))
+          hunt(c,n,a.source,a.target,budget)
+        }
         sweep(c,n,budget);break
       }
     }

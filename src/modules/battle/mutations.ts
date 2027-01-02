@@ -11,12 +11,18 @@ export function buffStats(b:BattleState,t:UnitTarget,attack:number,health:number
   u.attack+=attack;u.health+=health;u.maxHealth+=health
   emit(b,{kind:'buff',side:t.side,source,target:t,before,after:unitView(u)})
 }
-export function damage(c:Catalog,b:BattleState,t:CharacterTarget,amount:number,source?:UnitTarget):void{
+export function damage(c:Catalog,b:BattleState,t:CharacterTarget,amount:number,source?:UnitTarget,redirectArmor=false):void{
   const u=t.kind==='hero'?b.sides[t.side]:unitAt(b,t)
   if(!u||u.health<=0||amount<=0)return
   if(t.kind==='unit'){const unit=unitAt(b,t);if(unit?.marked)amount++;if(unit?.ward){
     const before=unitView(unit);unit.ward=false;emit(b,{kind:'wardBreak',side:t.side,source,target:t,before,after:unitView(unit)});return
   }}
+  if(redirectArmor&&t.kind==='unit'){
+    const absorbed=Math.min(amount,b.sides[t.side].armor)
+    if(absorbed>0)damage(c,b,hero(t.side),absorbed,source)
+    amount-=absorbed
+    if(!amount)return
+  }
   const before=characterView(u),absorbed=Math.min(u.armor,amount)
   u.armor-=absorbed;u.health-=amount-absorbed
   emit(b,{kind:'damage',side:t.side,source,target:t,amount,before,after:characterView(u)})

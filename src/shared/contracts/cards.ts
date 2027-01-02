@@ -41,6 +41,7 @@ export interface UnitCard extends CardBase {
   readonly beast?: true
   readonly onMarkedEnemyDeath?: 'drawOncePerTurn'
   /** Additional damage per target from spells aimed at an enemy row, while in the front row. */
+  readonly legend?: 'heart'|'debt'|'keel'|'memory'|'mirror'|'fang'
   readonly frontRowSpellDamage?: number
   readonly onOwnTurnHeroLoss?: 'growSelf' | 'reflectLoss'
   readonly keywords?: readonly ('taunt' | 'ward' | 'rush' | 'charge' | 'healGrowth' | 'flurry')[]

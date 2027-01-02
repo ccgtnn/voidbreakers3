@@ -81,6 +81,8 @@ export function createCatalog(input: readonly unknown[]): Catalog {
     requireValue(raw.onMarkedEnemyDeath===undefined||raw.kind==='unit'&&raw.onMarkedEnemyDeath==='drawOncePerTurn','marked enemy death reaction')
     requireValue(raw.onOwnTurnHeroLoss===undefined||raw.kind==='unit'&&
       (raw.onOwnTurnHeroLoss==='growSelf'||raw.onOwnTurnHeroLoss==='reflectLoss'),'own-turn hero loss reaction')
+    requireValue(raw.legend===undefined||raw.kind==='unit'&&raw.rarity==='legendary'&&
+      ['heart','debt','keel','memory','mirror','fang'].some(x=>x===raw.legend),'legend ability')
     requireValue(raw.frontRowSpellDamage===undefined||raw.kind==='unit'&&integer(raw.frontRowSpellDamage,1,10),'front row spell aura')
     requireValue(raw.beast===undefined||(raw.kind==='unit'&&raw.beast===true),'beast')
     if(raw.kind==='unit'){
