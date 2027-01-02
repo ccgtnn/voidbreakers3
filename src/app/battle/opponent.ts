@@ -1,3 +1,4 @@
+import { collegeFinish, collegeScore } from './college.ts'
 import { coinScore } from './coin.ts'
 import { coin } from '../../shared/contracts/coin.ts'
 import { seriesOpener } from './mirage.ts'
@@ -11,6 +12,8 @@ import type { Catalog, CardDefinition } from '../../shared/contracts/cards.ts'
 export function chooseOpponent(view:BattleView,actions:readonly Command[],catalog:Catalog):Command|undefined {
  const own=view.viewer,enemy=own===0?1:0
  if(view.winner!==null||view.active!==own)return undefined
+ const finish=collegeFinish(view,actions,catalog)
+ if(finish)return finish
  const value=(t:CharacterTarget)=>t.kind==='hero'?view.fighters[t.side]:view.fighters[t.side].board[t.slot]
  const cardFor=(c:Command):CardDefinition|undefined=>c.kind==='play'?catalog[view.hand.find(h=>h.uid===c.handUid)?.cardId??'']:undefined
  function score(a:Command):number{
@@ -28,6 +31,8 @@ export function chooseOpponent(view:BattleView,actions:readonly Command[],catalo
   if(a.kind==='play'){
    const d=cardFor(a);if(!d)return -10000
    if(d.id===coin.id)return coinScore(view,catalog)
+   const college=collegeScore(view,d,a.target)
+   if(college!==undefined)return college
    if(d.id.startsWith('VB3-PACK-'))return packScore(view,d.id,catalog)
    if(d.id.startsWith('VB3-ASH-'))return eclipseScore(view,d.id)
    if(d.id.startsWith('VB3-VEN-')){
