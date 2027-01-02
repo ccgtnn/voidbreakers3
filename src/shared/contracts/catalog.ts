@@ -1,7 +1,7 @@
 import type { CardDefinition, Catalog } from './cards.ts'
 const aims = new Set(['markedEnemyUnit','fullHealthEnemyUnit','enemyUnit','enemyCharacter','enemyRow','allyUnit','allyCharacter','allyRow','anyUnit','anyCharacter'])
 const scopes = new Set(['chosen','source','ownHero','enemyHero','allyUnits','otherBeasts','enemyUnits','chosenRow'])
-const keywords = new Set(['taunt','ward','rush','charge','healGrowth'])
+const keywords = new Set(['taunt','ward','rush','charge','healGrowth','flurry'])
 const triggers = new Set(['deploy','death','turnStart','turnEnd'])
 const rarities = new Set(['common','rare','epic','legendary'])
 const integer = (x: unknown, min: number, max: number) => Number.isSafeInteger(x) && Number(x)>=min && Number(x)<=max
@@ -14,13 +14,13 @@ function checkEffect(e: unknown, refs: {units:Set<string>;tokens:Set<string>}, c
   requireValue(depth<=8 && ++budget.nodes<=128 && record(e), 'effect limit/shape')
   const scope=e.scope
   requireValue(scope!=='otherBeasts'||(context.source&&e.kind==='buffStats'),'pack requires a unit buff')
-  const scoped=['damage','heal','armor','woundedDamage','buffStats','freeze','grantWard'].includes(String(e.kind))
+  const scoped=['damage','heal','armor','woundedDamage','buffStats','freeze','grantWard','grantFlurry'].includes(String(e.kind))
   if(scoped){
     requireValue(typeof scope==='string'&&scopes.has(scope),'scope')
     requireValue(scope!=='chosen'||(context.aim&&context.aim!=='allyRow'&&context.aim!=='enemyRow'),'chosen requires character aim')
     requireValue(scope!=='chosenRow'||context.aim==='allyRow'||context.aim==='enemyRow','chosenRow requires row aim')
     requireValue(scope!=='source'||context.source,'source requires unit ability')
-    if(['buffStats','freeze','grantWard'].includes(String(e.kind))){
+    if(['buffStats','freeze','grantWard','grantFlurry'].includes(String(e.kind))){
       requireValue(scope!=='ownHero'&&scope!=='enemyHero','unit-only scope')
       requireValue(scope!=='chosen'||['markedEnemyUnit','fullHealthEnemyUnit','enemyUnit','allyUnit','anyUnit'].includes(String(context.aim)),'unit-only chosen aim')
     }
@@ -40,7 +40,7 @@ function checkEffect(e: unknown, refs: {units:Set<string>;tokens:Set<string>}, c
       requireValue(integer(e.attack,0,100)&&integer(e.health,0,100)&&(e.attack!==0||e.health!==0),'consume bonus')
       break
     case 'buffStats': requireValue(integer(e.attack,0,100)&&integer(e.health,0,100)&&(e.attack!==0||e.health!==0),'buff');break
-    case 'freeze': case 'grantWard': break
+    case 'freeze': case 'grantWard': case 'grantFlurry': break
     case 'markEnemy':
       requireValue(scope==='chosen'&&context.aim==='enemyUnit','mark requires enemy unit aim');break
     case 'destroyMarked':

@@ -12,7 +12,7 @@ export type Effect =
   | { readonly kind: 'armorShot'; readonly scope: 'chosen' | 'chosenRow'; readonly amount: number; readonly cap: number }
   | { readonly kind: 'woundedDamage'; readonly scope: EffectScope; readonly amount: number; readonly woundedAmount: number }
   | { readonly kind: 'buffStats'; readonly scope: EffectScope; readonly attack: number; readonly health: number }
-  | { readonly kind: 'freeze' | 'grantWard'; readonly scope: EffectScope }
+  | { readonly kind: 'freeze' | 'grantWard' | 'grantFlurry'; readonly scope: EffectScope }
   | { readonly kind: 'markEnemy'; readonly scope: 'chosen' }
   | { readonly kind: 'destroyMarked'; readonly scope: 'chosen'; readonly maxHeroDamage: number }
   | { readonly kind: 'draw'; readonly count: number }
@@ -40,7 +40,7 @@ export interface UnitCard extends CardBase {
   readonly beast?: true
   readonly onMarkedEnemyDeath?: 'drawOncePerTurn'
   readonly onOwnTurnHeroLoss?: 'growSelf' | 'reflectLoss'
-  readonly keywords?: readonly ('taunt' | 'ward' | 'rush' | 'charge' | 'healGrowth')[]
+  readonly keywords?: readonly ('taunt' | 'ward' | 'rush' | 'charge' | 'healGrowth' | 'flurry')[]
   readonly abilities: readonly Ability[]
 }
 export interface SpellCard extends CardBase {

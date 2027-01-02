@@ -52,7 +52,8 @@ export function dispatch(c:Catalog,b:BattleState,command:Command):Result{
       case 'attack':{
         const source=unitAt(n,a.source)!
         const defender=unitAt(n,a.target),retaliation=defender?.attack??0
-        source.canAttack=false
+        source.attacksUsed=(source.attacksUsed??0)+1
+        source.canAttack=!!source.flurry&&source.attacksUsed<2
         emit(n,{kind:'attack',side:a.side,source:a.source,target:a.target})
         damage(c,n,a.target,source.attack,a.source)
         if(defender)damage(c,n,a.source,retaliation,a.target.kind==='unit'?a.target:undefined)

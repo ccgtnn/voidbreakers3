@@ -71,6 +71,19 @@ const handlers = {
     for(const t of resolveTargets(ctx,e.scope)){if(t.kind!=='unit')continue;const u=unitAt(ctx.state,t);if(!u||u.health<=0||u.ward)continue
       const before=unitView(u);u.ward=true;emit(ctx.state,{kind:'ward',side:t.side,source:ctx.source,target:t,before,after:unitView(u)})}
   },
+  grantFlurry:(ctx:EffectContext,e:Effect & {kind:'grantFlurry';scope:EffectScope})=>{
+    for(const t of resolveTargets(ctx,e.scope)){
+      if(t.kind!=='unit')continue
+      const u=unitAt(ctx.state,t)
+      if(!u||u.health<=0||u.flurry)continue
+      const before=unitView(u)
+      u.flurry=true
+      // A spent ordinary attack counts. Never wake a newly summoned unit.
+      // Freeze and rush restrictions remain in the normal legal-target path.
+      if(u.attacksUsed===1&&t.side===ctx.state.active)u.canAttack=true
+      emit(ctx.state,{kind:'flurry',side:t.side,source:ctx.source,target:t,before,after:unitView(u)})
+    }
+  },
   markEnemy:(ctx:EffectContext,e:Extract<Effect,{kind:'markEnemy'}>)=>{
     const t=ctx.target
     if(t?.kind!=='unit'||t.side===ctx.side)return
