@@ -24,6 +24,30 @@ export function chooseOpponent(view:BattleView,actions:readonly Command[],catalo
    let s=18+d.cost
    let e=d.kind==='spell'?d.effect:d.abilities.find(e=>e.on==='deploy')?.effect
    while(e?.kind==='combo')e=view.playedThisTurn?e.bonus:e.base
+   // Preserve a growing host before trading. Only invest the claw before an attack.
+   if(a.target?.kind==='unit'&&a.target.side===own){
+    const host=view.fighters[own].board[a.target.slot]
+    if(host&&d.id==='VB3-SYM-04'){
+     if(host.ward)return -1
+     const grows=host.cardId==='VB3-SYM-01'||host.cardId==='VB3-SYM-02'
+     return 55+Number(grows)*16+Math.min(10,host.attack)
+    }
+    if(host&&d.id==='VB3-SYM-03'&&e?.kind==='buffStats'){
+     if(!host.canAttack)return -1
+     const slot=a.target.slot
+     const targets=actions.filter(x=>x.kind==='attack'&&x.source.slot===slot)
+     let best=-1
+     for(const move of targets){
+      if(move.kind!=='attack')continue
+      const victim=value(move.target)
+      if(!victim||('ward' in victim&&victim.ward))continue
+      const hp=victim.health+victim.armor
+      const kills=host.attack<hp&&hp<=host.attack+e.attack
+      best=Math.max(best,move.target.kind==='hero'?(kills?990:60):kills?74:30)
+     }
+     return best
+    }
+   }
    if(e?.kind==='armorShot'&&a.target?.side===enemy){
     const spent=Math.min(e.cap,view.fighters[own].armor),power=e.amount+spent
     const t=a.target

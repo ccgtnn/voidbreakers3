@@ -137,7 +137,7 @@ import '../../../src/style.css'
 import {setupDeckPreview} from './deck-preview.mjs'
 import {BattleArena,opponentDelay} from '../../../src/modules/battle-view/index.ts'
 import {cardArtUrl} from '../../../src/modules/cards/index.ts'
-import {apply,botCommand,botTurn,isFull,catalog,facing,fullMatch,newSeed,position,positions,run,sunVariant,stormVariant,mammothVariant,mammothPosition,mammothSteps,factionOf,stormPosition,stormSteps,trialPosition,trialSteps,buffPosition,buffSteps,armorPosition,armorSteps,healingPosition,healingSteps,wardPosition,firePosition,fireSteps,huntPosition,meleePosition,meleeLine,deathPosition,deathLine,frostPosition,frostLine} from './scene.mjs'
+import {apply,botCommand,botTurn,isFull,catalog,facing,fullMatch,newSeed,position,positions,run,sunVariant,stormVariant,mammothVariant,mammothPosition,mammothSteps,symVariant,symPosition,symSteps,factionOf,stormPosition,stormSteps,trialPosition,trialSteps,buffPosition,buffSteps,armorPosition,armorSteps,healingPosition,healingSteps,wardPosition,firePosition,fireSteps,huntPosition,meleePosition,meleeLine,deathPosition,deathLine,frostPosition,frostLine} from './scene.mjs'
 const params=new URLSearchParams(location.search)
 const direct=params.get('pve')==='1'
 const select=document.querySelector('#position')
@@ -154,12 +154,14 @@ const factions=[
 factions[sunVariant]={name:'Орден Солнца',deck:'Фанатики Солнца',art:'sun-vanguard',tip:'Соберите бойцов со щитами в одном ряду. «Испытание полудня» ударит по ним и даст выжившим +2 к атаке.'}
 factions[stormVariant]={name:'Коллегия стихий',deck:'Грозовой фронт',art:'tempest-courier',tip:'Сначала раните ряд «Ледяным шквалом». Затем «Грозовой фронт» ударит по раненым втрое сильнее.'}
 factions[mammothVariant]={name:'Вольные легионы',deck:'Чёрные мамонты',art:'mammoth-tusk',tip:'Копите броню. Потратьте её на залп по ряду или сохраните для выстрела в героя.'}
+factions[symVariant]={name:'Поросль',deck:'Симбиоз',art:'sym-seed',tip:'Росток и Лесотитан растут каждый ход. Укройте их Коконом и усилите Когтем перед атакой.'}
 const demos=[
  {mode:'trial',label:'Демо фанатиков',symbol:'☀'},
  {mode:'storm',label:'Демо грозового фронта',symbol:'⚡'},
- {mode:'mammoth',label:'Демо Чёрных мамонтов',symbol:'💥'}
+ {mode:'mammoth',label:'Демо Чёрных мамонтов',symbol:'💥'},
+ {mode:'sym',label:'Демо Симбиоза',symbol:'🌱'}
 ]
-const rivalNames=new Map([[sunVariant,'Орден · Фанатики'],[stormVariant,'Коллегия · Гроза'],[mammothVariant,'Легионы · Мамонты']])
+const rivalNames=new Map([[sunVariant,'Орден · Фанатики'],[stormVariant,'Коллегия · Гроза'],[mammothVariant,'Легионы · Мамонты'],[symVariant,'Поросль · Симбиоз']])
 const names=factions.map(f=>f.name)
 const extraArt=import.meta.glob('./art/*.webp',{eager:true,query:'?url',import:'default'})
 const sceneArt=id=>extraArt['./art/'+id+'.webp']??cardArtUrl(id)
@@ -329,6 +331,7 @@ function startFrost(mode='frost',auto=true){
 }
 function startSequence(mode){
  const scenes={
+  sym:{side:symVariant,title:'Симбиоз',position:symPosition,steps:symSteps},
   mammoth:{side:mammothVariant,title:'Чёрные мамонты',position:mammothPosition,steps:mammothSteps},
   storm:{side:stormVariant,enemy:sunVariant,title:'Грозовой фронт',position:stormPosition,steps:stormSteps},
   trial:{side:sunVariant,title:'Испытание полудня',position:trialPosition,steps:trialSteps},

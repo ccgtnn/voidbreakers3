@@ -55,9 +55,9 @@ test('AI chooses a populated row, but takes guaranteed lethal first',()=>{
  assert.equal(aim.target.kind,'hero')
  assert.equal(apply(s,aim).winner,0)
 })
-test('Mammoths share the Legions faction. Starting lists contain 62 cards',()=>{
+test('Mammoths share the Legions faction. First eleven lists contain 62 cards',()=>{
  assert.equal(decks[mammothVariant].length,20)
- assert.equal(new Set(decks.flat()).size,62)
+ assert.equal(new Set(decks.slice(0,mammothVariant+1).flat()).size,62)
  assert.throws(()=>fullMatch(2,1,mammothVariant))
  assert.throws(()=>fullMatch(mammothVariant,1,2))
 })

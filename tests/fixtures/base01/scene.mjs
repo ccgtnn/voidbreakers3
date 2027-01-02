@@ -8,15 +8,17 @@ import data from './data.json' with {type:'json'}
 import {fanatics,fanaticsDeck} from './fanatics.mjs'
 import {tempest,tempestDeck} from './tempest.mjs'
 import {mammoths,mammothDeck} from './mammoths.mjs'
-export const decks=[...data.decks,fanaticsDeck,tempestDeck,mammothDeck]
+import {symbiosis,symDeck} from './symbiosis.mjs'
+export const decks=[...data.decks,fanaticsDeck,tempestDeck,mammothDeck,symDeck]
 export const sunVariant=data.decks.length
 export const stormVariant=sunVariant+1
 export const mammothVariant=stormVariant+1
-const parentFaction=new Map([[sunVariant,0],[stormVariant,1],[mammothVariant,2]])
+export const symVariant=mammothVariant+1
+const parentFaction=new Map([[sunVariant,0],[stormVariant,1],[mammothVariant,2],[symVariant,3]])
 export const factionOf=i=>parentFaction.get(i)??i
 const required=new Set([...data.decks.flat(),'VB2-TOKEN-HOUND-PIRATE'])
 const shared=Array.from(required,id=>starterCatalog[id]).filter(Boolean)
-export const catalog=createCatalog([...data.cards,...shared,...fanatics,...tempest,...mammoths])
+export const catalog=createCatalog([...data.cards,...shared,...fanatics,...tempest,...mammoths,...symbiosis])
 export const positions=data.positions
 const cardId=n=>String(n).startsWith('VB3-')?n:'VB2-'+String(n).padStart(3,'0')
 export const legal=s=>getLegalActions(catalog,s,s.active)
@@ -191,3 +193,10 @@ export function buffPosition(){
  return arranged({top,prefix},'base01-full',3)
 }
 export const buffSteps=[['131:2:a1',650],['135',1950],['end',1300],['hit:1:e1',450],['hit:5:e1',1350],['34::er0',1350]]
+
+export function symPosition(){
+ const top=[['VB3-SYM-01','VB3-SYM-04','VB3-SYM-03','VB3-SYM-02'],[68,87]]
+ const prefix='end 68:5 end end end VB3-SYM-01:1 end end end end end end'
+ return arranged({top,prefix},'base01-full',symVariant)
+}
+export const symSteps=[['VB3-SYM-04::a1',650],['end',1300],['87:1',500],['end',1050],['VB3-SYM-03::a1',1250],['hit:1:e1',1350]]
