@@ -47,7 +47,7 @@ export async function meleeSmoke(browser,base,setupPage,touchSession,seed){
     assert.equal(await p.locator('.combat-shell').getAttribute('data-revision'),'6')
    }else await p.clock.runFor(2500)
   }
-  const attacker=bot?p.locator('[data-slot="1:1"]'):own
+  const attacker=bot?p.locator('[data-slot="1:4"]'):own
   const target=hero?p.locator('[data-hero="1"]'):bot?own:foe
   const source=attacker.locator('.unit-portrait')
   const victim=target.locator(hero?'img':'.unit-portrait')
