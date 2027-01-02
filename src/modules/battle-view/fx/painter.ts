@@ -1,3 +1,4 @@
+import {ascend} from './ascension'
 import {paintArmor} from './armor'
 import {lifeStream,restoreLife} from './healing'
 import {paintFire} from './fire'
@@ -162,7 +163,13 @@ export function paint(s:Scene,c:Cue,t:number,anchors:Anchors,images:Portraits,co
  if(!p)return
  const {g}=s,from=c.from?anchors.get(c.from):undefined,r=p.r,[,mid,hi]=colors[c.tint]
  g.save()
- if(c.kind==='armor'||c.kind==='impact'&&c.armorBroken!==undefined){
+ if(c.kind==='buff'){
+  for(let i=0;i<3;i++){
+   const badge=anchors.get('life:'+c.at+':'+i)
+   if(badge)excludeEllipse(g,badge,badge.r+1)
+  }
+  ascend(s,p,t,c.strong)
+ }else if(c.kind==='armor'||c.kind==='impact'&&c.armorBroken!==undefined){
   paintArmor(s,anchors.get('plate:'+c.at)??p,t,c.kind==='armor',!!c.armorBroken,anchors.get('hero-hp:'+c.at))
  }else if(c.kind==='heal'||c.kind==='lifeStream'){
   for(let i=0;i<3;i++){

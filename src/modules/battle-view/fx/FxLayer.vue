@@ -59,7 +59,7 @@ function finish(){settle();player?.clear();restoreDeparted();props.tick(Infinity
 function refresh(){
  settle();restoreDeparted()
  const {plan,tick}=props
- const restored=plan.cues.filter(c=>c.kind==='heal')
+ const restored=plan.cues.filter(c=>c.kind==='heal'||c.kind==='buff')
  const next=snapshot(plan.cues.some(isFrostCue),restored.length?new Set(restored.map(c=>c.at)):undefined)
  // Keep loaded portraits for the transition from token to canvas.
  const images=new Map([...previous,...next.images])

@@ -43,7 +43,7 @@ test('summons are independent; idle and masked draw have no effects; maximum bat
 })
 test('status effects stay on their destination and raster allocations stay bounded at any DPR',()=>{
  const target={kind:'unit',side:1,slot:7,uid:11}
- const effects=['ward','wardBreak','freeze','buff'].map((kind,index)=>({kind,id:'x'+index,side:0,index,revision:5,target}))
+ const effects=['ward','wardBreak','freeze','buff'].map((kind,index)=>({kind,id:'x'+index,side:0,index,revision:5,target,before:{attack:1,maxHealth:2},after:{attack:2,maxHealth:3}}))
  const p=planFeedback(effects)
  assert.deepEqual(p.cues.map(c=>[c.kind,c.at]),effects.map(e=>[e.kind,'1:7']))
  for(const [w,h,dpr] of [[320,740,3],[390,844,3],[420,800,2],[1024,2048,4]]){

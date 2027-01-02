@@ -158,3 +158,10 @@ export function frostPosition(){
  return run(state,'041::e5')
 }
 export const frostLine='24::er1'
+
+export function buffPosition(){
+ const top=[[67,129,131,135],[68,69]]
+ const prefix='67:1 end 68:5 end 129:4 end 69:1 end '+ 'end end '.repeat(4).trim()
+ return arranged({top,prefix},'base01-full',3)
+}
+export const buffSteps=[['131:2:a1',650],['135',1950]]

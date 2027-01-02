@@ -9,7 +9,7 @@ export type CueKind=FrostCueKind|'lifeStream'|'fireball'|'vortex'|'strike'|'bolt
 export type FxVariant='classic'|'hunt'
 export type MeleeVariant='classic'|'melee'
 export type DeathVariant='classic'|'fracture'
-export interface Cue { kind:CueKind; at:string; from?:string; uid?:number; targetUid?:number; tint:Tint; start:number; duration:number; seed:number; armorBroken?:boolean; strong?:boolean; marked?:boolean; melee?:boolean; fracture?:boolean; maskHealth?:boolean; side?:number }
+export interface Cue { kind:CueKind; at:string; from?:string; uid?:number; targetUid?:number; tint:Tint; start:number; duration:number; seed:number; gainAttack?:number; gainHealth?:number; armorBroken?:boolean; strong?:boolean; marked?:boolean; melee?:boolean; fracture?:boolean; maskHealth?:boolean; side?:number }
 type HitEvent=BattleEvent & {kind:'damage'|'wardBreak';target:UnitTarget}
 export interface HuntSequence { kind:'shots'; target:UnitTarget; contacts:readonly {event:HitEvent;at:number}[]; settleAt:number; deathAt?:number }
 export interface MeleeSequence {
@@ -183,6 +183,18 @@ export function planFeedback(events:readonly BattleEvent[],landing?:Landing,opti
    const at=shot??hunt?.settleAt??contact
    delays.set(e.id,at)
    if(frost&&e.kind==='freeze')continue
+   if(e.kind==='buff'){
+    const gainAttack=Math.max(0,e.after.attack-e.before.attack)
+    const gainHealth=Math.max(0,e.after.maxHealth-e.before.maxHealth)
+    if(!gainAttack&&!gainHealth||replacedUnit(e.target)||events.some(d=>d.kind==='death'&&sameUnit(e.target,d.target)))continue
+    const prev=cues.find(c=>c.kind==='buff'&&c.targetUid===e.target.uid)
+    if(prev){
+     prev.gainAttack=(prev.gainAttack??0)+gainAttack
+     prev.gainHealth=(prev.gainHealth??0)+gainHealth
+     prev.strong=true
+    }else push(e,{kind:'buff',at:targetKey(e.target),targetUid:e.target.uid,tint:'gold',start:at,duration:810,gainAttack,gainHealth,strong:gainAttack+gainHealth>2})
+    continue
+   }
    const meleeWard=e.kind==='wardBreak'&&melee?.contacts.includes(e.id)
    push(e,{kind:shot!==undefined?'huntWard':meleeWard?'meleeWard':e.kind,from:shot!==undefined?from:e.source?targetKey(e.source):from,at:targetKey(e.target),targetUid:e.target.uid,tint:shot!==undefined||meleeWard?'steel':tintFor(e.kind),start:at,duration:shot!==undefined?160:meleeWard?(replacedUnit(e.target)?DEATH_DELAY:445):520})
   }

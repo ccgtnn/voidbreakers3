@@ -153,6 +153,8 @@ const markStyle=(id:string,index:number)=>({'--event-index':index,'--event-delay
 const armorHit=(side:Side)=>feedback.value.marks.get('hero:'+side)?.some(m=>m.kind==='absorb')
 const meleeContact=(id:string)=>fxPlan.value.melee?.contacts.includes(id)
 const huntContact=(id:string)=>fxPlan.value.hunt?.contacts.some(c=>c.event.id===id)
+const gain=(uid:number)=>frame.value.landed&&!props.reducedMotion
+ ?fxPlan.value.cues.find(c=>c.kind==='buff'&&c.targetUid===uid):undefined
 const marks=(side:Side,slot?:Slot)=>{
  const batch=feedback.value.marks.get(slot===undefined?'hero:'+side:side+':'+slot)
  const occupant=slot===undefined?undefined:fighters.value[side].board[slot]?.uid
@@ -168,10 +170,10 @@ const marks=(side:Side,slot?:Slot)=>{
   const participant=(m:{uid?:number})=>slot===undefined?melee.target.kind==='hero'&&melee.target.side===side:
    m.uid===melee.source.uid||melee.target.kind==='unit'&&m.uid===melee.target.uid
   return batch.filter(m=>(occupant===undefined||m.uid===occupant)&&
-   (props.fxVariant==='classic'||m.kind!=='mark')&&(props.frostVariant==='classic'||m.kind!=='freeze')&&
+   (props.reducedMotion||m.kind!=='buff')&&(props.fxVariant==='classic'||m.kind!=='mark')&&(props.frostVariant==='classic'||m.kind!=='freeze')&&
    !(m.kind==='death'&&participant(m))&&(!meleeContact(m.id)||frame.value.landed)).slice(-3)
  }
- return visibleMarks(batch,occupant).filter(m=>(props.fxVariant==='classic'||m.kind!=='mark')&&(props.frostVariant==='classic'||m.kind!=='freeze')&&
+ return visibleMarks(batch,occupant).filter(m=>(props.reducedMotion||m.kind!=='buff')&&(props.fxVariant==='classic'||m.kind!=='mark')&&(props.frostVariant==='classic'||m.kind!=='freeze')&&
   !(m.kind==='death'&&fxPlan.value.deathHandoff!==undefined&&fxPlan.value.departures?.some(u=>u.uid===m.uid)))
 }
 const attacking=(side:Side,slot:Slot)=>feedback.value.attackers.has(fighters.value[side].board[slot]?.uid??-1)
@@ -269,7 +271,7 @@ function concede(){
      <div v-for="(row,r) in ROWS" :key="side+':'+r" class="board-row" :data-row="side+':row:'+r" :class="[focus(side+':row:'+r),side===1?'foe-row':'own-row',{'row-legal':rowPlays.has(side+':row:'+r),'row-aim':aimedRow===side+':row:'+r}]">
       <button v-if="rowPlays.has(side+':row:'+r)" class="row-choice" :aria-label="(side===1?'Ряд противника ':'Ваш ряд ')+(Number(r)+1)" @click="send(rowPlays.get(side+':row:'+r))"></button>
       <button v-for="slot in row" :key="slot" class="board-slot" :inert="rowPlays.size>0" :class="{...focus(side+':'+slot),occupied:!!fighters[side].board[slot],attacking:attacking(side,slot),ready:side===0&&ready(slot),placeable:side===0&&placeable(slot),targetable:targetable(unitTarget(side,slot)),chosen:side===0&&(attacker?.slot===slot||placement===slot)}" :data-slot="side+':'+slot" :data-unit-uid="fighters[side].board[slot]?.uid" :aria-label="(side===0?'Ваш':'Вражеский')+' слот '+(slot+1)+(fighters[side].board[slot]?' · '+catalog[fighters[side].board[slot]!.cardId]?.name+(fighters[side].board[slot]!.marked?' · Метка':'')+(fighters[side].board[slot]!.frozenUntil?' · Заморожен':''):'')" @pointerdown="side===0&&down($event,'unit',slot)" @click="chooseSlot(side,slot)">
-       <UnitToken v-if="fighters[side].board[slot]" :key="fighters[side].board[slot]!.uid" :unit="fighters[side].board[slot]!" :fx-variant="fxVariant" :frost-variant="frostVariant" :card="catalog[fighters[side].board[slot]!.cardId]!" :url="art(catalog[fighters[side].board[slot]!.cardId]!.artId)"/>
+       <UnitToken v-if="fighters[side].board[slot]" :key="fighters[side].board[slot]!.uid" :unit="fighters[side].board[slot]!" :gain="gain(fighters[side].board[slot]!.uid)" :fx-variant="fxVariant" :frost-variant="frostVariant" :card="catalog[fighters[side].board[slot]!.cardId]!" :url="art(catalog[fighters[side].board[slot]!.cardId]!.artId)"/>
        <span v-else class="empty-slot"></span>
        <span v-for="(mark,i) in marks(side,slot)" :key="mark.id" class="event-float" :class="[mark.kind,{'hunt-contact':huntContact(mark.id),'melee-contact':meleeContact(mark.id)}]" :style="markStyle(mark.id,i)">{{mark.label}}</span>
       </button>

@@ -1,10 +1,30 @@
 <script setup lang="ts">
 import type { UnitView } from '../../shared/contracts/battle.ts'
 import type { CardDefinition } from '../../shared/contracts/cards.ts'
-defineProps<{unit:UnitView;card:CardDefinition;url?:string;fxVariant?:'classic'|'hunt';frostVariant?:'classic'|'frost'}>()
+import {ref,watch} from 'vue'
+import type {Cue} from './fx/plan'
+const portrait=ref<HTMLElement>()
+const props=defineProps<{gain?:Cue;unit:UnitView;card:CardDefinition;url?:string;fxVariant?:'classic'|'hunt';frostVariant?:'classic'|'frost'}>()
+watch(()=>props.gain,(cue,_,cleanup)=>{
+ const node=portrait.value
+ if(!cue||!node?.animate)return
+ const animations=[node.animate([
+  {translate:'0 0',scale:'1'},{translate:'0 2px',scale:'.95',offset:.1},
+  {translate:'0 -7px',scale:'1.12',offset:.36},{translate:'0 1px',scale:'.99',offset:.78},
+  {translate:'0 0',scale:'1'}
+ ],{duration:540,easing:'ease-out'})]
+ for(const [selector,value,color] of [['.unit-atk',cue.gainAttack,'#ffbd2a'],['.unit-hp',cue.gainHealth,'#ff587a']] as const){
+  const stat=node.querySelector(selector)
+  if(value&&stat)animations.push(stat.animate([
+   {scale:'1'},{scale:'1.36',background:'#6e3218',boxShadow:'0 0 4px white,0 0 12px '+color,offset:.27},
+   {scale:'1.1',boxShadow:'0 0 7px '+color,offset:.62},{scale:'1'}
+  ],{duration:590,easing:'ease-out'}))
+ }
+ cleanup(()=>animations.forEach(a=>a.cancel()))
+},{flush:'post'})
 </script>
 <template>
- <div class="unit-portrait" :class="{guard:card.kind==='unit'&&card.keywords?.includes('taunt'),shield:unit.ward,frost:unit.frozenUntil!==0&&frostVariant==='classic','frost-bound':unit.frozenUntil!==0&&frostVariant!=='classic'}" :title="card.name+(unit.frozenUntil?' · Заморожен':'')" :data-cost="card.cost">
+ <div ref="portrait" class="unit-portrait" :class="{guard:card.kind==='unit'&&card.keywords?.includes('taunt'),shield:unit.ward,frost:unit.frozenUntil!==0&&frostVariant==='classic','frost-bound':unit.frozenUntil!==0&&frostVariant!=='classic'}" :title="card.name+(unit.frozenUntil?' · Заморожен':'')" :data-cost="card.cost">
   <img v-if="url" :src="url" alt="" draggable="false">
   <span v-if="unit.frozenUntil&&frostVariant!=='classic'" class="frost-rim" :style="{scale:unit.uid%2?'1 1':'-1 1'}" aria-hidden="true"></span>
   <i v-if="unit.ward" class="aegis" aria-hidden="true">
