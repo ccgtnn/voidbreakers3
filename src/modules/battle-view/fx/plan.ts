@@ -1,3 +1,4 @@
+import {ECLIPSE_CONTACT} from './eclipse.ts'
 import { BLADE_CONTACT, BLADE_GAP, VENOM_CONTACT } from './venom.ts'
 import type { BattleEvent, BattleView, CharacterTarget, UnitTarget } from '../../../shared/contracts/battle.ts'
 import type { Catalog, Effect } from '../../../shared/contracts/cards.ts'
@@ -6,11 +7,11 @@ import { targetKey } from '../eventFeedback.ts'
 import { frostFeedback, frostState, type FrostState, type FrostVariant, type FrostCueKind } from './frost.ts'
 
 export type Tint='ice'|'flame'|'gold'|'grove'|'violet'|'blight'|'steel'
-export type CueKind=FrostCueKind|'dart'|'acid'|'cobra'|'shell'|'rail'|'thunder'|'lifeStream'|'fireball'|'vortex'|'strike'|'bolt'|'impact'|'summon'|'death'|'heal'|'armor'|'wardBreak'|'ward'|'freeze'|'buff'|'markLock'|'huntShot'|'huntHit'|'huntWard'|'huntDeath'|'meleeWard'
+export type CueKind=FrostCueKind|'eclipse'|'soul'|'dart'|'acid'|'cobra'|'shell'|'rail'|'thunder'|'lifeStream'|'fireball'|'vortex'|'strike'|'bolt'|'impact'|'summon'|'death'|'heal'|'armor'|'wardBreak'|'ward'|'freeze'|'buff'|'markLock'|'huntShot'|'huntHit'|'huntWard'|'huntDeath'|'meleeWard'
 export type FxVariant='classic'|'hunt'
 export type MeleeVariant='classic'|'melee'
 export type DeathVariant='classic'|'fracture'
-export interface Cue { kind:CueKind; blade?:1|-1; at:string; from?:string; uid?:number; targetUid?:number; tint:Tint; start:number; duration:number; seed:number; gainAttack?:number; gainHealth?:number; armorBroken?:boolean; strong?:boolean; marked?:boolean; melee?:boolean; fracture?:boolean; maskHealth?:boolean; side?:number }
+export interface Cue { kind:CueKind; blade?:1|-1; gate?:boolean; at:string; from?:string; uid?:number; targetUid?:number; tint:Tint; start:number; duration:number; seed:number; gainAttack?:number; gainHealth?:number; armorBroken?:boolean; strong?:boolean; marked?:boolean; melee?:boolean; fracture?:boolean; maskHealth?:boolean; side?:number }
 type HitEvent=BattleEvent & {kind:'damage'|'wardBreak';target:UnitTarget}
 export interface HuntSequence { kind:'shots'; target:UnitTarget; contacts:readonly {event:HitEvent;at:number}[]; settleAt:number; deathAt?:number }
 export interface MeleeSequence {
@@ -99,6 +100,17 @@ export function planFeedback(events:readonly BattleEvent[],landing?:Landing,opti
  const push=(e:BattleEvent,c:Omit<Cue,'seed'>)=>{
   if(cues.length<MAX_CUES)cues.push({...c,seed:(e.revision*19+e.index*7)%257})
  }
+ if(enhanced&&play?.cardId==='VB3-ASH-04'){
+  contact=ECLIPSE_CONTACT
+  push(play,{kind:'eclipse',from:'hero:'+play.side,at:'hero:'+(1-play.side),tint:'violet',start:0,duration:contact+445})
+  // Use the old uid, never a replacement in the same slot.
+  for(const e of events){
+   if(e.kind!=='damage'||e.target.kind!=='hero'||!e.source)continue
+   const imp=options.before?.fighters[e.source.side].board[e.source.slot]
+   if(imp?.cardId==='VB3-ASH-01'&&imp.uid===e.source.uid)
+    push(e,{kind:'soul',from:targetKey(e.source),at:targetKey(e.target),tint:'flame',start:0,duration:contact+340})
+  }
+ }
  // Only end-of-turn triggers qualify. A normal attack by the same unit stays melee.
  const venomHits=new Set<string>()
  if(!play&&!attack&&enhanced&&options.before&&!events.some(e=>e.kind==='attack')){
@@ -172,7 +184,8 @@ export function planFeedback(events:readonly BattleEvent[],landing?:Landing,opti
    const sameCellDeath=fracture&&events.some(d=>d.kind==='death'&&d.index<e.index&&d.target.side===e.target.side&&d.target.slot===e.target.slot&&d.target.uid!==e.target.uid)
    const start=(hunt&&e.index>(play?.index??-1)?hunt.settleAt:melee?.handoff??(sameCellDeath?contact+DEATH_DELAY:arrival))+Math.min(120,summonCount++*35)
    delays.set(e.id,start)
-   push(e,{kind:'summon',at:targetKey(e.target),uid:e.target.uid,tint:'gold',start,duration:600})
+   const gate=enhanced&&(e.cardId==='VB3-ASH-01'||e.cardId==='VB3-ASH-03')
+   push(e,{kind:'summon',at:targetKey(e.target),uid:e.target.uid,tint:'gold',start,duration:gate?850:600,gate})
   }else if(e.kind==='death'){
    if(hunt&&sameUnit(e.target,hunt.target)){
     const start=hunt.deathAt!

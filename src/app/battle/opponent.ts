@@ -1,3 +1,4 @@
+import { eclipseScore } from './eclipse.ts'
 import { venomScore } from './venom.ts'
 import type { BattleView, Command, CharacterTarget } from '../../shared/contracts/battle.ts'
 import type { Catalog, CardDefinition } from '../../shared/contracts/cards.ts'
@@ -22,6 +23,7 @@ export function chooseOpponent(view:BattleView,actions:readonly Command[],catalo
   }
   if(a.kind==='play'){
    const d=cardFor(a);if(!d)return -10000
+   if(d.id.startsWith('VB3-ASH-'))return eclipseScore(view,d.id)
    if(d.id.startsWith('VB3-VEN-')){
     const score=venomScore(view,d.id,a.target)
     if(score!==undefined)return score

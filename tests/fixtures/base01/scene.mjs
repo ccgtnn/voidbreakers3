@@ -11,18 +11,20 @@ import {mammoths,mammothDeck} from './mammoths.mjs'
 import {symbiosis,symDeck} from './symbiosis.mjs'
 import {memories,memoryDeck} from './mnemosyne.mjs'
 import {venom,venomDeck} from './venom.mjs'
-export const decks=[...data.decks,fanaticsDeck,tempestDeck,mammothDeck,symDeck,memoryDeck,venomDeck]
+import {ashes,ashDeck} from './eclipse.mjs'
+export const decks=[...data.decks,fanaticsDeck,tempestDeck,mammothDeck,symDeck,memoryDeck,venomDeck,ashDeck]
 export const sunVariant=data.decks.length
 export const stormVariant=sunVariant+1
 export const mammothVariant=stormVariant+1
 export const symVariant=mammothVariant+1
 export const memoryVariant=symVariant+1
 export const venomVariant=memoryVariant+1
-const parentFaction=new Map([[sunVariant,0],[stormVariant,1],[mammothVariant,2],[symVariant,3],[memoryVariant,4],[venomVariant,5]])
+export const ashVariant=venomVariant+1
+const parentFaction=new Map([[sunVariant,0],[stormVariant,1],[mammothVariant,2],[symVariant,3],[memoryVariant,4],[venomVariant,5],[ashVariant,6]])
 export const factionOf=i=>parentFaction.get(i)??i
 const required=new Set([...data.decks.flat(),'VB2-TOKEN-HOUND-PIRATE'])
 const shared=Array.from(required,id=>starterCatalog[id]).filter(Boolean)
-export const catalog=createCatalog([...data.cards,...shared,...fanatics,...tempest,...mammoths,...symbiosis,...memories,...venom])
+export const catalog=createCatalog([...data.cards,...shared,...fanatics,...tempest,...mammoths,...symbiosis,...memories,...venom,...ashes])
 export const positions=data.positions
 const cardId=n=>String(n).startsWith('VB3-')?n:'VB2-'+String(n).padStart(3,'0')
 export const legal=s=>getLegalActions(catalog,s,s.active)
@@ -218,3 +220,10 @@ export function venomPosition(){
  return arranged({top,prefix},'base01-full',venomVariant,0)
 }
 export const venomSteps=[['VB3-VEN-03::e1',750],['VB3-VEN-04::e1',1600],['VB3-VEN-01:5',1550],['end',1350]]
+
+export function ashPosition(){
+ const top=[['VB3-ASH-03','VB3-ASH-01','VB3-ASH-02','VB3-ASH-04'],[67,69,76]]
+ const prefix='end 67:0 end end 69:1 end end 76:2 end end end VB3-ASH-03:5 end end end end'
+ return arranged({top,prefix},'base01-full',ashVariant,0)
+}
+export const ashSteps=[['VB3-ASH-01:1',650],['VB3-ASH-02',1320],['VB3-ASH-04',1750]]

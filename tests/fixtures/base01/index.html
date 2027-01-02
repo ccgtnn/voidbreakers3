@@ -137,7 +137,7 @@ import '../../../src/style.css'
 import {setupDeckPreview} from './deck-preview.mjs'
 import {BattleArena,opponentDelay} from '../../../src/modules/battle-view/index.ts'
 import {cardArtUrl} from '../../../src/modules/cards/index.ts'
-import {apply,botCommand,botTurn,isFull,catalog,facing,fullMatch,newSeed,position,positions,run,sunVariant,stormVariant,mammothVariant,mammothPosition,mammothSteps,symVariant,symPosition,symSteps,memoryVariant,memoryPosition,memorySteps,venomVariant,venomPosition,venomSteps,factionOf,stormPosition,stormSteps,trialPosition,trialSteps,buffPosition,buffSteps,armorPosition,armorSteps,healingPosition,healingSteps,wardPosition,firePosition,fireSteps,huntPosition,meleePosition,meleeLine,deathPosition,deathLine,frostPosition,frostLine} from './scene.mjs'
+import {apply,botCommand,botTurn,isFull,catalog,facing,fullMatch,newSeed,position,positions,run,sunVariant,stormVariant,mammothVariant,mammothPosition,mammothSteps,symVariant,symPosition,symSteps,memoryVariant,memoryPosition,memorySteps,venomVariant,venomPosition,venomSteps,ashVariant,ashPosition,ashSteps,factionOf,stormPosition,stormSteps,trialPosition,trialSteps,buffPosition,buffSteps,armorPosition,armorSteps,healingPosition,healingSteps,wardPosition,firePosition,fireSteps,huntPosition,meleePosition,meleeLine,deathPosition,deathLine,frostPosition,frostLine} from './scene.mjs'
 const params=new URLSearchParams(location.search)
 const direct=params.get('pve')==='1'
 const select=document.querySelector('#position')
@@ -157,15 +157,17 @@ factions[mammothVariant]={name:'Вольные легионы',deck:'Чёрны�
 factions[symVariant]={name:'Поросль',deck:'Симбиоз',art:'sym-seed',tip:'Росток и Лесотитан растут каждый ход. Укройте их Коконом и усилите Когтем перед атакой.'}
 factions[memoryVariant]={name:'Арканум',deck:'Мнемозина',art:'mne-scholar',tip:'Разыграйте Раскол памяти, когда на поле есть Архивистка или Хранительница. Добейте выживших Натиском.'}
 factions[venomVariant]={name:'Мираж',deck:'Янтарный яд',art:'ven-cobra',tip:'Пометьте цель Дротиком перед Двойным укусом. Кобра и Алхимик бьют в конце вашего хода.'}
+factions[ashVariant]={name:'Культ Бездны',deck:'Пепельные врата',art:'ash-guard',tip:'Призовите Искробесов и разыграйте Затмение. Каждый погибший бес наносит 2 урона герою врага.'}
 const demos=[
  {mode:'trial',label:'Демо фанатиков',symbol:'☀'},
  {mode:'storm',label:'Демо грозового фронта',symbol:'⚡'},
  {mode:'mammoth',label:'Демо Чёрных мамонтов',symbol:'💥'},
  {mode:'sym',label:'Демо Симбиоза',symbol:'🌱'},
  {mode:'memory',label:'Демо Мнемозины',symbol:'🔮'},
- {mode:'venom',label:'Демо Янтарного яда',symbol:'🐍'}
+ {mode:'venom',label:'Демо Янтарного яда',symbol:'🐍'},
+ {mode:'ash',label:'Демо Пепельных врат',symbol:'🌑'}
 ]
-const rivalNames=new Map([[sunVariant,'Орден · Фанатики'],[stormVariant,'Коллегия · Гроза'],[mammothVariant,'Легионы · Мамонты'],[symVariant,'Поросль · Симбиоз'],[memoryVariant,'Арканум · Мнемозина'],[venomVariant,'Мираж · Яд']])
+const rivalNames=new Map([[sunVariant,'Орден · Фанатики'],[stormVariant,'Коллегия · Гроза'],[mammothVariant,'Легионы · Мамонты'],[symVariant,'Поросль · Симбиоз'],[memoryVariant,'Арканум · Мнемозина'],[venomVariant,'Мираж · Яд'],[ashVariant,'Культ · Врата']])
 const names=factions.map(f=>f.name)
 const extraArt=import.meta.glob('./art/*.webp',{eager:true,query:'?url',import:'default'})
 const sceneArt=id=>extraArt['./art/'+id+'.webp']??cardArtUrl(id)
@@ -335,6 +337,7 @@ function startFrost(mode='frost',auto=true){
 }
 function startSequence(mode){
  const scenes={
+  ash:{side:ashVariant,enemy:0,title:'Пепельные врата',position:ashPosition,steps:ashSteps},
   venom:{side:venomVariant,enemy:0,title:'Янтарный яд',position:venomPosition,steps:venomSteps},
   memory:{side:memoryVariant,title:'Мнемозина',position:memoryPosition,steps:memorySteps},
   sym:{side:symVariant,title:'Симбиоз',position:symPosition,steps:symSteps},

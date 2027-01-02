@@ -1,3 +1,4 @@
+import {gate,eclipse,soul} from './eclipse'
 import {blade,dart,venom} from './venom'
 import {ordnance} from './ordnance'
 import {thunder} from './thunder'
@@ -166,7 +167,10 @@ export function paint(s:Scene,c:Cue,t:number,anchors:Anchors,images:Portraits,co
  if(!p)return
  const {g}=s,from=c.from?anchors.get(c.from):undefined,r=p.r,[,mid,hi]=colors[c.tint]
  g.save()
- if(c.kind==='huntShot'&&c.blade)blade(s,p,t*c.duration,c.blade)
+ if(c.kind==='summon'&&c.gate)gate(s,p,t)
+ else if(c.kind==='eclipse'&&from)eclipse(s,from,p,t*c.duration)
+ else if(c.kind==='soul'&&from)soul(s,from,p,t*c.duration)
+ else if(c.kind==='huntShot'&&c.blade)blade(s,p,t*c.duration,c.blade)
  else if(c.kind==='dart'&&from)dart(s,from,p,t)
  else if((c.kind==='cobra'||c.kind==='acid')&&from)venom(s,from,p,t*c.duration,c.kind==='cobra')
  else if((c.kind==='shell'||c.kind==='rail')&&from){

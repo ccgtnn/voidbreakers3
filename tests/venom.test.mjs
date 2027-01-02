@@ -51,7 +51,7 @@ test('Bot opens on the big threat and favours a lethal cobra',()=>{
 })
 test('Amber Venom is ten pairs. Sand Blades is unchanged',()=>{
  const list=decks[venomVariant]
- assert.equal(new Set(decks.flat()).size,74)
+ assert.equal(new Set(decks.slice(0,venomVariant+1).flat()).size,74)
  assert.equal(list.length,20)
  for(const id of list)assert.equal(list.filter(c=>c===id).length,2)
  assert.ok(decks[5].every(id=>id.startsWith('VB2-')))
