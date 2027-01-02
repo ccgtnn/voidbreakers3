@@ -1,3 +1,4 @@
+import { seriesOpener } from './mirage.ts'
 import { packScore } from './pack.ts'
 import { eclipseScore } from './eclipse.ts'
 import { venomScore } from './venom.ts'
@@ -166,5 +167,6 @@ export function chooseOpponent(view:BattleView,actions:readonly Command[],catalo
   const rating=score(action)
   if(rating>bestScore&&rating>-10000){best=action;bestScore=rating}
  }
+ if(best?.kind==='play'&&!view.playedThisTurn&&bestScore<990)return seriesOpener(view,actions,best,cardFor,score)
  return best
 }
